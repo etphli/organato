@@ -250,3 +250,23 @@ test("Canvas regional login is navigable and browser chrome cannot become the si
     blank,
   );
 });
+
+test("every verified sign-in origin permits navigation and authentication requests", async () => {
+  const { CANVAS_SIGN_IN_ORIGINS, DEFAULT_SSO_ALLOWLIST, DestinationPolicy } =
+    await import("../src/protocol.mjs");
+  const policy = new DestinationPolicy({ canvasBaseUrl: origin });
+  assert.ok(CANVAS_SIGN_IN_ORIGINS.includes("https://sso.canvaslms.com"));
+  for (const host of CANVAS_SIGN_IN_ORIGINS) {
+    assert.ok(DEFAULT_SSO_ALLOWLIST.includes(host));
+    assert.equal(policy.isNavigationAllowed(host), true);
+    assert.equal(policy.isWriteAllowed(host, "POST"), true);
+    assert.equal(
+      policy.isNavigationAllowed(host.replace("https:", "http:")),
+      false,
+    );
+  }
+  assert.equal(
+    policy.isNavigationAllowed("https://sso.canvaslms.com.evil.test"),
+    false,
+  );
+});

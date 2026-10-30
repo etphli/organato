@@ -72,6 +72,7 @@ origin plus these exact HTTPS origins:
 
 - `https://emanuelschool-login.cloudworkengine.net`
 - `https://fc63458d-dae7-4444-9cbe-912a1c3529e1.syd.login.instructure.com`
+- `https://sso.canvaslms.com`
 - `https://emanuel.files.cloudworkengine.net.au`
 - `https://theme.files.cloudworkengine.net.au`
 - `https://fonts.googleapis.com`
