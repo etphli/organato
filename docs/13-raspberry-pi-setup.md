@@ -71,6 +71,7 @@ blank for the verified Emanuel defaults. The connector allows the Canvas
 origin plus these exact HTTPS origins:
 
 - `https://emanuelschool-login.cloudworkengine.net`
+- `https://fc63458d-dae7-4444-9cbe-912a1c3529e1.syd.login.instructure.com`
 - `https://emanuel.files.cloudworkengine.net.au`
 - `https://theme.files.cloudworkengine.net.au`
 - `https://fonts.googleapis.com`
@@ -401,3 +402,36 @@ and the request route policy. They do not perform a school login or claim a
 Raspberry Pi hardware test. An optional public login smoke can be run on a
 device with Chromium and Xvfb using `ORGANATO_CANVAS_SMOKE=1`; it enters no
 credentials.
+
+## Assignment notification files and token rotation
+
+After the Worker and Pi connector are upgraded, a Canvas sync discovers file links
+in the instructions of upcoming published assignments. The Pi copies readable
+notification documents into Organato so they can be opened from the assignment's
+attachments or downloaded through the versioned API. It uses the existing signed-in
+Canvas browser. Expired sessions still require the school's normal login.
+
+The original Canvas link stays available when a file is locked, unsupported, over
+10 MB, or cannot be copied. Copies are retried on later syncs; unchanged copies
+are skipped. Transient upload failures retain the pending sync result for retry.
+The existing 1 GB workspace limit applies. The file-transfer requests are separate
+from the assignment result, so documents do not exceed its 3 MB JSON limit.
+
+To rotate only the paired Pi device token while retaining the Canvas profile:
+
+```sh
+sudo systemctl stop organato-canvas-connector.service
+sudo -u organato-canvas env \
+  ORGANATO_STATE_DIR=/var/lib/organato-canvas-connector \
+  /usr/local/bin/node /opt/organato-canvas-connector/bin/rotate-token.mjs
+sudo systemctl start organato-canvas-connector.service
+```
+
+For a named profile, use that profile's service and state directory instead.
+The rotation tool generates the credential on the Pi and never prints it. It
+saves a mode-0600 recovery file before submitting the new token hash, confirms
+the new token, then atomically replaces the credential. Rerun the same command
+after an interrupted rotation. The old token is rejected after rotation.
+
+If sign-in fails, select **Try sign-in again**. Failed sign-in attempts close
+their remote session so a stale session cannot block another attempt.

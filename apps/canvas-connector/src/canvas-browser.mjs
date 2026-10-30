@@ -1,4 +1,9 @@
-/* global URL, TextEncoder, fetch, process, AbortController */
+/* global URL, TextEncoder, fetch, process, AbortController, AbortSignal */
+
+import {
+  assignmentNotificationFiles,
+  downloadNotificationFile,
+} from "./notification-files.mjs";
 
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
@@ -140,6 +145,22 @@ function normalizeAssignment(row, canvasOrigin) {
         ? dueAtValue.trim()
         : dueAtValue;
   if (dueAt !== null && !isIsoDateTime(dueAt)) return null;
+  if (
+    row.notificationFiles !== undefined &&
+    (!Array.isArray(row.notificationFiles) ||
+      row.notificationFiles.length > 40 ||
+      row.notificationFiles.some(
+        (file) =>
+          !file ||
+          typeof file.id !== "string" ||
+          !/^\d+$/.test(file.id) ||
+          file.id.length > 100 ||
+          typeof file.name !== "string" ||
+          !file.name.trim() ||
+          file.name.length > 500,
+      ))
+  )
+    return null;
   const submitted =
     typeof row.submitted === "boolean"
       ? row.submitted
@@ -155,6 +176,16 @@ function normalizeAssignment(row, canvasOrigin) {
     updatedAt: updatedAt.trim(),
     published: typeof row.published === "boolean" ? row.published : true,
     submitted,
+    ...(typeof row.description === "string" && row.description
+      ? {
+          notificationFiles: assignmentNotificationFiles(
+            row.description,
+            canvasOrigin,
+          ),
+        }
+      : row.notificationFiles
+        ? { notificationFiles: row.notificationFiles }
+        : {}),
   };
 }
 
@@ -878,6 +909,13 @@ async function syncInPage(baseOrigin) {
       normalized.push({
         id,
         courseId,
+        description:
+          typeof row.description === "string" &&
+          row.published !== false &&
+          row.due_at &&
+          Date.parse(row.due_at) >= Date.now()
+            ? row.description
+            : "",
         name: row.name.trim().slice(0, 500),
         dueAt,
         htmlUrl: htmlUrl.href,
@@ -1096,7 +1134,17 @@ export class CanvasBrowserAdapter {
       const url = page.url();
       return url !== "about:blank" && this.policy.isNavigationAllowed(url);
     });
-    return allowedPage ?? pages.at(-1);
+    return (
+      allowedPage ??
+      pages.find((page) => page.url() === "about:blank") ??
+      pages.find((page) => {
+        try {
+          return this.policy.allowedOrigins.has(new URL(page.url()).origin);
+        } catch {
+          return false;
+        }
+      })
+    );
   }
 
   async openLogin() {
@@ -1201,6 +1249,56 @@ export class CanvasBrowserAdapter {
     } catch {
       throw new CanvasBrowserError("read_failed");
     }
+  }
+
+  async readNotificationFile(fileId) {
+    if (!/^\d+$/.test(fileId)) throw new CanvasBrowserError("read_failed");
+    await this.ensureCanvasOrigin();
+    const file = await this.evaluateWithTimeout(
+      async ({ origin, id }) => {
+        const response = await fetch(`${origin}/api/v1/files/${id}`, {
+          credentials: "include",
+          redirect: "error",
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!response.ok) throw new Error("File metadata unavailable");
+        const value = await response.json();
+        return {
+          id: String(value.id),
+          name: value.display_name || value.filename,
+          url: value.url,
+          updatedAt: value.updated_at,
+          size: value.size,
+          mime: value["content-type"],
+          locked: value.locked_for_user || value.hidden_for_user,
+        };
+      },
+      { origin: this.baseUrl.origin, id: fileId },
+      30_000,
+    );
+    if (
+      file.id !== fileId ||
+      file.locked ||
+      !Number.isSafeInteger(file.size) ||
+      file.size <= 0 ||
+      file.size > 10_000_000 ||
+      typeof file.name !== "string" ||
+      typeof file.updatedAt !== "string"
+    )
+      throw new CanvasBrowserError("read_failed");
+    return file;
+  }
+
+  async downloadNotification(file) {
+    const cookies = await this.context.cookies(this.baseUrl.origin);
+    const cookie = cookies
+      .map(({ name, value }) => `${name}=${value}`)
+      .join("; ");
+    return downloadNotificationFile({
+      url: file.url,
+      canvasOrigin: this.baseUrl.origin,
+      cookie,
+    });
   }
 
   async close() {

@@ -28,6 +28,8 @@ export interface CanvasAssignment {
   updatedAt: string;
   published: boolean;
   submitted: boolean;
+  /** Document links embedded in the Canvas assignment instructions. */
+  notificationFiles?: Array<{ id: string; name: string }> | undefined;
 }
 
 export interface CanvasSyncResult {

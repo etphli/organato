@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import {
+  canvasNotificationTarget,
+  notificationMetadataSchema,
+} from "./canvas-notification-files";
+import { enqueueStorageDeletions, storageKeyFromUrl } from "./storage-cleanup";
 import { configuredCanvasInstallation } from "./canvas-connection";
 import {
   randomToken,
@@ -40,18 +45,18 @@ export const canvasDeviceRoutes = new Hono<{
   Bindings: Env;
   Variables: ConnectorVariables;
 }>();
-canvasDeviceRoutes.use(
-  "*",
+canvasDeviceRoutes.use("*", (c, next) =>
   bodyLimit({
-    maxSize: 3_000_000,
+    maxSize: c.req.path.endsWith("/attachment-upload") ? 10_100_000 : 3_000_000,
     onError: (c) => c.json({ error: "Connector request is too large." }, 413),
-  }),
+  })(c, next),
 );
 canvasDeviceRoutes.use("*", async (c, next) => {
   if (!c.env.CANVAS_CONNECTOR)
     return c.json({ error: "Canvas connector is not deployed." }, 503);
   if (
     c.req.method === "POST" &&
+    !c.req.path.endsWith("/attachment-upload") &&
     !c.req.header("Content-Type")?.startsWith("application/json")
   )
     return c.json({ error: "Expected JSON." }, 415);
@@ -169,6 +174,117 @@ canvasDeviceRoutes.use("*", async (c, next) => {
   c.set("connectorWorkspace", row.workspace_id);
   c.set("connectorKey", await sha256(token));
   await next();
+});
+canvasDeviceRoutes.get("/credential", (c) => c.json({ ok: true }));
+canvasDeviceRoutes.post("/rotate-token", async (c) => {
+  const input = z
+    .object({ newTokenHash: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+    .strict()
+    .safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: "Invalid credential hash." }, 400);
+  return connectorStub(c.env, c.get("connectorWorkspace")).fetch(
+    new Request("https://connector/rotate-key", {
+      method: "POST",
+      headers: { "X-Connector-Key": c.get("connectorKey") },
+      body: JSON.stringify(input.data),
+    }),
+  );
+});
+canvasDeviceRoutes.post("/attachment-status", async (c) => {
+  const parsed = notificationMetadataSchema.safeParse(
+    await c.req.json().catch(() => null),
+  );
+  if (!parsed.success)
+    return c.json({ error: "Invalid notification metadata." }, 400);
+  const target = await canvasNotificationTarget(
+    c.env,
+    c.get("connectorWorkspace"),
+    parsed.data,
+  );
+  return c.json({ needed: Boolean(target?.needed) });
+});
+canvasDeviceRoutes.post("/attachment-upload", async (c) => {
+  if (!c.env.ATTACHMENTS)
+    return c.json({ error: "File storage unavailable." }, 503);
+  const workspaceId = c.get("connectorWorkspace");
+  const form = await c.req.formData().catch(() => null);
+  const raw = form?.get("metadata");
+  const parsed = notificationMetadataSchema.safeParse(
+    typeof raw === "string"
+      ? (() => {
+          try {
+            return JSON.parse(raw);
+          } catch {
+            return null;
+          }
+        })()
+      : null,
+  );
+  const file = form?.get("file");
+  if (!parsed.success || !(file instanceof File) || !file.size)
+    return c.json({ error: "Invalid notification upload." }, 400);
+  if (file.size > 10_000_000)
+    return c.json({ error: "File exceeds 10 MB." }, 413);
+  if (file.type !== parsed.data.mime)
+    return c.json({ error: "File type mismatch." }, 415);
+  const target = await canvasNotificationTarget(
+    c.env,
+    workspaceId,
+    parsed.data,
+  );
+  if (!target) return c.json({ error: "Assignment file is unavailable." }, 404);
+  if (!target.needed) return c.json({ ok: true, copied: false });
+  if (!(await rateLimit(c, `canvas-file-upload:${workspaceId}`, 120, 60)))
+    return c.json({ error: "Upload limit reached." }, 429);
+  const usage = await c.env.DB.prepare(
+    "SELECT COALESCE(SUM(size_bytes), 0) AS total FROM attachment_link WHERE workspace_id = ?",
+  )
+    .bind(workspaceId)
+    .first<{ total: number }>();
+  if (Number(usage?.total ?? 0) - target.size_bytes + file.size > 1_000_000_000)
+    return c.json({ error: "Workspace storage is full." }, 413);
+  await c.env.ATTACHMENTS.put(target.key, await file.arrayBuffer(), {
+    metadata: { contentType: parsed.data.mime },
+  });
+  const result = await c.env.DB.prepare(
+    `UPDATE attachment_link SET url = ?, size_bytes = ?, label = ?
+    WHERE id = ? AND workspace_id = ? AND url = ?
+    AND (SELECT COALESCE(SUM(size_bytes), 0) FROM attachment_link WHERE workspace_id = ?) - size_bytes + ? <= 1000000000
+    AND EXISTS (SELECT 1 FROM item WHERE item.id = attachment_link.item_id AND item.workspace_id = ? AND item.archived_at IS NULL)
+    AND EXISTS (SELECT 1 FROM integration_connection WHERE workspace_id = ? AND provider = 'canvas' AND status <> 'disconnected' AND metadata_json = ?)
+    AND EXISTS (SELECT 1 FROM canvas_connector_device WHERE workspace_id = ? AND token_hash = ? AND revoked_at IS NULL)`,
+  )
+    .bind(
+      `kv://${target.key}`,
+      file.size,
+      parsed.data.name.slice(0, 200),
+      target.id,
+      workspaceId,
+      target.url,
+      workspaceId,
+      file.size,
+      workspaceId,
+      workspaceId,
+      target.metadata_json,
+      workspaceId,
+      c.get("connectorKey"),
+    )
+    .run();
+  if (!result.meta.changes) {
+    // A concurrent delivery may have already linked the same object.
+    const current = await c.env.DB.prepare(
+      "SELECT url FROM attachment_link WHERE id = ? AND workspace_id = ?",
+    )
+      .bind(target.id, workspaceId)
+      .first<{ url: string }>();
+    if (current?.url !== `kv://${target.key}`)
+      await enqueueStorageDeletions(c.env.DB, workspaceId, [target.key]);
+    return c.json({ error: "Assignment or connection changed. Retry." }, 409);
+  }
+  const previousKey = storageKeyFromUrl(target.url);
+  if (previousKey?.startsWith(`${workspaceId}/`) && previousKey !== target.key)
+    await enqueueStorageDeletions(c.env.DB, workspaceId, [previousKey]);
+  return c.json({ ok: true, copied: true });
 });
 canvasDeviceRoutes.post("/poll", (c) =>
   connectorStub(c.env, c.get("connectorWorkspace")).fetch(

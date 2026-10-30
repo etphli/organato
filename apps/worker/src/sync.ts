@@ -25,6 +25,7 @@ import {
   canvasConnectionErrorCategory,
   parseCanvasConnectionMetadata,
 } from "./canvas-connection";
+import { canvasNotificationLinks } from "./canvas-notification-files";
 import { getItem, getSettings, listItems, listSubjects, patchItem } from "./db";
 import {
   GoogleConnectionError,
@@ -445,6 +446,12 @@ export async function runCanvasSync(
       connection.metadata_json,
       connection.encrypted_credential,
     ];
+    const notificationLinks = await canvasNotificationLinks(
+      result.assignments,
+      workspaceId,
+      baseHash,
+      metadata.baseUrl,
+    );
     const statements = [
       ...jsonBatches(courses).map((json) =>
         env.DB.prepare(
@@ -505,6 +512,15 @@ export async function runCanvasSync(
         version = version + 1, updated_at = ?
         FROM json_each(?) WHERE item.id = value ->> '$.id' AND workspace_id = ? AND ${guard}`,
         ).bind(now, now, json, workspaceId, ...fence),
+      ),
+      ...jsonBatches(notificationLinks).map((json) =>
+        env.DB.prepare(
+          `INSERT INTO attachment_link (id, item_id, workspace_id, label, url, link_type, created_at)
+          SELECT value ->> '$.id', item.id, ?, value ->> '$.name', value ->> '$.url', 'brief', ?
+          FROM json_each(?) JOIN item ON item.canvas_assignment_id = value ->> '$.assignmentId'
+          WHERE item.workspace_id = ? AND item.canvas_base_url_hash = ? AND item.archived_at IS NULL AND ${guard}
+          ON CONFLICT(id) DO UPDATE SET label = excluded.label`,
+        ).bind(workspaceId, now, json, workspaceId, baseHash, ...fence),
       ),
       ...jsonBatches(resets).map((json) =>
         env.DB.prepare(

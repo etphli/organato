@@ -53,6 +53,7 @@ try {
       CANVAS_CONNECTOR: { className: "CanvasConnector", useSQLite: true },
     },
     d1Databases: { DB: "connector-test" },
+    kvNamespaces: ["ATTACHMENTS"],
     bindings: {
       APP_ORIGIN: "https://organato.test",
       CONNECTOR_PUBLIC_ORIGIN: "https://worker.test",
@@ -167,13 +168,36 @@ try {
   await ok(userRequest("/login", "alice", {}));
   let poll = await ok(deviceRequest("/poll", paired.token));
   assert.equal(poll.command.kind, "login");
-  const loginSession = poll.loginSession.id;
+  let loginSession = poll.loginSession.id;
   await ok(
     deviceRequest("/result", paired.token, {
       commandId: poll.command.id,
       status: "login_ready",
     }),
   );
+  await ok(userRequest("/verify", "alice", {}));
+  const failedVerify = await ok(deviceRequest("/poll", paired.token));
+  await ok(
+    deviceRequest("/result", paired.token, {
+      commandId: failedVerify.command.id,
+      status: "error",
+      error: "read_failed",
+    }),
+  );
+  assert.equal(
+    (await ok(userRequest(""))).loginExpiresAt,
+    null,
+    "Failed sign-in must release the sign-in session",
+  );
+  await ok(userRequest("/login", "alice", {}));
+  poll = await ok(deviceRequest("/poll", paired.token));
+  await ok(
+    deviceRequest("/result", paired.token, {
+      commandId: poll.command.id,
+      status: "login_ready",
+    }),
+  );
+  loginSession = poll.loginSession.id;
   const deviceSocketResponse = await mf.dispatchFetch(
     `https://worker.test/api/canvas-device/socket?sessionId=${loginSession}`,
     {
@@ -252,6 +276,7 @@ try {
         updatedAt: now,
         published: true,
         submitted: false,
+        notificationFiles: [{ id: "99", name: "Assessment notification.pdf" }],
       },
     ],
     partialFailures: [],
@@ -297,6 +322,194 @@ try {
         .first()
     ).encrypted_credential,
     null,
+  );
+  const notification = await db
+    .prepare("SELECT * FROM attachment_link WHERE workspace_id = 'alice'")
+    .first();
+  assert.equal(notification.url, "https://canvas.test/courses/7/files/99");
+  assert.equal(notification.link_type, "brief");
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM attachment_link WHERE workspace_id = 'alice'",
+        )
+        .first()
+    ).n,
+    1,
+    "Replay must not duplicate notification links",
+  );
+  const notificationMetadata = {
+    assignmentId: "12",
+    courseId: "7",
+    fileId: "99",
+    userId: "42",
+    name: "Assessment notification.pdf",
+    updatedAt: now,
+    mime: "application/pdf",
+  };
+  assert.equal(
+    (
+      await ok(
+        deviceRequest("/attachment-status", paired.token, notificationMetadata),
+      )
+    ).needed,
+    true,
+  );
+  assert.equal(
+    (
+      await ok(
+        deviceRequest("/attachment-status", paired.token, {
+          ...notificationMetadata,
+          userId: "bob",
+        }),
+      )
+    ).needed,
+    false,
+  );
+  async function uploadNotification(
+    metadata = notificationMetadata,
+    contents = "%PDF-1.4 notification",
+  ) {
+    const form = new FormData();
+    form.set("metadata", JSON.stringify(metadata));
+    form.set(
+      "file",
+      new File([contents], "notification.pdf", { type: "application/pdf" }),
+    );
+    const request = new Request(
+      "https://worker.test/api/canvas-device/attachment-upload",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${paired.token}` },
+        body: form,
+      },
+    );
+    return mf.dispatchFetch(request.url, {
+      method: "POST",
+      headers: Object.fromEntries(request.headers),
+      body: await request.arrayBuffer(),
+    });
+  }
+  assert.equal(
+    (await uploadNotification({ ...notificationMetadata, userId: "bob" }))
+      .status,
+    404,
+  );
+  assert.equal(
+    (await uploadNotification({ ...notificationMetadata, fileId: "100" }))
+      .status,
+    404,
+  );
+  assert.equal((await ok(uploadNotification())).copied, true);
+  assert.equal(
+    (await ok(uploadNotification())).copied,
+    false,
+    "Duplicate delivery reuses stored notification",
+  );
+  assert.equal(
+    (
+      await ok(
+        deviceRequest("/attachment-status", paired.token, notificationMetadata),
+      )
+    ).needed,
+    false,
+  );
+  const storedNotification = await db
+    .prepare("SELECT * FROM attachment_link WHERE workspace_id = 'alice'")
+    .first();
+  const storedBytes = await (
+    await mf.getKVNamespace("ATTACHMENTS")
+  ).get(storedNotification.url.slice(5));
+  assert.equal(storedBytes, "%PDF-1.4 notification");
+  const fileResponse = await mf.dispatchFetch(
+    `https://worker.test/api/attachments/${notification.id}/file`,
+    { headers: { Cookie: "organato_session=alice" } },
+  );
+  assert.equal(fileResponse.status, 200);
+  assert.equal(await fileResponse.text(), "%PDF-1.4 notification");
+  assert.equal(
+    (
+      await mf.dispatchFetch(
+        `https://worker.test/api/attachments/${notification.id}/file`,
+        { headers: { Cookie: "organato_session=bob" } },
+      )
+    ).status,
+    404,
+  );
+  const oldDeviceToken = paired.token;
+  const rotatedDeviceToken = "r".repeat(64);
+  await ok(
+    deviceRequest("/rotate-token", oldDeviceToken, {
+      newTokenHash: hash(rotatedDeviceToken),
+    }),
+  );
+  assert.equal(
+    (
+      await mf.dispatchFetch(
+        "https://worker.test/api/canvas-device/credential",
+        { headers: { Authorization: `Bearer ${oldDeviceToken}` } },
+      )
+    ).status,
+    410,
+  );
+  assert.equal(
+    (
+      await mf.dispatchFetch(
+        "https://worker.test/api/canvas-device/credential",
+        { headers: { Authorization: `Bearer ${rotatedDeviceToken}` } },
+      )
+    ).status,
+    200,
+  );
+  paired.token = rotatedDeviceToken;
+  assert.equal(
+    (await ok(userRequest(""))).identity.id,
+    identity.id,
+    "Credential rotation preserves the confirmed Canvas account",
+  );
+  assert.equal(
+    (await ok(deviceRequest("/poll", paired.token))).command,
+    null,
+    "Rotated credential also authenticates to the Durable Object",
+  );
+  const newerMetadata = {
+    ...notificationMetadata,
+    updatedAt: new Date(Date.now() + 1000).toISOString(),
+  };
+  assert.equal(
+    (await ok(uploadNotification(newerMetadata, "%PDF-1.4 updated"))).copied,
+    true,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM attachment_link WHERE workspace_id = 'alice'",
+        )
+        .first()
+    ).n,
+    1,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM storage_deletion_queue WHERE workspace_id = 'alice'",
+        )
+        .first()
+    ).n,
+    1,
+  );
+  await ok(deviceRequest("/result", paired.token, result));
+  assert.match(
+    (
+      await db
+        .prepare("SELECT url FROM attachment_link WHERE workspace_id = 'alice'")
+        .first()
+    ).url,
+    /^kv:\/\//,
+    "Sync must preserve downloaded notification",
   );
   await db
     .prepare(

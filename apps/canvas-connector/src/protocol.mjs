@@ -9,6 +9,7 @@ export const MAX_RESULT_BYTES = 3_000_000;
 export const MAX_ORIGIN_LIST_ENTRIES = 16;
 export const DEFAULT_SSO_ALLOWLIST = Object.freeze([
   "https://emanuelschool-login.cloudworkengine.net",
+  "https://fc63458d-dae7-4444-9cbe-912a1c3529e1.syd.login.instructure.com",
   "https://emanuel.files.cloudworkengine.net.au",
   "https://theme.files.cloudworkengine.net.au",
   "https://fonts.googleapis.com",
@@ -294,7 +295,9 @@ export class DestinationPolicy {
         !url.username &&
         !url.password &&
         (url.origin === this.canvasOrigin ||
-          url.origin === "https://emanuelschool-login.cloudworkengine.net")
+          url.origin === "https://emanuelschool-login.cloudworkengine.net" ||
+          url.origin ===
+            "https://fc63458d-dae7-4444-9cbe-912a1c3529e1.syd.login.instructure.com")
       );
     } catch {
       return false;

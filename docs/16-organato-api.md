@@ -310,7 +310,7 @@ Checklist titles trim whitespace and require 1 to 500 characters. PATCH requires
 
 A dependency posted on item A with `toItemId: B` makes A a prerequisite of B. A lists B under `blocking`; B lists A under `blockedBy`. Both items must be in your workspace. Self-links return `400`; duplicate links and dependency cycles return `409`.
 
-Attachment links require an HTTPS URL and a label of 1 to 200 characters. `linkType` is `reference`, `brief`, `rubric`, `working_document`, or `other`, defaulting to `other`. This creates a reference to an external resource; it does not upload a file. The API does not expose stored-file upload or download routes. Deleting attachment metadata uses the app's existing cleanup behavior for stored attachments.
+Attachment links require an HTTPS URL and a label of 1 to 200 characters. `linkType` is `reference`, `brief`, `rubric`, `working_document`, or `other`, defaulting to `other`. This creates a reference to an external resource; it does not upload a file. The API exposes stored-file downloads at `GET /attachments/{attachmentId}/file`; stored-file uploads remain private to the app. Deleting attachment metadata uses the app's existing cleanup behavior for stored attachments.
 
 DELETE operations do not take versions. Deleting an already missing checklist entry, dependency, or attachment can succeed as a no-op. Read the returned item to confirm the resulting state. Checklist and attachment operations reject an unknown parent; dependency deletion can return `item: null` for an unknown parent.
 
@@ -547,3 +547,36 @@ The production configuration keeps `CANVAS_IMPORT_UPCOMING_ONLY=true` to preserv
 The feature needs no new environment secrets or paid infrastructure. An older Worker can run with the new additive table present. For a code rollback, retain the table and its hashes so keys remain revocable after restoring this release. Do not include plaintext keys or token hashes in diagnostic exports. Existing workspace backups omit keys; restoring a work backup does not create or recover API credentials.
 
 Production OAuth, D1 deployment, and provider synchronization require the release environment. Local tests cannot prove a production rollout has occurred.
+
+## Canvas notification documents
+
+The Raspberry Pi connector imports document links from each upcoming, published
+Canvas assignment's instructions. Notification sheets and other linked Canvas
+files appear in `item.attachments`, with `linkType: "brief"`. It does not treat
+Canvas announcements as assignment notification sheets.
+
+The Pi copies readable PDF, Word, text, PNG and JPEG files into your workspace's
+private storage. Files are limited to 10 MB each and the workspace storage limit
+is 1 GB. Locked, inaccessible, unsupported or oversized files retain their
+original Canvas link. Only files explicitly linked by an assignment are copied.
+Repeated syncs reuse each file's attachment ID and unchanged stored file.
+
+Use the existing Organato API key with read or read-and-write permission:
+
+1. `GET /api/v1/items/{id}` returns the assignment, including `attachments`.
+2. An attachment whose `url` starts with `kv://` has a stored copy. Download it
+   using `GET /api/v1/attachments/{attachmentId}/file` with your Bearer key.
+3. An `https://` URL opens the original file in Canvas and may require its login.
+
+```sh
+curl --fail --silent --show-error \
+  --header "Authorization: Bearer $ORGANATO_API_KEY" \
+  "https://organato.vercel.app/api/v1/attachments/$ATTACHMENT_ID/file" \
+  --output notification.pdf
+```
+
+The download returns the document bytes and its content type. Missing files and
+files in another workspace return `404`; an invalid API key returns `401`.
+The browser-session download route remains available to the app. API-key file
+uploads are not exposed. Your Organato API key needs no replacement for this
+feature. The Pi's paired device token is a separate credential.

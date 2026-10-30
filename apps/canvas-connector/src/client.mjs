@@ -1,3 +1,4 @@
+/* global FormData */
 /* global URL, AbortController, TextEncoder, setTimeout, clearTimeout */
 
 import {
@@ -48,6 +49,7 @@ export class DeviceClient {
     state,
     fetcher = globalThis.fetch,
     logger = () => undefined,
+    syncFiles,
   }) {
     this.apiBase = validateApiBase(apiBase);
     if (typeof token !== "string" || !token.trim())
@@ -56,6 +58,7 @@ export class DeviceClient {
     this.state = state;
     this.fetcher = fetcher;
     this.logger = logger;
+    this.syncFiles = syncFiles;
   }
 
   endpoint(pathname) {
@@ -80,9 +83,13 @@ export class DeviceClient {
         signal: controller.signal,
         headers: authHeaders(
           this.token,
-          body === undefined ? {} : { "Content-Type": "application/json" },
+          body === undefined || body instanceof FormData
+            ? {}
+            : { "Content-Type": "application/json" },
         ),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined
+          ? {}
+          : { body: body instanceof FormData ? body : JSON.stringify(body) }),
       });
     } catch (error) {
       throw new DeviceApiError(
@@ -208,6 +215,8 @@ export class DeviceClient {
       this.logger("invalid_result_dropped");
       return true;
     }
+    if (result.status === "sync" && this.syncFiles)
+      await this.syncFiles(result);
     await this.state.clearPending();
     this.logger("result_acknowledged");
     return true;

@@ -67,6 +67,11 @@ Cloudflare Cron remains disabled because the conservative 480-assignment benchma
 
 This stack is deliberately replaceable. All Organato data can be exported, external identifiers are retained, and integration boundaries are isolated so a free service can be swapped out if its terms change.
 
+Canvas assignment notification documents are imported by the Pi connector and
+shown with assignment attachments. Read and read-and-write API keys can download
+stored copies. See [the API guide](docs/16-organato-api.md#canvas-notification-documents)
+and [Pi operations](docs/13-raspberry-pi-setup.md#assignment-notification-files-and-token-rotation).
+
 ## Core workflow
 
 ```mermaid

@@ -886,6 +886,7 @@ test("CanvasBrowserAdapter returns to Canvas before reading a session completed 
     };
     const adapter = new CanvasBrowserAdapter({
       canvasBaseUrl: CANVAS_BASE,
+      ssoAllowlist: ["https://login.example.org"],
       profileDir: path.join(directory, "profile"),
       executablePath: executable,
       lookup: async () => [{ address: "93.184.216.34", family: 4 }],

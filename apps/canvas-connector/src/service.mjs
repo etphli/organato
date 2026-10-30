@@ -1,3 +1,4 @@
+/* global FormData, Blob */
 /* global setTimeout */
 
 import { CanvasBrowserError } from "./canvas-browser.mjs";
@@ -109,7 +110,70 @@ export class ConnectorService {
         logger: this.logger,
       });
     }
+    this.client.syncFiles = (result) => this.syncNotificationFiles(result);
     return this;
+  }
+
+  async syncNotificationFiles(result) {
+    if (
+      !result.data.assignments.some(
+        (assignment) => assignment.notificationFiles?.length,
+      )
+    )
+      return;
+    let identity;
+    try {
+      identity = await this.browser.readIdentity();
+    } catch {
+      this.logger("notification_files_deferred");
+      return;
+    }
+    if (identity.id !== result.identity.id) {
+      this.logger("notification_files_deferred");
+      return;
+    }
+    for (const assignment of result.data.assignments) {
+      for (const source of assignment.notificationFiles ?? []) {
+        try {
+          const file = await this.browser.readNotificationFile(source.id);
+          const metadata = {
+            assignmentId: assignment.id,
+            courseId: assignment.courseId,
+            fileId: source.id,
+            userId: identity.id,
+            name: file.name,
+            updatedAt: file.updatedAt,
+            mime: file.mime,
+          };
+          const response = await this.client.request(
+            "/api/canvas-device/attachment-status",
+            { method: "POST", body: metadata },
+          );
+          const status = await response.json();
+          if (!status.needed) continue;
+          const bytes = await this.browser.downloadNotification(file);
+          const body = new FormData();
+          body.set("metadata", JSON.stringify(metadata));
+          body.set("file", new Blob([bytes], { type: file.mime }), file.name);
+          await this.client.request("/api/canvas-device/attachment-upload", {
+            method: "POST",
+            body,
+            timeoutMs: 120_000,
+          });
+          this.logger("notification_file_copied");
+        } catch (error) {
+          if (
+            error instanceof DeviceRevokedError ||
+            (error instanceof DeviceApiError &&
+              (error.status === 0 ||
+                error.status === 429 ||
+                error.status >= 500))
+          )
+            throw error;
+          this.logger("notification_file_unavailable");
+        }
+      }
+    }
   }
 
   async runOnce() {

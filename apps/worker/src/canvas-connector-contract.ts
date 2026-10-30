@@ -33,6 +33,17 @@ export const connectorDataSchema = z
             updatedAt: z.string().datetime(),
             published: z.boolean(),
             submitted: z.boolean(),
+            notificationFiles: z
+              .array(
+                z
+                  .object({
+                    id: z.string().regex(/^\d+$/).max(100),
+                    name: z.string().min(1).max(500),
+                  })
+                  .strict(),
+              )
+              .max(40)
+              .optional(),
           })
           .strict(),
       )
@@ -99,6 +110,8 @@ export const connectorResultSchema = z.discriminatedUnion("status", [
           "browser_control_blocked",
           "browser_launch_timeout",
           "browser_launch_failed",
+          "login_navigation_failed",
+          "login_page_blank",
         ])
         .optional(),
     })
