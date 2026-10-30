@@ -4,8 +4,14 @@ import { z } from "zod";
 import {
   canvasNotificationTarget,
   notificationMetadataSchema,
+  notificationTargets,
+  notificationLinkIdentity,
 } from "./canvas-notification-files";
 import { enqueueStorageDeletions, storageKeyFromUrl } from "./storage-cleanup";
+import {
+  notificationCandidateSchema,
+  matchNotification,
+} from "./canvas-notification-matching";
 import { configuredCanvasInstallation } from "./canvas-connection";
 import {
   randomToken,
@@ -30,6 +36,20 @@ export function connectorStub(env: Env, workspaceId: string) {
   if (!env.CANVAS_CONNECTOR)
     throw new Error("Canvas connector is not deployed.");
   return env.CANVAS_CONNECTOR.get(env.CANVAS_CONNECTOR.idFromName(workspaceId));
+}
+async function markNotificationsUpdated(
+  env: Env,
+  input: { workspaceId: string; deviceKey: string; userId: string },
+) {
+  await connectorStub(env, input.workspaceId)
+    .fetch(
+      new Request("https://connector/notification-updated", {
+        method: "POST",
+        headers: { "X-Connector-Key": input.deviceKey },
+        body: JSON.stringify({ userId: input.userId }),
+      }),
+    )
+    .catch(() => undefined);
 }
 export async function browserConnectorActive(env: Env, workspaceId: string) {
   if (!env.CANVAS_CONNECTOR) return false;
@@ -190,6 +210,108 @@ canvasDeviceRoutes.post("/rotate-token", async (c) => {
     }),
   );
 });
+canvasDeviceRoutes.get("/notification-courses", async (c) => {
+  const targets = await notificationTargets(c.env, c.get("connectorWorkspace"));
+  return c.json({
+    courseIds: [...new Set(targets.map((target) => target.courseId))],
+  });
+});
+canvasDeviceRoutes.post("/notification-discovery", async (c) => {
+  const parsed = z
+    .object({
+      userId: z.string().min(1).max(100),
+      candidates: z.array(notificationCandidateSchema).max(1500),
+    })
+    .strict()
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success)
+    return c.json({ error: "Invalid notification candidates." }, 400);
+  const workspaceId = c.get("connectorWorkspace");
+  const connection = await c.env.DB.prepare(
+    `SELECT metadata_json FROM integration_connection WHERE workspace_id = ? AND provider = 'canvas'
+    AND status <> 'disconnected' AND json_extract(metadata_json, '$.transport') = 'browser' AND json_extract(metadata_json, '$.userId') = ?`,
+  )
+    .bind(workspaceId, parsed.data.userId)
+    .first<{ metadata_json: string }>();
+  if (!connection)
+    return c.json({ error: "Confirm the Canvas account first." }, 409);
+  const targets = await notificationTargets(c.env, workspaceId);
+  const workspace = await c.env.DB.prepare(
+    "SELECT timezone FROM workspace WHERE id = ?",
+  )
+    .bind(workspaceId)
+    .first<{ timezone: string }>();
+  const matches = [];
+  const now = new Date().toISOString();
+  for (const target of targets) {
+    const candidate = matchNotification(
+      target,
+      parsed.data.candidates,
+      workspace?.timezone ?? "Australia/Sydney",
+    );
+    if (!candidate) continue;
+    const link = await notificationLinkIdentity(
+      workspaceId,
+      c.env.CANVAS_BASE_URL,
+      target,
+      candidate.source,
+      target.courseId,
+    );
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO attachment_link (id,item_id,workspace_id,label,url,link_type,created_at)
+        SELECT ?,i.id,?,?,?,'brief',? FROM item i LEFT JOIN subject s ON s.id = i.subject_id AND s.workspace_id = i.workspace_id
+        WHERE i.id = ? AND i.workspace_id = ? AND i.display_name = ? AND i.due_at IS ? AND i.due_date_local IS ?
+          AND i.archived_at IS NULL AND i.working_status NOT IN ('completed','submitted')
+          AND COALESCE(i.canvas_course_id,s.canvas_course_id) = ?
+          AND EXISTS (SELECT 1 FROM integration_connection WHERE workspace_id = ? AND provider = 'canvas' AND status <> 'disconnected' AND metadata_json = ?)
+          AND EXISTS (SELECT 1 FROM canvas_connector_device WHERE workspace_id = ? AND token_hash = ? AND revoked_at IS NULL)
+        ON CONFLICT(id) DO NOTHING`,
+      ).bind(
+        link.id,
+        workspaceId,
+        candidate.name.slice(0, 200),
+        link.url,
+        now,
+        target.id,
+        workspaceId,
+        target.name,
+        target.dueAt,
+        target.dueDateLocal,
+        `${workspaceId}:${target.courseId}`,
+        workspaceId,
+        connection.metadata_json,
+        workspaceId,
+        c.get("connectorKey"),
+      ),
+      c.env.DB.prepare(
+        `INSERT INTO item_history (id,item_id,workspace_id,actor_type,actor_identity,action,summary,after_json,created_at)
+        SELECT ?,?,?,'canvas','Canvas','canvas_notification_matched','Matched a notification from the Canvas course',?,? WHERE changes() > 0`,
+      ).bind(
+        crypto.randomUUID(),
+        target.id,
+        workspaceId,
+        JSON.stringify({
+          sourceUrl: link.url,
+          sourceTitle: candidate.contextTitle || candidate.name,
+        }),
+        now,
+      ),
+    ]);
+    matches.push({
+      target: { kind: "item", id: target.id },
+      source: candidate.source,
+      courseId: target.courseId,
+    });
+  }
+  if (matches.length)
+    await markNotificationsUpdated(c.env, {
+      workspaceId,
+      deviceKey: c.get("connectorKey"),
+      userId: parsed.data.userId,
+    });
+  return c.json({ matches });
+});
 canvasDeviceRoutes.post("/attachment-status", async (c) => {
   const parsed = notificationMetadataSchema.safeParse(
     await c.req.json().catch(() => null),
@@ -284,6 +406,11 @@ canvasDeviceRoutes.post("/attachment-upload", async (c) => {
   const previousKey = storageKeyFromUrl(target.url);
   if (previousKey?.startsWith(`${workspaceId}/`) && previousKey !== target.key)
     await enqueueStorageDeletions(c.env.DB, workspaceId, [previousKey]);
+  await markNotificationsUpdated(c.env, {
+    workspaceId,
+    deviceKey: c.get("connectorKey"),
+    userId: parsed.data.userId,
+  });
   return c.json({ ok: true, copied: true });
 });
 canvasDeviceRoutes.post("/poll", (c) =>

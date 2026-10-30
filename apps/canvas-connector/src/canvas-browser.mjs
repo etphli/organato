@@ -5,6 +5,12 @@ import {
   downloadNotificationFile,
 } from "./notification-files.mjs";
 
+import {
+  notificationDiscoveryInPage,
+  notificationCandidates,
+  notificationPageText,
+} from "./notification-discovery.mjs";
+
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -1249,6 +1255,77 @@ export class CanvasBrowserAdapter {
     } catch {
       throw new CanvasBrowserError("read_failed");
     }
+  }
+
+  async discoverNotificationCandidates(courseIds) {
+    if (
+      !Array.isArray(courseIds) ||
+      courseIds.length > 200 ||
+      courseIds.some((id) => typeof id !== "string" || !/^\d+$/.test(id))
+    )
+      throw new CanvasBrowserError("read_failed");
+    await this.ensureCanvasOrigin();
+    const courses = await this.evaluateWithTimeout(
+      notificationDiscoveryInPage,
+      { origin: this.baseUrl.origin, courseIds },
+      180_000,
+    );
+    return notificationCandidates(courses, this.baseUrl.origin);
+  }
+
+  async readNotificationPage(source, courseId) {
+    if (
+      !/^\d+$/.test(source.id) ||
+      !/^\d+$/.test(courseId) ||
+      typeof source.slug !== "string" ||
+      /[/?#]/.test(source.slug)
+    )
+      throw new CanvasBrowserError("read_failed");
+    await this.ensureCanvasOrigin();
+    const page = await this.evaluateWithTimeout(
+      async ({ origin, courseId, slug }) => {
+        const response = await fetch(
+          `${origin}/api/v1/courses/${courseId}/pages/${encodeURIComponent(slug)}`,
+          {
+            credentials: "include",
+            redirect: "error",
+            signal: AbortSignal.timeout(20_000),
+          },
+        );
+        if (!response.ok) throw new Error("Notification page unavailable");
+        const page = await response.json();
+        return {
+          id: String(page.page_id),
+          title: page.title,
+          body: page.body,
+          updatedAt: page.updated_at,
+          published: page.published,
+        };
+      },
+      { origin: this.baseUrl.origin, courseId, slug: source.slug },
+      30_000,
+    );
+    if (
+      page.id !== source.id ||
+      page.published === false ||
+      typeof page.body !== "string" ||
+      page.body.length > 500_000 ||
+      typeof page.title !== "string" ||
+      typeof page.updatedAt !== "string"
+    )
+      throw new CanvasBrowserError("read_failed");
+    const url = new URL(
+      `/courses/${courseId}/pages/${encodeURIComponent(source.slug)}`,
+      this.baseUrl,
+    ).href;
+    const text = `${page.title}\nSource: ${url}\n\n${notificationPageText(page.body)}\n`;
+    return {
+      id: page.id,
+      name: `${page.title}.txt`,
+      updatedAt: page.updatedAt,
+      mime: "text/plain",
+      text,
+    };
   }
 
   async readNotificationFile(fileId) {

@@ -427,6 +427,7 @@ try {
     { headers: { Cookie: "organato_session=alice" } },
   );
   assert.equal(fileResponse.status, 200);
+  assert.match(fileResponse.headers.get("cache-control"), /\bno-store\b/);
   assert.equal(await fileResponse.text(), "%PDF-1.4 notification");
   assert.equal(
     (
@@ -511,6 +512,261 @@ try {
     /^kv:\/\//,
     "Sync must preserve downloaded notification",
   );
+  // Broader discovery attaches notices to manual work and empty Canvas descriptions.
+  const matchingYear = new Date(expiry).getUTCFullYear();
+  const discoveryCases = [
+    {
+      id: "manual-geography",
+      courseId: "8",
+      name: "Year 9 Geography yearly exam",
+      subject: "09 Geography",
+      source: { kind: "file", id: "801" },
+      document: `NOTIFICATION ${matchingYear} Year 9 Geography AT 4 Yearly Exam.pdf`,
+      type: "manual",
+    },
+    {
+      id: "manual-commerce",
+      courseId: "9",
+      name: "Year 9 Commerce yearly exam",
+      subject: "09 Commerce",
+      source: { kind: "file", id: "901" },
+      document: `${matchingYear} Year 9 Commerce Assessment Task 4 Yearly Exam Notification.pdf`,
+      type: "manual",
+    },
+    {
+      id: "canvas-science",
+      courseId: "10",
+      name: "09 SCI Checkpoint 4: Topic Test",
+      subject: "09 Science",
+      source: { kind: "file", id: "1001" },
+      document: `${matchingYear} Year 9 Science Checkpoint 4 Notification.pdf`,
+      type: "canvas",
+    },
+    {
+      id: "manual-computing",
+      courseId: "11",
+      name: "Year 9 Computing Technology yearly exam",
+      subject: "Stage 5 Computing Technology",
+      source: {
+        kind: "page",
+        id: "1101",
+        slug: "year-9-final-examination-notification",
+      },
+      document: "Year 9 Assessment Task 3 - Final Examination Notification",
+      type: "manual",
+    },
+  ];
+  for (const example of discoveryCases) {
+    const subjectId = `alice:discovery-${example.courseId}`;
+    await db
+      .prepare(
+        "INSERT INTO subject (id,workspace_id,canvas_course_id,display_name,colour,created_at,updated_at) VALUES (?,'alice',?,?,'#a78bfa',?,?)",
+      )
+      .bind(subjectId, `alice:${example.courseId}`, example.subject, now, now)
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO item (id,workspace_id,kind,classification,source_type,display_name,working_status,calendar_sync_state,subject_id,due_at,notes_markdown,canvas_course_id,canvas_assignment_id,canvas_base_url_hash,created_at,updated_at)
+      VALUES (?,'alice','work','both',?,?,'not_started','synced',?,?,'My own exam notes',?,?,?,?,?)`,
+      )
+      .bind(
+        example.id,
+        example.type,
+        example.name,
+        subjectId,
+        expiry,
+        example.type === "canvas" ? `alice:${example.courseId}` : null,
+        example.type === "canvas" ? "science-assignment" : null,
+        example.type === "canvas"
+          ? `alice:${hash("https://canvas.test")}`
+          : null,
+        now,
+        now,
+      )
+      .run();
+  }
+  const discoveryIds = discoveryCases.map((example) => example.id);
+  const placeholders = discoveryIds.map(() => "?").join(",");
+  const beforeDiscovery = await db
+    .prepare(`SELECT * FROM item WHERE id IN (${placeholders}) ORDER BY id`)
+    .bind(...discoveryIds)
+    .all();
+  const discoveredCourses = await ok(
+    mf.dispatchFetch(
+      "https://worker.test/api/canvas-device/notification-courses",
+      { headers: { Authorization: `Bearer ${paired.token}` } },
+    ),
+  );
+  assert.ok(
+    discoveryCases.every((example) =>
+      discoveredCourses.courseIds.includes(example.courseId),
+    ),
+  );
+  const candidates = discoveryCases.map((example) => ({
+    courseId: example.courseId,
+    source: example.source,
+    name: example.document,
+    contextTitle: "",
+    dueAt: null,
+  }));
+  assert.equal(
+    (
+      await deviceRequest("/notification-discovery", paired.token, {
+        userId: "bob",
+        candidates,
+      })
+    ).status,
+    409,
+  );
+  const discovered = await ok(
+    deviceRequest("/notification-discovery", paired.token, {
+      userId: identity.id,
+      candidates,
+    }),
+  );
+  assert.equal(discovered.matches.length, 4);
+  await ok(
+    deviceRequest("/notification-discovery", paired.token, {
+      userId: identity.id,
+      candidates,
+    }),
+  );
+  assert.deepEqual(
+    (
+      await db
+        .prepare(`SELECT * FROM item WHERE id IN (${placeholders}) ORDER BY id`)
+        .bind(...discoveryIds)
+        .all()
+    ).results,
+    beforeDiscovery.results,
+    "Matching must preserve manual names, dates, notes, source type and item versions",
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM attachment_link WHERE item_id IN (${placeholders})`,
+        )
+        .bind(...discoveryIds)
+        .first()
+    ).n,
+    4,
+    "Repeated discovery must not duplicate notices",
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM item_history WHERE item_id IN (${placeholders}) AND action='canvas_notification_matched'`,
+        )
+        .bind(...discoveryIds)
+        .first()
+    ).n,
+    4,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM attachment_link WHERE workspace_id='bob'",
+        )
+        .first()
+    ).n,
+    0,
+  );
+  for (const match of discovered.matches) {
+    const isPage = match.source.kind === "page";
+    const metadata = {
+      ...match,
+      userId: identity.id,
+      name: isPage ? "Notification.txt" : "Notification.pdf",
+      updatedAt: now,
+      mime: isPage ? "text/plain" : "application/pdf",
+    };
+    assert.equal(
+      (await ok(deviceRequest("/attachment-status", paired.token, metadata)))
+        .needed,
+      true,
+    );
+    const form = new FormData();
+    form.set("metadata", JSON.stringify(metadata));
+    form.set(
+      "file",
+      new File(
+        [
+          isPage
+            ? "Exam date: To be confirmed"
+            : "%PDF assessment notification",
+        ],
+        metadata.name,
+        { type: metadata.mime },
+      ),
+    );
+    const request = new Request(
+      "https://worker.test/api/canvas-device/attachment-upload",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${paired.token}` },
+        body: form,
+      },
+    );
+    await ok(
+      mf.dispatchFetch(request.url, {
+        method: "POST",
+        headers: Object.fromEntries(request.headers),
+        body: await request.arrayBuffer(),
+      }),
+    );
+    assert.equal(
+      (await ok(deviceRequest("/attachment-status", paired.token, metadata)))
+        .needed,
+      false,
+    );
+    const attachment = await db
+      .prepare("SELECT id,url FROM attachment_link WHERE item_id=?")
+      .bind(match.target.id)
+      .first();
+    assert.match(attachment.url, /^kv:\/\//);
+    const response = await mf.dispatchFetch(
+      `https://worker.test/api/attachments/${attachment.id}/file`,
+      { headers: { Cookie: "organato_session=alice" } },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), metadata.mime);
+    assert.equal(
+      await response.text(),
+      isPage ? "Exam date: To be confirmed" : "%PDF assessment notification",
+    );
+    assert.equal(
+      (
+        await mf.dispatchFetch(
+          `https://worker.test/api/attachments/${attachment.id}/file`,
+          { headers: { Cookie: "organato_session=bob" } },
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await ok(
+          deviceRequest("/attachment-status", paired.token, {
+            ...metadata,
+            courseId: "999",
+          }),
+        )
+      ).needed,
+      false,
+    );
+  }
+  await db
+    .prepare(`DELETE FROM item WHERE id IN (${placeholders})`)
+    .bind(...discoveryIds)
+    .run();
+  for (const example of discoveryCases)
+    await db
+      .prepare("DELETE FROM subject WHERE id=?")
+      .bind(`alice:discovery-${example.courseId}`)
+      .run();
   await db
     .prepare(
       "UPDATE item SET display_name='My own title' WHERE workspace_id='alice'",

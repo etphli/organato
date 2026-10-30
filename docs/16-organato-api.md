@@ -580,3 +580,27 @@ files in another workspace return `404`; an invalid API key returns `401`.
 The browser-session download route remains available to the app. API-key file
 uploads are not exposed. Your Organato API key needs no replacement for this
 feature. The Pi's paired device token is a separate credential.
+
+### Automatic notifications for manual assignments
+
+The Pi also checks active work items whose subjects are linked to a Canvas course.
+This includes assignments entered manually. On each Canvas sync it searches
+published assignment notices, course files, and assessment pages listed in the
+course or its modules. An undated Canvas assignment can supply a notice without
+being imported as a duplicate work item.
+
+Matching requires the same course and compatible grade, academic year, and
+yearly-exam or assessment/checkpoint details. Conflicting dates and ambiguous
+documents are left unattached. Past papers, marking criteria and practice
+materials are not treated as assessment notifications. A manual item keeps its
+source type, name, date, notes and other settings.
+
+For a notification written inline on a Canvas page, Organato saves a readable
+`.txt` copy containing the original page link. It preserves the school's wording,
+including dates marked "to be confirmed"; it does not replace the manually
+entered deadline with that text. Read the copy through the same authenticated
+`GET /api/v1/attachments/{attachmentId}/file` endpoint.
+
+Choose the corresponding Canvas-linked subject when adding manual work. Matching
+runs automatically on the next Canvas sync, or after using Sync in Settings.
+New copies and later source changes use the existing private-storage limits.

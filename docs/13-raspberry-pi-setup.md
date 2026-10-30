@@ -439,3 +439,17 @@ after an interrupted rotation. The old token is rejected after rotation.
 
 If sign-in fails, select **Try sign-in again**. Failed sign-in attempts close
 their remote session so a stale session cannot block another attempt.
+
+### Broader notification discovery
+
+The connector now discovers notices for manual work and for Canvas assignments
+whose descriptions do not link the notice. It searches the item's own course,
+including published undated assignments, notification files and module pages.
+Restricted Files or Pages indexes do not prevent reading a published page linked
+from a module. The connector uses the existing student's permissions throughout.
+
+The server selects a unique compatible notice and adds an attachment. It does not
+convert a manual item into a Canvas item or edit its name, deadline or notes.
+Inline notification pages are stored as plain text with the source page link.
+Ambiguous matches are left for the user to resolve. Each normal sync repeats
+the lookup and skips document uploads whose source version has not changed.

@@ -519,7 +519,7 @@ export async function runCanvasSync(
           SELECT value ->> '$.id', item.id, ?, value ->> '$.name', value ->> '$.url', 'brief', ?
           FROM json_each(?) JOIN item ON item.canvas_assignment_id = value ->> '$.assignmentId'
           WHERE item.workspace_id = ? AND item.canvas_base_url_hash = ? AND item.archived_at IS NULL AND ${guard}
-          ON CONFLICT(id) DO UPDATE SET label = excluded.label`,
+          ON CONFLICT(id) DO UPDATE SET label = CASE WHEN attachment_link.url LIKE 'kv://%' THEN attachment_link.label ELSE excluded.label END`,
         ).bind(workspaceId, now, json, workspaceId, baseHash, ...fence),
       ),
       ...jsonBatches(resets).map((json) =>

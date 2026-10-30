@@ -180,12 +180,27 @@ export class CanvasConnector {
       return fail("Pair your Raspberry Pi first.", 410);
     }
     if (
-      ["/poll", "/result", "/device-socket", "/rotate-key"].includes(
-        url.pathname,
-      ) &&
+      [
+        "/poll",
+        "/result",
+        "/device-socket",
+        "/rotate-key",
+        "/notification-updated",
+      ].includes(url.pathname) &&
       request.headers.get("X-Connector-Key") !== state.deviceKey
     ) {
       return fail("This connector has been replaced.", 410);
+    }
+    if (url.pathname === "/notification-updated") {
+      const input = z
+        .object({ userId: z.string().min(1).max(100) })
+        .strict()
+        .parse(await request.json());
+      if (state.identity?.id !== input.userId)
+        return fail("Canvas account changed.", 409);
+      state.lastSyncAt = new Date().toISOString();
+      await this.save(state);
+      return json({ ok: true });
     }
     if (url.pathname === "/rotate-key") {
       const input = z

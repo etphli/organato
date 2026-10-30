@@ -40,14 +40,18 @@ for (const item of items)
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       const expected = source.find(
         (file) =>
-          file.assignmentId === item.canvasAssignmentId &&
+          (file.itemId === item.id ||
+            (file.assignmentId &&
+              file.assignmentId === item.canvasAssignmentId)) &&
           file.sha256 === sha256,
       );
       assert.ok(expected, "API bytes must match an original Canvas file");
       assert.equal(bytes.length, expected.bytes);
       assert.equal(r.headers.get("content-type"), expected.mime);
       files.push({
-        fileId: expected.fileId,
+        fileId: expected.source?.id ?? expected.fileId,
+        sourceKind: expected.source?.kind ?? "file",
+        itemId: item.id,
         bytes: bytes.length,
         mime: expected.mime,
         sha256,
@@ -56,7 +60,7 @@ for (const item of items)
     }
 assert.equal(files.length, source.length);
 assert.equal(
-  new Set(files.map((f) => f.fileId)).size,
+  new Set(files.map((f) => `${f.itemId}:${f.sourceKind}:${f.fileId}`)).size,
   source.length,
   "Copies must not be duplicated",
 );
@@ -72,6 +76,7 @@ console.log(
       pdfs: files.filter((f) => f.mime === "application/pdf").length,
       wordDocuments: files.filter((f) => f.mime.includes("wordprocessingml"))
         .length,
+      inlinePageCopies: files.filter((f) => f.sourceKind === "page").length,
       totalBytes: files.reduce((n, f) => n + f.bytes, 0),
       sourceBytesMatch: true,
       unauthorizedStatus: unauthorized.status,

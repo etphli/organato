@@ -1,4 +1,4 @@
-/* global FormData, Blob */
+/* global FormData, Blob, TextEncoder */
 /* global setTimeout */
 
 import { CanvasBrowserError } from "./canvas-browser.mjs";
@@ -115,12 +115,6 @@ export class ConnectorService {
   }
 
   async syncNotificationFiles(result) {
-    if (
-      !result.data.assignments.some(
-        (assignment) => assignment.notificationFiles?.length,
-      )
-    )
-      return;
     let identity;
     try {
       identity = await this.browser.readIdentity();
@@ -132,46 +126,97 @@ export class ConnectorService {
       this.logger("notification_files_deferred");
       return;
     }
-    for (const assignment of result.data.assignments) {
-      for (const source of assignment.notificationFiles ?? []) {
-        try {
-          const file = await this.browser.readNotificationFile(source.id);
-          const metadata = {
-            assignmentId: assignment.id,
-            courseId: assignment.courseId,
-            fileId: source.id,
-            userId: identity.id,
-            name: file.name,
-            updatedAt: file.updatedAt,
-            mime: file.mime,
-          };
-          const response = await this.client.request(
-            "/api/canvas-device/attachment-status",
-            { method: "POST", body: metadata },
-          );
-          const status = await response.json();
-          if (!status.needed) continue;
-          const bytes = await this.browser.downloadNotification(file);
-          const body = new FormData();
-          body.set("metadata", JSON.stringify(metadata));
-          body.set("file", new Blob([bytes], { type: file.mime }), file.name);
-          await this.client.request("/api/canvas-device/attachment-upload", {
-            method: "POST",
-            body,
-            timeoutMs: 120_000,
-          });
-          this.logger("notification_file_copied");
-        } catch (error) {
-          if (
-            error instanceof DeviceRevokedError ||
-            (error instanceof DeviceApiError &&
-              (error.status === 0 ||
-                error.status === 429 ||
-                error.status >= 500))
+    const jobs = result.data.assignments.flatMap((assignment) =>
+      (assignment.notificationFiles ?? []).map((file) => ({
+        target: { kind: "assignment", id: assignment.id },
+        source: { kind: "file", id: file.id },
+        courseId: assignment.courseId,
+      })),
+    );
+    try {
+      const response = await this.client.request(
+        "/api/canvas-device/notification-courses",
+      );
+      const { courseIds } = await response.json();
+      if (!Array.isArray(courseIds))
+        throw new ProtocolError("Invalid notification courses");
+      if (courseIds.length) {
+        const candidates =
+          await this.browser.discoverNotificationCandidates(courseIds);
+        const matched = await this.client.request(
+          "/api/canvas-device/notification-discovery",
+          { method: "POST", body: { userId: identity.id, candidates } },
+        );
+        const { matches } = await matched.json();
+        if (
+          !Array.isArray(matches) ||
+          matches.length > 200 ||
+          matches.some(
+            (job) =>
+              job.target?.kind !== "item" ||
+              typeof job.target.id !== "string" ||
+              !/^\d+$/.test(job.courseId) ||
+              !["file", "page"].includes(job.source?.kind) ||
+              !/^\d+$/.test(job.source.id) ||
+              (job.source.kind === "page" &&
+                (typeof job.source.slug !== "string" ||
+                  /[/?#]/.test(job.source.slug))),
           )
-            throw error;
-          this.logger("notification_file_unavailable");
-        }
+        )
+          throw new ProtocolError("Invalid notification matches");
+        jobs.push(...matches);
+      }
+    } catch (error) {
+      if (
+        error instanceof DeviceRevokedError ||
+        (error instanceof DeviceApiError &&
+          (error.status === 0 || error.status === 429 || error.status >= 500))
+      )
+        throw error;
+      this.logger("notification_discovery_unavailable");
+    }
+    for (const job of jobs) {
+      try {
+        const file =
+          job.source.kind === "page"
+            ? await this.browser.readNotificationPage(job.source, job.courseId)
+            : await this.browser.readNotificationFile(job.source.id);
+        const metadata = {
+          target: job.target,
+          source: job.source,
+          courseId: job.courseId,
+          userId: identity.id,
+          name: file.name,
+          updatedAt: file.updatedAt,
+          mime: file.mime,
+        };
+        const response = await this.client.request(
+          "/api/canvas-device/attachment-status",
+          { method: "POST", body: metadata },
+        );
+        const status = await response.json();
+        if (!status.needed) continue;
+        const bytes =
+          job.source.kind === "page"
+            ? new TextEncoder().encode(file.text)
+            : await this.browser.downloadNotification(file);
+        const body = new FormData();
+        body.set("metadata", JSON.stringify(metadata));
+        body.set("file", new Blob([bytes], { type: file.mime }), file.name);
+        await this.client.request("/api/canvas-device/attachment-upload", {
+          method: "POST",
+          body,
+          timeoutMs: 120_000,
+        });
+        this.logger("notification_file_copied");
+      } catch (error) {
+        if (
+          error instanceof DeviceRevokedError ||
+          (error instanceof DeviceApiError &&
+            (error.status === 0 || error.status === 429 || error.status >= 500))
+        )
+          throw error;
+        this.logger("notification_file_unavailable");
       }
     }
   }

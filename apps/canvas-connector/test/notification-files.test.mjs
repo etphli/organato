@@ -133,8 +133,10 @@ test("service skips unchanged files and copies changed notifications with multip
     },
     client: {
       request: async (path, options) => {
+        if (path.endsWith("notification-courses"))
+          return Response.json({ courseIds: [] });
         if (path.endsWith("attachment-status"))
-          return Response.json({ needed: options.body.fileId === "2" });
+          return Response.json({ needed: options.body.source.id === "2" });
         uploads.push(options.body);
         return Response.json({ ok: true });
       },
@@ -155,7 +157,7 @@ test("service skips unchanged files and copies changed notifications with multip
   assert.equal(downloaded, 1);
   assert.equal(uploads.length, 1);
   assert.equal(await uploads[0].get("file").text(), "%PDF document");
-  assert.equal(JSON.parse(uploads[0].get("metadata")).fileId, "2");
+  assert.equal(JSON.parse(uploads[0].get("metadata")).source.id, "2");
 });
 
 test("device token rotation recovers after a lost acknowledgement without exposing the token", async () => {
