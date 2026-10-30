@@ -1270,7 +1270,7 @@ export class CanvasBrowserAdapter {
           updatedAt: value.updated_at,
           size: value.size,
           mime: value["content-type"],
-          locked: value.locked_for_user || value.hidden_for_user,
+          locked: value.locked_for_user,
         };
       },
       { origin: this.baseUrl.origin, id: fileId },

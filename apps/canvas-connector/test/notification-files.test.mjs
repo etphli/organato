@@ -270,3 +270,38 @@ test("every verified sign-in origin permits navigation and authentication reques
     false,
   );
 });
+
+test("assignment-linked files hidden from the Canvas file list remain downloadable when unlocked", async () => {
+  const { CanvasBrowserAdapter } = await import("../src/canvas-browser.mjs");
+  const adapter = new CanvasBrowserAdapter({
+    canvasBaseUrl: origin,
+    profileDir: "/tmp/organato-file-metadata-test",
+  });
+  adapter.ensureCanvasOrigin = async () => {};
+  let locked = false;
+  adapter.evaluateWithTimeout = async (callback, argument) => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      Response.json({
+        id: 99,
+        display_name: "Notification.pdf",
+        url: `${origin}/files/99/download`,
+        updated_at: "2026-10-30T00:00:00Z",
+        size: 100,
+        "content-type": "application/pdf",
+        hidden_for_user: true,
+        locked_for_user: locked,
+      });
+    try {
+      return await callback(argument);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  };
+  assert.equal(
+    (await adapter.readNotificationFile("99")).name,
+    "Notification.pdf",
+  );
+  locked = true;
+  await assert.rejects(adapter.readNotificationFile("99"));
+});

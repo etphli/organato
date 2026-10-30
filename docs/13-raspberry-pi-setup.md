@@ -412,6 +412,9 @@ notification documents into Organato so they can be opened from the assignment's
 attachments or downloaded through the versioned API. It uses the existing signed-in
 Canvas browser. Expired sessions still require the school's normal login.
 
+Files marked "only available with a link" are copied when they are linked by an
+assignment and Canvas permits the download.
+
 The original Canvas link stays available when a file is locked, unsupported, over
 10 MB, or cannot be copied. Copies are retried on later syncs; unchanged copies
 are skipped. Transient upload failures retain the pending sync result for retry.
