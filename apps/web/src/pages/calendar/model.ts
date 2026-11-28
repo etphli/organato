@@ -395,6 +395,13 @@ export function filtersActiveCount(filters: CalendarFilters): number {
   );
 }
 
-export function calendarEntryTypeLabel(type: CalendarEntryType): string {
-  return type === "todo" ? "To-do" : "Assignment";
+export function matchingDayEntries(entries: CalendarEntry[], query: string) {
+  const term = query.trim().toLocaleLowerCase();
+  if (!term) return entries;
+  return entries.filter((entry) =>
+    [entry.item.displayName, entry.subject?.displayName]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(term),
+  );
 }

@@ -8,7 +8,8 @@ import {
   Flag,
   TriangleAlert,
 } from "lucide-react";
-import { calendarEntryTypeLabel, type CalendarEntry } from "./model";
+import { itemKindLabel } from "../../lib/itemDisplay";
+import type { CalendarEntry } from "./model";
 
 function TypeIcon({ entry }: { entry: CalendarEntry }) {
   const props = { size: 11, strokeWidth: 1.8, "aria-hidden": true };
@@ -54,7 +55,7 @@ export function CalendarEvent({
   onDragStart?(event: DragEvent<HTMLButtonElement>): void;
 }) {
   const isDeadline = entry.item.kind === "work";
-  const typeLabel = calendarEntryTypeLabel(entry.type);
+  const typeLabel = itemKindLabel(entry.item);
   const syncState =
     !entry.item.calendarEnabled || entry.item.calendarSyncState === "suppressed"
       ? "not in Google Calendar"

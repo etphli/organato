@@ -1656,6 +1656,27 @@
   margin: 2px 0 0;
 }
 
+.oc-day-search-controls {
+  margin-bottom: 8px;
+}
+
+.oc-day-search-controls > div {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.oc-day-search-controls button {
+  color: var(--focus);
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  min-height: 44px;
+}
+
+.oc-agenda-items > .oc-day-search-controls {
+  max-width: 460px;
+}
+
 .oc-day-search-controls > p {
   color: var(--secondary);
   font-size: 0.8125rem;
@@ -1667,8 +1688,8 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   color: var(--text);
-  margin-bottom: 6px;
   min-height: 40px;
+  min-width: 0;
   padding: 0 7px;
   width: 100%;
 }

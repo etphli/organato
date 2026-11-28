@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { OrganatoSelect } from "../../components/OrganatoControls";
 import { CalendarEvent } from "./CalendarEvent";
+import { CalendarDaySearch } from "./CalendarDaySearch";
 import {
   dateFromKey,
   groupCalendarEntriesByTime,
+  matchingDayEntries,
   type CalendarEntry,
 } from "./model";
 
@@ -14,6 +16,7 @@ export function AgendaView({
   selectedDateKey,
   todayDateKey,
   todayJump,
+  searchReset,
   filtersActive,
   onSelectDate,
   onCreate,
@@ -25,6 +28,7 @@ export function AgendaView({
   selectedDateKey: string;
   todayDateKey: string;
   todayJump: number;
+  searchReset: number;
   filtersActive: boolean;
   onSelectDate(dateKey: string): void;
   onCreate(dateKey: string): void;
@@ -32,6 +36,11 @@ export function AgendaView({
   onClearFilters(): void;
 }) {
   const selectedHeading = useRef<HTMLButtonElement>(null);
+  const [search, setSearch] = useState<{
+    dateKey: string;
+    reset: number;
+    value: string;
+  } | null>(null);
   const agenda = useRef<HTMLElement>(null);
   const dateIndex = useRef<HTMLDivElement>(null);
   const earlierDates = useRef<HTMLDetailsElement>(null);
@@ -116,6 +125,12 @@ export function AgendaView({
   function renderDay([dateKey, dayEntries]: [string, CalendarEntry[]]) {
     const date = dateFromKey(dateKey);
     const isToday = dateKey === todayDateKey;
+    const selected = dateKey === selectedDateKey;
+    const query =
+      selected && search?.dateKey === dateKey && search.reset === searchReset
+        ? search.value
+        : "";
+    const visible = matchingDayEntries(dayEntries, query);
     return (
       <section
         className={`oc-agenda-day${dateKey === selectedDateKey ? " is-selected" : ""}`}
@@ -144,10 +159,24 @@ export function AgendaView({
             </button>
           ) : null}
         </header>
-        <div>
-          {dayEntries.length ? (
+        <div className="oc-agenda-items">
+          {selected ? (
+            <CalendarDaySearch
+              query={query}
+              total={dayEntries.length}
+              matches={visible.length}
+              onChange={(value) =>
+                setSearch({ dateKey, reset: searchReset, value })
+              }
+            />
+          ) : null}
+          {dayEntries.length && !visible.length ? (
+            <p className="oc-inline-empty" role="status">
+              No items match your search.
+            </p>
+          ) : dayEntries.length ? (
             [
-              ...groupCalendarEntriesByTime(dayEntries, dayEntries.length >= 4),
+              ...groupCalendarEntriesByTime(visible, dayEntries.length >= 4),
             ].map(([time, group]) => (
               <div className="oc-day-group" key={time}>
                 {time ? <h3>{time}</h3> : null}

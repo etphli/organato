@@ -2121,8 +2121,10 @@ details.inspector-section > summary::marker {
 .inspector-section textarea {
   background: transparent;
   border: 0;
+  field-sizing: content;
   line-height: 1.55;
-  min-height: 95px;
+  min-height: 56px;
+  max-height: 260px;
   outline: 0;
   resize: vertical;
   width: 100%;

@@ -36,11 +36,22 @@
   color: var(--text);
 }
 
+.work-table-toolbar {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 8px 14px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+
 .work-deadline-views {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 10px;
+  min-width: 0;
 }
 
 .work-deadline-views button {
@@ -52,8 +63,8 @@
   display: inline-flex;
   font-size: 0.875rem;
   gap: 9px;
-  min-height: 42px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 11px;
 }
 
 .work-deadline-views button:hover,
@@ -79,12 +90,10 @@
 
 .work-view-controls {
   align-items: center;
-  border-bottom: 1px solid var(--border);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 6px;
-  padding-bottom: 8px;
+  min-width: 0;
 }
 
 .work-view-controls .view-picker {
@@ -146,6 +155,13 @@
 .work-options-panel > button:hover {
   background: var(--surface-hover);
   color: var(--text);
+}
+
+@media (max-width: 1050px) {
+  .work-table-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 760px) {
@@ -623,4 +639,18 @@
     content: "·";
     margin-inline-end: 8px;
   }
+}
+
+.database-table tr:has(.work-due-today) {
+  background: color-mix(in srgb, var(--surface-active) 32%, var(--bg));
+}
+
+.database-table.sticky-name tr:has(.work-due-today) .column-name {
+  background: inherit;
+}
+
+.database-table th[aria-sort="ascending"] .column-sort-button,
+.database-table th[aria-sort="descending"] .column-sort-button {
+  color: var(--focus);
+  font-weight: 650;
 }

@@ -25,8 +25,7 @@
     padding-inline: 0;
   }
 
-  .settings-index .settings-content,
-  .settings-index .settings-nav .settings-section-picker {
+  .settings-index .settings-content {
     display: none;
   }
 

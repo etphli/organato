@@ -287,6 +287,7 @@ export default function CalendarPage() {
             selectedDateKey={preferences.selectedDateKey}
             todayDateKey={todayDateKey}
             todayJump={todayJump}
+            searchReset={searchReset}
             filtersActive={filterCount > 0}
             onSelectDate={selectDate}
             onCreate={(dateKey) => openCreate(dateKey, null)}

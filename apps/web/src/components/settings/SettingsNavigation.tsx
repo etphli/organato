@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 export const settingsCategories = [
   ["account", "Account & access"],
@@ -129,7 +129,6 @@ export function SettingsNavigation({
 }) {
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
   const normalizedQuery = normalize(query);
   const words = normalizedQuery.split(/\s+/);
   const indexedSettings: Record<string, SearchableSetting> = {
@@ -219,31 +218,6 @@ export function SettingsNavigation({
           </button>
         ) : null}
       </div>
-      <select
-        className="settings-section-picker"
-        aria-label="Settings section"
-        value={results.some(({ id }) => id === active) ? active : ""}
-        disabled={!resultCount}
-        onChange={(event) => {
-          void navigate(`/settings/${event.target.value}`, {
-            state: { settingsTarget: "section" },
-          });
-          setQuery("");
-        }}
-      >
-        <option value="" disabled>
-          Choose a section
-        </option>
-        {visibleGroups.map(({ label, categories }) => (
-          <optgroup key={label} label={label}>
-            {categories.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
       {normalizedQuery && resultCount ? (
         <p className="settings-results" aria-live="polite">
           {resultCount}{" "}

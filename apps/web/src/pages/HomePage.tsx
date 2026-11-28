@@ -11,6 +11,7 @@ import {
   type WorkspaceSettings,
 } from "@organato/domain/core";
 import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
+import { itemKindLabel } from "../lib/itemDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import { TodoQuickCapture } from "../components/TodoQuickCapture";
@@ -208,6 +209,8 @@ function DeadlineList({
   const fullList = previewSize === undefined;
   const title = kind === "today" ? "Due today" : "Overdue";
   const showExactTime = kind === "today" && !fullList;
+  const section = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const showType =
     fullList ||
     (deadlines.some(({ item }) => item.kind === "todo") &&
@@ -237,12 +240,16 @@ function DeadlineList({
   return (
     <section
       className={`home-deadlines${kind === "today" && !fullList ? " home-deadlines--featured" : ""}`}
+      ref={section}
+      tabIndex={-1}
       aria-labelledby={showHeading ? headingId : undefined}
       aria-label={showHeading ? undefined : title}
     >
       {showHeading ? (
         <header>
-          <h2 id={headingId}>{title}</h2>
+          <h2 id={headingId} ref={headingRef} tabIndex={-1}>
+            {title}
+          </h2>
           <span className={kind === "overdue" ? "danger-text" : undefined}>
             {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
           </span>
@@ -275,25 +282,52 @@ function DeadlineList({
           {heading ? <h3>{heading}</h3> : null}
           <ul>
             {group.map(({ item, label, overdue }) => {
-              const itemLabel =
-                item.kind === "todo"
-                  ? "To-do"
-                  : item.classification === "checkpoint"
-                    ? "Checkpoint"
-                    : "Assignment";
+              const itemLabel = itemKindLabel(item);
               const subject = subjectsById.get(
                 item.subjectId ?? "",
               )?.displayName;
               return (
-                <li key={item.id}>
+                <li key={item.id} className="home-deadline-row">
+                  {item.kind === "todo" ? (
+                    <button
+                      className="home-deadline-complete"
+                      type="button"
+                      aria-label={`Complete ${item.displayName}`}
+                      onClick={(event) => {
+                        const row = event.currentTarget.parentElement;
+                        const next =
+                          row?.nextElementSibling ??
+                          row?.previousElementSibling;
+                        const details = next?.querySelector<HTMLButtonElement>(
+                          ".home-deadline-open",
+                        );
+                        (
+                          details ??
+                          headingRef.current ??
+                          section.current
+                        )?.focus();
+                        dispatch({
+                          type: "patchItem",
+                          id: item.id,
+                          patch: {
+                            workingStatus: "completed",
+                            completedAt: new Date().toISOString(),
+                          },
+                        });
+                      }}
+                    >
+                      <span aria-hidden="true" />
+                    </button>
+                  ) : null}
                   <button
                     type="button"
+                    className="home-deadline-open"
                     aria-haspopup="dialog"
                     onClick={() => dispatch({ type: "select", id: item.id })}
                   >
                     <SubjectDot subjectId={item.subjectId} />
                     <span className="home-deadline-copy">
-                      {item.displayName}
+                      <strong>{item.displayName}</strong>
                       <small>
                         <span>
                           {subject
@@ -317,6 +351,11 @@ function DeadlineList({
                     {showExactTime ? (
                       <span className="home-deadline-time">{label}</span>
                     ) : null}
+                    <ChevronRight
+                      className="home-deadline-arrow"
+                      size={15}
+                      aria-hidden="true"
+                    />
                   </button>
                 </li>
               );
@@ -459,7 +498,7 @@ function MiniCalendar({ today }: { today: Date }) {
               <span>{item.displayName}</span>
               <small>
                 {subjectsById.get(item.subjectId ?? "")?.displayName ??
-                  (item.kind === "todo" ? "To-do" : "Assignment")}
+                  itemKindLabel(item)}
               </small>
             </button>
           ))

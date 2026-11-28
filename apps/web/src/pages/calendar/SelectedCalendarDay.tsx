@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
+import { CalendarDaySearch } from "./CalendarDaySearch";
 import {
   dateFromKey,
   groupCalendarEntriesByTime,
+  matchingDayEntries,
   type CalendarEntry,
 } from "./model";
 
@@ -66,13 +68,7 @@ export function SelectedCalendarDay({
     target.focus({ preventScroll: true });
   }, [dateKey, timeJump]);
   const showGroups = entries.length >= 4 || timeJump?.dateKey === dateKey;
-  const visible = query.trim()
-    ? entries.filter((entry) =>
-        `${entry.item.displayName} ${entry.subject?.displayName ?? ""}`
-          .toLocaleLowerCase()
-          .includes(query.trim().toLocaleLowerCase()),
-      )
-    : entries;
+  const visible = matchingDayEntries(entries, query);
   const byTime = groupCalendarEntriesByTime(visible, showGroups);
   const emptyMessage = filtersActive
     ? rangeHasEntries
@@ -102,30 +98,14 @@ export function SelectedCalendarDay({
           Add to-do
         </button>
       </header>
-      {entries.length >= 10 || query ? (
-        <div className="oc-day-search-controls">
-          <input
-            type="search"
-            className="oc-day-search"
-            aria-label="Search this day"
-            placeholder="Search this day"
-            value={query}
-            onChange={(event) =>
-              setSearch({
-                dateKey,
-                value: event.target.value,
-                timeJump,
-                reset: searchReset,
-              })
-            }
-          />
-          {query.trim() ? (
-            <p role="status">
-              {visible.length} of {entries.length} items
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      <CalendarDaySearch
+        query={query}
+        total={entries.length}
+        matches={visible.length}
+        onChange={(value) =>
+          setSearch({ dateKey, value, timeJump, reset: searchReset })
+        }
+      />
       {entries.length ? (
         <div className="oc-selected-day-list" ref={dayList}>
           {!visible.length ? (

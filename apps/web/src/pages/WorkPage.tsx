@@ -457,178 +457,187 @@ export default function WorkPage() {
         }
       />
       {hasAssignments ? (
-        <div
-          className="work-deadline-views"
-          role="group"
-          aria-label="Assignment deadline views"
-        >
-          <button
-            type="button"
-            aria-pressed={activeView === "due-today"}
-            onClick={() =>
-              applySavedView(
-                activeView === "due-today" ? "active" : "due-today",
-              )
-            }
+        <div className="work-table-toolbar">
+          <div
+            className="work-deadline-views"
+            role="group"
+            aria-label="Assignment deadline views"
           >
-            <span>Due today</span>
-            <strong>{todayCount}</strong>
-          </button>
-          <button
-            type="button"
-            aria-pressed={activeView === "past-due"}
-            onClick={() =>
-              applySavedView(activeView === "past-due" ? "active" : "past-due")
-            }
-          >
-            <span>Overdue</span>
-            <strong className={overdueCount ? "danger-text" : undefined}>
-              {overdueCount}
-            </strong>
-          </button>
-          {pinnedViews.map((view) => (
             <button
               type="button"
-              key={view.id}
-              className="work-pinned-view"
-              aria-pressed={activeView === view.id}
+              aria-pressed={activeView === "due-today"}
               onClick={() =>
-                applySavedView(activeView === view.id ? "active" : view.id)
+                applySavedView(
+                  activeView === "due-today" ? "active" : "due-today",
+                )
               }
             >
-              <Pin size={14} aria-hidden="true" /> <span>{view.name}</span>
+              <span>Due today</span>
+              <strong>{todayCount}</strong>
             </button>
-          ))}
+            <button
+              type="button"
+              aria-pressed={activeView === "past-due"}
+              onClick={() =>
+                applySavedView(
+                  activeView === "past-due" ? "active" : "past-due",
+                )
+              }
+            >
+              <span>Overdue</span>
+              <strong className={overdueCount ? "danger-text" : undefined}>
+                {overdueCount}
+              </strong>
+            </button>
+            {pinnedViews.map((view) => (
+              <button
+                type="button"
+                key={view.id}
+                className="work-pinned-view"
+                aria-pressed={activeView === view.id}
+                onClick={() =>
+                  applySavedView(activeView === view.id ? "active" : view.id)
+                }
+              >
+                <Pin size={14} aria-hidden="true" /> <span>{view.name}</span>
+              </button>
+            ))}
+          </div>
+          <div
+            ref={listControlsRef}
+            className="work-view-controls"
+            role="group"
+            aria-label="Assignment list controls"
+          >
+            <OrganatoSelect
+              ariaLabel="Assignment view"
+              className="view-picker"
+              options={viewOptions}
+              value={activeView}
+              onChange={applySavedView}
+            />
+            <button
+              className="text-button work-filter-button"
+              aria-expanded={showFilters}
+              onClick={() => openListPanel("filter")}
+            >
+              <Filter size={16} aria-hidden="true" />
+              Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </button>
+            <button
+              type="button"
+              className="text-button work-sort-button"
+              aria-expanded={showSort}
+              onClick={() => openListPanel("sort")}
+            >
+              Sort
+            </button>
+            <button
+              type="button"
+              className="text-button work-select-mode"
+              hidden={!selecting}
+              aria-pressed={selecting}
+              onClick={() => {
+                if (selecting) setRowSelection({});
+                setSelecting(!selecting);
+              }}
+            >
+              Done
+            </button>
+            <details
+              ref={viewOptionsRef}
+              className="work-view-options"
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || !event.currentTarget.open) return;
+                event.stopPropagation();
+                closeViewOptions();
+              }}
+            >
+              <summary aria-label="Assignment options">
+                <MoreHorizontal size={18} aria-hidden="true" />
+                <span className="work-options-label">Options</span>
+              </summary>
+              <div className="work-options-panel">
+                {!selecting ? (
+                  <button
+                    type="button"
+                    className="work-start-selecting"
+                    onClick={() => {
+                      setSelecting(true);
+                      closeViewOptions();
+                    }}
+                  >
+                    Select assignments
+                  </button>
+                ) : null}
+                <button type="button" onClick={() => openListPanel("columns")}>
+                  <Columns3 size={16} aria-hidden="true" /> Columns
+                </button>
+                <button type="button" onClick={() => openListPanel("save")}>
+                  Save current view
+                </button>
+                {activeView === "active" ? (
+                  <button
+                    type="button"
+                    aria-pressed={showCompleted}
+                    onClick={toggleCompleted}
+                  >
+                    {showCompleted ? (
+                      <EyeOff size={16} aria-hidden="true" />
+                    ) : (
+                      <Eye size={16} aria-hidden="true" />
+                    )}
+                    {showCompleted ? "Hide completed" : "Show completed"}
+                  </button>
+                ) : null}
+                {activeSavedView ? (
+                  <>
+                    <button
+                      type="button"
+                      aria-pressed={activeSavedView.isDefault}
+                      onClick={() =>
+                        dispatch({
+                          type: "saveView",
+                          view: {
+                            ...activeSavedView,
+                            isDefault: !activeSavedView.isDefault,
+                          },
+                        })
+                      }
+                    >
+                      <Pin size={16} aria-hidden="true" />
+                      {activeSavedView.isDefault
+                        ? "Unpin saved view"
+                        : "Pin saved view"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(
+                            window.location.href,
+                          );
+                          dispatch({
+                            type: "toast",
+                            message: "View link copied",
+                          });
+                        } catch {
+                          dispatch({
+                            type: "toast",
+                            message: "Copy the link from the address bar.",
+                          });
+                        }
+                      }}
+                    >
+                      <Link2 size={16} aria-hidden="true" /> Copy view link
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </details>
+          </div>
         </div>
       ) : null}
-      <div
-        ref={listControlsRef}
-        className="work-view-controls"
-        role="group"
-        aria-label="Assignment list controls"
-      >
-        <OrganatoSelect
-          ariaLabel="Assignment view"
-          className="view-picker"
-          options={viewOptions}
-          value={activeView}
-          onChange={applySavedView}
-        />
-        <button
-          className="text-button work-filter-button"
-          aria-expanded={showFilters}
-          onClick={() => openListPanel("filter")}
-        >
-          <Filter size={16} aria-hidden="true" />
-          Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-        </button>
-        <button
-          type="button"
-          className="text-button work-sort-button"
-          aria-expanded={showSort}
-          onClick={() => openListPanel("sort")}
-        >
-          Sort
-        </button>
-        <button
-          type="button"
-          className="text-button work-select-mode"
-          hidden={!selecting}
-          aria-pressed={selecting}
-          onClick={() => {
-            if (selecting) setRowSelection({});
-            setSelecting(!selecting);
-          }}
-        >
-          Done
-        </button>
-        <details
-          ref={viewOptionsRef}
-          className="work-view-options"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !event.currentTarget.open) return;
-            event.stopPropagation();
-            closeViewOptions();
-          }}
-        >
-          <summary aria-label="Assignment options">
-            <MoreHorizontal size={18} aria-hidden="true" />
-            <span className="work-options-label">Options</span>
-          </summary>
-          <div className="work-options-panel">
-            {!selecting ? (
-              <button
-                type="button"
-                className="work-start-selecting"
-                onClick={() => {
-                  setSelecting(true);
-                  closeViewOptions();
-                }}
-              >
-                Select assignments
-              </button>
-            ) : null}
-            <button type="button" onClick={() => openListPanel("columns")}>
-              <Columns3 size={16} aria-hidden="true" /> Columns
-            </button>
-            <button type="button" onClick={() => openListPanel("save")}>
-              Save current view
-            </button>
-            {activeView === "active" ? (
-              <button
-                type="button"
-                aria-pressed={showCompleted}
-                onClick={toggleCompleted}
-              >
-                {showCompleted ? (
-                  <EyeOff size={16} aria-hidden="true" />
-                ) : (
-                  <Eye size={16} aria-hidden="true" />
-                )}
-                {showCompleted ? "Hide completed" : "Show completed"}
-              </button>
-            ) : null}
-            {activeSavedView ? (
-              <>
-                <button
-                  type="button"
-                  aria-pressed={activeSavedView.isDefault}
-                  onClick={() =>
-                    dispatch({
-                      type: "saveView",
-                      view: {
-                        ...activeSavedView,
-                        isDefault: !activeSavedView.isDefault,
-                      },
-                    })
-                  }
-                >
-                  <Pin size={16} aria-hidden="true" />
-                  {activeSavedView.isDefault
-                    ? "Unpin saved view"
-                    : "Pin saved view"}
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(window.location.href);
-                      dispatch({ type: "toast", message: "View link copied" });
-                    } catch {
-                      dispatch({
-                        type: "toast",
-                        message: "Copy the link from the address bar.",
-                      });
-                    }
-                  }}
-                >
-                  <Link2 size={16} aria-hidden="true" /> Copy view link
-                </button>
-              </>
-            ) : null}
-          </div>
-        </details>
-      </div>
       {activeFilterCount > 0 && !showFilters ? (
         <p className="work-filter-summary">
           <strong>

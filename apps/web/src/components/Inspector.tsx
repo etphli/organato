@@ -27,6 +27,7 @@ import {
   OrganatoTimeField,
 } from "./OrganatoControls";
 import { InspectorTitle } from "./InspectorTitle";
+import { itemKindLabel } from "../lib/itemDisplay";
 import { InspectorAttachments } from "./InspectorAttachments";
 import { AiBreakdown } from "./ai/AiBreakdown";
 import { useDialogFocus } from "./useDialogFocus";
@@ -880,13 +881,7 @@ export function Inspector() {
         }}
       >
         <header>
-          <span className="inspector-item-kind">
-            {item.kind === "todo"
-              ? "To-do"
-              : item.classification === "checkpoint"
-                ? "Checkpoint"
-                : "Assignment"}
-          </span>
+          <span className="inspector-item-kind">{itemKindLabel(item)}</span>
           <div
             className="inspector-header-actions"
             ref={menuRef}
