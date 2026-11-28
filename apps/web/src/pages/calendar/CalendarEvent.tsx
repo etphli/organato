@@ -39,6 +39,8 @@ export function CalendarEvent({
   variant,
   draggable = false,
   tabIndex,
+  hideTime = false,
+  showContext = false,
   onOpen,
   onDragStart,
 }: {
@@ -46,6 +48,8 @@ export function CalendarEvent({
   variant: "month" | "week" | "agenda";
   draggable?: boolean;
   tabIndex?: number;
+  hideTime?: boolean;
+  showContext?: boolean;
   onOpen(): void;
   onDragStart?(event: DragEvent<HTMLButtonElement>): void;
 }) {
@@ -96,8 +100,14 @@ export function CalendarEvent({
           </span>
           {variant === "agenda" ? (
             <small>
-              {entry.visibleStatus === "submitted" ? "Submitted · " : ""}
-              {entry.timeLabel}
+              {[
+                entry.visibleStatus === "submitted" ? "Submitted" : null,
+                hideTime ? null : entry.timeLabel,
+                showContext ? entry.subject?.displayName : null,
+                showContext ? typeLabel : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </small>
           ) : isDeadline ? (
             <small>

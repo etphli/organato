@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrganatoProvider } from "../state/OrganatoProvider";
 import HomePage from "../pages/HomePage";
 import { seedItems, seedSettings, seedSubjects } from "../data/seed";
@@ -8,6 +8,7 @@ import { seedItems, seedSettings, seedSubjects } from "../data/seed";
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
 });
 
 describe("Home", () => {
@@ -81,6 +82,7 @@ describe("Home", () => {
   });
 
   it("shows each overdue assignment once and explains upcoming deadline risks", () => {
+    vi.setSystemTime(new Date("2026-07-27T00:00:00Z"));
     const template = seedItems.find(
       (item) => item.kind === "work" && item.classification === "assignment",
     )!;

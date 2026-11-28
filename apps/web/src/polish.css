@@ -1230,7 +1230,7 @@ textarea::placeholder {
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   gap: 8px;
-  grid-template-columns: 6.25rem minmax(12px, 1fr) minmax(5.75rem, max-content);
+  grid-template-columns: minmax(4.8rem, 6.25rem) minmax(12px, 1fr) 7.25rem;
   min-height: 38px;
 }
 
@@ -3127,4 +3127,57 @@ textarea::placeholder {
   position: sticky;
   top: 0;
   z-index: 2;
+}
+
+.home-queue-filter,
+.home-quick-capture {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.home-queue-filter select,
+.home-quick-capture input {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  min-height: 40px;
+  padding: 0 8px;
+}
+
+.home-quick-capture input {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-deadline-group h3 {
+  border-top: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: 0.875rem;
+  margin: 9px 0 0;
+  padding: 10px 0 4px;
+}
+
+.todo-group-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 10px;
+}
+
+.todo-group-filters button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  min-height: 38px;
+  padding: 0 8px;
+}
+
+.todo-group-filters button[aria-pressed="true"] {
+  background: var(--surface-active);
+  border-color: var(--border-strong);
+  color: var(--text);
 }

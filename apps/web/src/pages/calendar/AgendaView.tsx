@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
 import { dateFromKey, type CalendarEntry } from "./model";
@@ -23,6 +24,15 @@ export function AgendaView({
   onOpenEntry(entry: CalendarEntry): void;
   onClearFilters(): void;
 }) {
+  const selectedHeading = useRef<HTMLButtonElement>(null);
+  const requestedDate = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (requestedDate.current !== selectedDateKey || !selectedHeading.current)
+      return;
+    requestedDate.current = null;
+    selectedHeading.current.focus({ preventScroll: true });
+    selectedHeading.current.scrollIntoView?.({ block: "start" });
+  }, [selectedDateKey]);
   const monthKey = anchorKey.slice(0, 7);
   const monthEntries = entries.filter((entry) =>
     entry.dateKey.startsWith(monthKey),
@@ -51,7 +61,11 @@ export function AgendaView({
         <header>
           <button
             type="button"
-            onClick={() => onSelectDate(dateKey)}
+            ref={dateKey === selectedDateKey ? selectedHeading : undefined}
+            onClick={() => {
+              if (dateKey !== selectedDateKey) requestedDate.current = dateKey;
+              onSelectDate(dateKey);
+            }}
             aria-current={isToday ? "date" : undefined}
           >
             <strong>{isToday ? "Today" : format(date, "EEEE")}</strong>

@@ -526,9 +526,10 @@
 .oc-more-events {
   border-radius: 3px;
   color: var(--muted);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   justify-self: start;
-  padding: 3px 7px;
+  min-height: 28px;
+  padding: 2px 7px;
 }
 
 .oc-more-events:hover {
@@ -830,45 +831,47 @@
   z-index: 2;
 }
 
-.oc-week-group {
-  position: relative;
-}
-
-.oc-week-event-slot:has(details[open]) {
-  z-index: 6;
-}
-
-.oc-week-group summary {
+.oc-week-group-trigger {
   align-items: center;
   background: var(--surface-active);
   border: 1px solid var(--border-strong);
   border-radius: 5px;
-  cursor: pointer;
   display: flex;
   flex-wrap: wrap;
   font-size: 0.75rem;
   gap: 2px 6px;
-  list-style: none;
+  height: 48px;
   padding: 4px 6px;
+  text-align: left;
+  width: 100%;
 }
 
-.oc-week-group-panel {
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  max-height: 230px;
-  overflow-y: auto;
-  padding: 4px;
-  position: absolute;
-  width: min(260px, 60vw);
+.oc-week .oc-selected-day {
+  display: block;
 }
 
-.oc-week-group-panel.opens-up {
-  bottom: 100%;
+.oc-week-grid {
+  min-width: 0;
 }
 
-.oc-week-day-column:nth-last-child(-n + 2) .oc-week-group-panel {
-  right: 0;
+@media (min-width: 1240px) {
+  .oc-week {
+    align-items: start;
+    column-gap: 18px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(225px, 0.29fr);
+  }
+
+  .oc-week .oc-selected-day {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    padding: 8px 12px 12px;
+  }
+
+  .oc-week .oc-selected-day > header {
+    flex-wrap: wrap;
+  }
 }
 
 .oc-filter-popover > footer {
@@ -894,8 +897,7 @@
 
 /* Each slot begins at its real time. Adjacent slots are at least one
    52px hour apart and never share a pointer target. */
-.oc-week-event-slot > .oc-event--week,
-.oc-week-event-slot summary {
+.oc-week-event-slot > .oc-event--week {
   height: 48px;
 }
 
@@ -1579,4 +1581,28 @@
     top: 68px;
     z-index: calc(var(--z-popover) - 1);
   }
+}
+
+.oc-selected-day > header p {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  margin: 2px 0 0;
+}
+
+.oc-day-search {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  margin-bottom: 6px;
+  min-height: 40px;
+  padding: 0 7px;
+  width: 100%;
+}
+
+.oc-day-group h3 {
+  border-top: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  margin: 8px 0 2px;
+  padding-top: 8px;
 }

@@ -542,3 +542,14 @@
   border: 1px solid var(--border-strong);
   color: var(--text);
 }
+
+.ai-preview-date {
+  color: var(--secondary);
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ai-preview-date .organato-date-picker__trigger {
+  width: 100%;
+}

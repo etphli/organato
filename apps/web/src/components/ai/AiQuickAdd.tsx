@@ -18,6 +18,7 @@ import {
   useOrganatoActions,
   useOrganatoData,
 } from "../../state/OrganatoProvider";
+import { OrganatoDatePicker } from "../OrganatoControls";
 import { AiNotice } from "./AiNotice";
 import { useAiAvailable, useAiSuggestion } from "./useAiSuggestion";
 import "./ai.css";
@@ -75,13 +76,22 @@ export function AiQuickAdd({
   useEffect(() => {
     if (variant !== "toolbar" || !expanded) return;
     const outside = (event: MouseEvent) => {
-      if (
-        event.target instanceof Node &&
-        !container.current?.contains(event.target)
-      ) {
-        clear();
-        setExpanded(false);
-      }
+      const target = event.target;
+      if (!(target instanceof Node) || !container.current) return;
+      if (container.current.contains(target)) return;
+      const insidePicker = [
+        ...container.current.querySelectorAll(
+          '[aria-controls][aria-expanded="true"]',
+        ),
+      ].some((trigger) => {
+        const popupId = trigger.getAttribute("aria-controls");
+        return popupId
+          ? document.getElementById(popupId)?.contains(target)
+          : false;
+      });
+      if (insidePicker) return;
+      clear();
+      setExpanded(false);
     };
     document.addEventListener("mousedown", outside);
     return () => document.removeEventListener("mousedown", outside);
@@ -294,19 +304,16 @@ export function AiQuickAdd({
                       ))}
                   </select>
                 </label>
-                <label>
-                  Date
-                  <input
-                    type="date"
+                <div className="ai-preview-date">
+                  <span>Date</span>
+                  <OrganatoDatePicker
+                    ariaLabel="Date"
                     value={state.value.date ?? ""}
-                    onChange={(event) =>
-                      edit((draft) => ({
-                        ...draft,
-                        date: event.target.value || null,
-                      }))
+                    onChange={(date) =>
+                      edit((draft) => ({ ...draft, date: date || null }))
                     }
                   />
-                </label>
+                </div>
                 <label>
                   Time
                   <input

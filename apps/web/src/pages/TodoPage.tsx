@@ -1,4 +1,5 @@
 import { Check, ChevronRight, Repeat2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import {
   Fragment,
   useCallback,
@@ -44,8 +45,8 @@ function loadShowCompletedPreference(): boolean {
 }
 
 const todoGroups = [
-  "Overdue",
   "Due today",
+  "Overdue",
   "Upcoming",
   "No due date",
   "Completed",
@@ -53,16 +54,17 @@ const todoGroups = [
 
 function todoGroup(todo: OrganatoItem, now: Date, timezone: string) {
   if (todo.workingStatus === "completed") return 4;
-  if (visibleStatus(todo, now, timezone) === "overdue") return 0;
+  if (visibleStatus(todo, now, timezone) === "overdue") return 1;
   const due = itemDeadline(todo, timezone);
   if (!due) return 3;
-  return localDateKey(due, timezone) === localDateKey(now, timezone) ? 1 : 2;
+  return localDateKey(due, timezone) === localDateKey(now, timezone) ? 0 : 2;
 }
 
 export default function TodoPage() {
   const { items, subjects, subjectsById, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const [pageIndex, setPageIndex] = useState(0);
+  const [selectedGroup, setSelectedGroup] = useState<number | null>(null);
   const now = usePlannerClock();
   const listRef = useRef<HTMLElement>(null);
   const [showCompleted, setShowCompleted] = useState(
@@ -103,8 +105,22 @@ export default function TodoPage() {
       item.workingStatus === "completed",
   ).length;
   const hasTodos = activeCount + completedCount > 0;
-  const pageCount = Math.max(1, Math.ceil(todos.length / todoPageSize));
-  const visibleTodos = todos.slice(
+  const groups = todoGroups
+    .map((label, index) => ({
+      label,
+      index,
+      count: todos.filter(({ group }) => group === index).length,
+    }))
+    .filter(({ count }) => count > 0);
+  const activeGroup = groups.some(({ index }) => index === selectedGroup)
+    ? selectedGroup
+    : null;
+  const filteredTodos =
+    activeGroup === null
+      ? todos
+      : todos.filter(({ group }) => group === activeGroup);
+  const pageCount = Math.max(1, Math.ceil(filteredTodos.length / todoPageSize));
+  const visibleTodos = filteredTodos.slice(
     pageIndex * todoPageSize,
     (pageIndex + 1) * todoPageSize,
   );
@@ -174,6 +190,37 @@ export default function TodoPage() {
             >
               {showCompleted ? "Hide completed" : "Show completed"}
             </button>
+          </div>
+        ) : null}
+        {(activeGroup !== null || todos.length > 8) && groups.length > 1 ? (
+          <div
+            className="todo-group-filters"
+            role="group"
+            aria-label="Filter to-dos by deadline"
+          >
+            <button
+              type="button"
+              aria-pressed={activeGroup === null}
+              onClick={() => {
+                setSelectedGroup(null);
+                setPageIndex(0);
+              }}
+            >
+              All
+            </button>
+            {groups.map(({ label, index, count }) => (
+              <button
+                type="button"
+                key={index}
+                aria-pressed={activeGroup === index}
+                onClick={() => {
+                  setSelectedGroup(index);
+                  setPageIndex(0);
+                }}
+              >
+                {label} <span>{count}</span>
+              </button>
+            ))}
           </div>
         ) : null}
         {showCompleted && !completedCount && activeCount ? (
@@ -347,19 +394,20 @@ export default function TodoPage() {
           );
         })}
         {!todos.length ? (
-          <p className="empty-line">
-            {showCompleted || !hasTodos
-              ? "No to-dos yet. Add your first task above."
-              : "No active to-dos."}
-          </p>
+          <div className="empty-line">
+            <p>{hasTodos ? "No active to-dos." : "No to-dos yet."}</p>
+            <Link className="text-button" to="/todo?new=1">
+              Add a to-do
+            </Link>
+          </div>
         ) : null}
       </section>
-      {todos.length > todoPageSize ? (
+      {filteredTodos.length > todoPageSize ? (
         <nav className="list-pagination" aria-label="Todo pages">
           <span>
             {pageIndex * todoPageSize + 1}–
-            {Math.min(todos.length, (pageIndex + 1) * todoPageSize)} of{" "}
-            {todos.length}
+            {Math.min(filteredTodos.length, (pageIndex + 1) * todoPageSize)} of{" "}
+            {filteredTodos.length}
           </span>
           <button
             type="button"

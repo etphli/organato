@@ -258,6 +258,7 @@ export default function WorkPage() {
     null,
   );
   const viewOptionsRef = useRef<HTMLDetailsElement>(null);
+  const listControlsRef = useRef<HTMLDivElement>(null);
   const itemNoun = "assignment";
   const now = usePlannerClock();
   // Filtering to a smaller set must not strand the table on an empty page.
@@ -732,6 +733,7 @@ export default function WorkPage() {
         }
       />
       <div
+        ref={listControlsRef}
         className="work-view-controls"
         role="group"
         aria-label="Assignment list controls"
@@ -1042,9 +1044,10 @@ export default function WorkPage() {
             <select
               aria-label="Rows per page"
               value={pagination.pageSize}
-              onChange={(event) =>
-                table.setPageSize(Number(event.target.value))
-              }
+              onChange={(event) => {
+                table.setPageSize(Number(event.target.value));
+                listControlsRef.current?.scrollIntoView?.({ block: "start" });
+              }}
             >
               <option value="25">25</option>
               <option value="50">50</option>
@@ -1054,14 +1057,20 @@ export default function WorkPage() {
           <button
             type="button"
             disabled={!table.getCanPreviousPage()}
-            onClick={() => table.previousPage()}
+            onClick={() => {
+              table.previousPage();
+              listControlsRef.current?.scrollIntoView?.({ block: "start" });
+            }}
           >
             Previous
           </button>
           <button
             type="button"
             disabled={!table.getCanNextPage()}
-            onClick={() => table.nextPage()}
+            onClick={() => {
+              table.nextPage();
+              listControlsRef.current?.scrollIntoView?.({ block: "start" });
+            }}
           >
             Next
           </button>

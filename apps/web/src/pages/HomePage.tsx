@@ -191,77 +191,136 @@ function attentionItems(
 
 function DeadlineList({
   deadlines,
-  title,
+  kind,
   previewSize,
   reviewLink,
-  highlight = false,
   showHeading = true,
 }: {
   deadlines: ReturnType<typeof attentionItems>["overdue"];
-  title: string;
+  kind: "today" | "overdue";
   previewSize?: number;
   reviewLink?: string;
-  highlight?: boolean;
   showHeading?: boolean;
 }) {
-  const { subjectsById } = useOrganatoData();
+  const { settings, subjectsById } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
+  const [itemType, setItemType] = useState<"all" | OrganatoItem["kind"]>("all");
   const headingId = useId();
-  const listId = useId();
-  const visible =
-    previewSize === undefined ? deadlines : deadlines.slice(0, previewSize);
+  const fullList = previewSize === undefined;
+  const title = kind === "today" ? "Due today" : "Overdue";
+  const visible = fullList
+    ? deadlines.filter(
+        ({ item }) => itemType === "all" || item.kind === itemType,
+      )
+    : deadlines.slice(0, previewSize);
+  const groups = new Map<string, typeof visible>();
+  for (const deadline of visible) {
+    const due = itemDeadline(deadline.item, settings.timezone);
+    const groupLabel =
+      !fullList || !due
+        ? ""
+        : kind === "today"
+          ? deadline.label
+          : format(
+              dateFromKey(localDateKey(due, settings.timezone)),
+              "EEE d MMM yyyy",
+            );
+    const group = groups.get(groupLabel);
+    if (group) group.push(deadline);
+    else groups.set(groupLabel, [deadline]);
+  }
+
   return (
     <section
-      className={`home-deadlines${highlight ? " home-deadlines--featured" : ""}`}
+      className={`home-deadlines${kind === "today" && !fullList ? " home-deadlines--featured" : ""}`}
       aria-labelledby={showHeading ? headingId : undefined}
       aria-label={showHeading ? undefined : title}
     >
       {showHeading ? (
         <header>
           <h2 id={headingId}>{title}</h2>
-          {deadlines.length > 0 ? (
-            <span className={title === "Overdue" ? "danger-text" : undefined}>
-              {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
-            </span>
-          ) : null}
+          <span className={kind === "overdue" ? "danger-text" : undefined}>
+            {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
+          </span>
         </header>
       ) : null}
-      {visible.length > 0 ? (
-        <ul id={listId}>
-          {visible.map(({ item, label, overdue }) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => dispatch({ type: "select", id: item.id })}
-              >
-                <SubjectDot subjectId={item.subjectId} />
-                <span className="home-deadline-copy">
-                  {item.displayName}
-                  <small>
-                    <span>
-                      {subjectsById.get(item.subjectId ?? "")?.displayName ??
-                        (item.kind === "todo" ? "To-do" : "Assignment")}
+      {fullList &&
+      deadlines.some(({ item }) => item.kind === "work") &&
+      deadlines.some(({ item }) => item.kind === "todo") ? (
+        <label className="home-queue-filter">
+          <span>Show</span>
+          <select
+            value={itemType}
+            onChange={(event) =>
+              setItemType(event.target.value as typeof itemType)
+            }
+          >
+            <option value="all">All items</option>
+            <option value="work">Assignments</option>
+            <option value="todo">To-dos</option>
+          </select>
+        </label>
+      ) : null}
+      {[...groups].map(([heading, group]) => (
+        <div className="home-deadline-group" key={heading}>
+          {heading ? <h3>{heading}</h3> : null}
+          <ul>
+            {group.map(({ item, label, overdue }) => {
+              const itemLabel =
+                item.kind === "todo"
+                  ? "To-do"
+                  : item.classification === "checkpoint"
+                    ? "Checkpoint"
+                    : "Assignment";
+              const subject = subjectsById.get(
+                item.subjectId ?? "",
+              )?.displayName;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => dispatch({ type: "select", id: item.id })}
+                  >
+                    <SubjectDot subjectId={item.subjectId} />
+                    <span className="home-deadline-copy">
+                      {item.displayName}
+                      <small>
+                        <span>
+                          {subject
+                            ? fullList
+                              ? `${subject} · ${itemLabel}`
+                              : subject
+                            : itemLabel}
+                        </span>
+                        {!fullList || overdue ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span
+                              className={overdue ? "danger-text" : undefined}
+                            >
+                              {label}
+                            </span>
+                          </>
+                        ) : null}
+                      </small>
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <span className={overdue ? "danger-text" : undefined}>
-                      {label}
-                    </span>
-                  </small>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="home-empty-state">No overdue work.</p>
-      )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {!visible.length ? (
+        <p className="home-empty-state">No items match this view.</p>
+      ) : null}
       {reviewLink &&
       previewSize !== undefined &&
       deadlines.length > previewSize ? (
         <Link to={reviewLink} className="text-button">
           Review {deadlines.length}{" "}
-          {title === "Overdue" ? "overdue items" : "items due today"}
+          {kind === "overdue" ? "overdue items" : "items due today"}
         </Link>
       ) : null}
     </section>
@@ -397,6 +456,34 @@ function MiniCalendar({ today }: { today: Date }) {
   );
 }
 
+function HomeQuickCapture() {
+  const { dispatch } = useOrganatoActions();
+  const [name, setName] = useState("");
+  const aiAvailable = useAiAvailable();
+  if (aiAvailable) return <AiQuickAdd variant="toolbar" />;
+  return (
+    <form
+      className="home-quick-capture"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!name.trim()) return;
+        dispatch({ type: "addTodo", name: name.trim() });
+        setName("");
+      }}
+    >
+      <input
+        aria-label="Quick add to-do"
+        placeholder="Add a to-do…"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <button type="submit" className="text-button" disabled={!name.trim()}>
+        Add
+      </button>
+    </form>
+  );
+}
+
 function HomeTodoList({
   today,
   attentionIds,
@@ -406,8 +493,6 @@ function HomeTodoList({
 }) {
   const { items, subjectsById, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
-  const [name, setName] = useState("");
-  const aiAvailable = useAiAvailable();
   const todos = items
     .filter(
       (item) =>
@@ -418,11 +503,6 @@ function HomeTodoList({
     )
     .toSorted(createItemComparator(today, settings.timezone))
     .slice(0, 3);
-  const create = () => {
-    if (!name.trim()) return;
-    dispatch({ type: "addTodo", name: name.trim() });
-    setName("");
-  };
   return (
     <section className="today-list">
       <header>
@@ -430,31 +510,11 @@ function HomeTodoList({
           {items.some(
             (item) => item.kind === "todo" && attentionIds.has(item.id),
           )
-            ? "Other to-dos"
+            ? "Upcoming and undated to-dos"
             : "To-dos"}
         </h2>
         <Link to="/todo">All to-dos</Link>
       </header>
-      {settings.showQuickTodo && aiAvailable ? (
-        <AiQuickAdd variant="toolbar" />
-      ) : settings.showQuickTodo ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            create();
-          }}
-        >
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Add a to-do…"
-            aria-label="Quick add todo"
-          />
-          <button type="submit" className="text-button" disabled={!name.trim()}>
-            Add
-          </button>
-        </form>
-      ) : null}
       {todos.map((todo) => (
         <div className="today-row" key={todo.id}>
           <input
@@ -625,7 +685,7 @@ export default function HomePage() {
     if (isQueue)
       document
         .querySelector(".home-deadline-queue")
-        ?.scrollIntoView({ block: "start" });
+        ?.scrollIntoView?.({ block: "start" });
   }, [isQueue, queue]);
   const deadlines = useMemo(
     () =>
@@ -668,7 +728,7 @@ export default function HomePage() {
           Back to Home
         </Link>
         {list.length > 0 ? (
-          <DeadlineList title={title} deadlines={list} showHeading={false} />
+          <DeadlineList kind={queue} deadlines={list} showHeading={false} />
         ) : (
           <p className="home-empty-state">
             No {queue === "today" ? "items due today" : "overdue items"}.
@@ -677,10 +737,17 @@ export default function HomePage() {
       </div>
     );
   }
+  const hasItems = items.some((item) => !item.archivedAt);
   return (
     <div className="page home-page">
-      <PageHeader title="Home" meta={dateLabel} />
-      {!items.some((item) => !item.archivedAt) ? (
+      <PageHeader
+        title="Home"
+        meta={dateLabel}
+        creation={
+          hasItems && settings.showQuickTodo ? <HomeQuickCapture /> : null
+        }
+      />
+      {!hasItems ? (
         <section className="home-empty">
           <h2>Your planner is empty</h2>
           <p>Add the first assignment or to-do you want to keep track of.</p>
@@ -697,16 +764,15 @@ export default function HomePage() {
             <div className="home-priority">
               {deadlines.dueToday.length ? (
                 <DeadlineList
-                  title="Due today"
+                  kind="today"
                   deadlines={deadlines.dueToday}
                   previewSize={3}
                   reviewLink="/?deadlines=today"
-                  highlight
                 />
               ) : null}
               {deadlines.overdue.length ? (
                 <DeadlineList
-                  title="Overdue"
+                  kind="overdue"
                   deadlines={deadlines.overdue}
                   previewSize={3}
                   reviewLink="/?deadlines=overdue"

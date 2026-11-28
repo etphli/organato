@@ -111,7 +111,11 @@ export const searchableSettings = {
 } as const satisfies Record<string, SearchableSetting>;
 
 function normalize(value: string) {
-  return value.trim().toLocaleLowerCase();
+  return value
+    .toLocaleLowerCase()
+    .replace(/[-‐‑–—]+/g, " ")
+    .replace(/\bto\s+do\b/g, "todo")
+    .trim();
 }
 
 export function SettingsNavigation({
@@ -169,6 +173,8 @@ export function SettingsNavigation({
     (first, second) =>
       Number(normalize(second.name) === normalizedQuery) -
         Number(normalize(first.name) === normalizedQuery) ||
+      Number(normalize(second.name).startsWith(normalizedQuery)) -
+        Number(normalize(first.name).startsWith(normalizedQuery)) ||
       Number(Boolean(second.match)) - Number(Boolean(first.match)),
   );
   const resultCount = results.length;

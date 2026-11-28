@@ -49,7 +49,7 @@ const genericOptions: Partial<
 > = {
   home: [
     ["Show mini calendar", "Use the compact month on desktop."],
-    ["Show quick todo", "Keep fast creation on Home."],
+    ["Show quick to-do", "Keep fast creation on Home."],
     [
       "Show due item counts",
       "Include item counts beside time estimates in Home’s workload.",
@@ -163,7 +163,7 @@ function ToggleRows({ category }: { category: SettingsCategoryId }) {
   const { dispatch } = useOrganatoActions();
   const settingFields: Record<string, keyof typeof settings> = {
     "Show mini calendar": "showMiniCalendar",
-    "Show quick todo": "showQuickTodo",
+    "Show quick to-do": "showQuickTodo",
     "Show due item counts": "showWorkloadStrip",
     "Sticky Name column": "stickyNameColumn",
     "Inline editing": "inlineEditing",
