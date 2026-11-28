@@ -36,10 +36,6 @@ function renderAssignments({
   );
 }
 
-function assignmentViewButton() {
-  return screen.getAllByRole("button", { name: "Assignment view" })[0]!;
-}
-
 describe("Assignment controls", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -101,26 +97,50 @@ describe("Assignment controls", () => {
     expect(screen.getByText("Group lab report")).toBeInTheDocument();
     expect(screen.queryByText("Scene rehearsal")).not.toBeInTheDocument();
 
-    fireEvent.click(assignmentViewButton());
+    fireEvent.click(
+      screen.getByRole("button", { name: "More assignment views" }),
+    );
     fireEvent.click(screen.getByRole("option", { name: "All assignments" }));
 
     const count = seedItems.filter(
       (item) => item.kind === "work" && !item.archivedAt,
     ).length;
-    expect(screen.getByText(`${count} items`)).toBeInTheDocument();
+    expect(screen.getByText(`${count} assignments`)).toBeInTheDocument();
     expect(screen.getByText("Poetry analysis checkpoint")).toBeInTheDocument();
     expect(screen.getByText("Scene rehearsal")).toBeInTheDocument();
 
-    fireEvent.click(assignmentViewButton());
-    fireEvent.click(screen.getByRole("option", { name: "All active" }));
+    fireEvent.click(screen.getByRole("button", { name: "Active assignments" }));
     expect(screen.queryByText("Scene rehearsal")).not.toBeInTheDocument();
+  });
+
+  it("clears bulk selection when a priority filter removes the selected item", () => {
+    renderAssignments();
+    const essay = screen.getByRole("row", {
+      name: "Open details for Comparative essay draft",
+    });
+    fireEvent.click(within(essay).getByRole("checkbox"));
+    expect(
+      screen.getByRole("toolbar", { name: "Bulk actions" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter by priority" }));
+    fireEvent.click(screen.getByRole("option", { name: "Urgent" }));
+
+    const algebra = screen.getByRole("row", {
+      name: "Open details for Algebra checkpoint",
+    });
+    expect(within(algebra).getByRole("checkbox")).not.toBeChecked();
+    expect(
+      screen.queryByRole("toolbar", { name: "Bulk actions" }),
+    ).not.toBeInTheDocument();
   });
 
   it("uses the custom date picker in the create form", () => {
     renderAssignments();
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
     expect(
-      screen.getByRole("dialog", { name: "Add the details" }),
+      screen.getByRole("dialog", { name: "New assignment" }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Due date" }));
 
@@ -136,27 +156,25 @@ describe("Assignment controls", () => {
     ).toBeInTheDocument();
   });
 
-  it("closes the mobile actions menu when it opens filters", () => {
+  it("shows the active filter count even with the filter controls closed", () => {
     renderAssignments();
 
-    const summary = screen.getByLabelText("More page actions");
-    const menu = summary.closest("details");
-    expect(menu).not.toBeNull();
-    menu!.open = true;
-
-    fireEvent.click(screen.getByRole("menuitem", { name: "Filter" }));
-
-    expect(menu).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter by priority" }));
+    fireEvent.click(screen.getByRole("option", { name: "Urgent" }));
+    const filterButton = screen.getByRole("button", { name: "Filter (1)" });
+    fireEvent.click(filterButton);
+    expect(filterButton).toHaveAttribute("aria-expanded", "false");
     expect(
-      screen.getByRole("textbox", { name: "Filter this view" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Filter by priority" }),
+    ).toBeNull();
   });
 
   it("opens and cancels the create form repeatedly without document navigation", () => {
     renderAssignments();
 
     for (let index = 0; index < 25; index += 1) {
-      fireEvent.click(screen.getByRole("button", { name: "New" }));
+      fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
       expect(
         screen.getByRole("textbox", { name: "Work item name" }),
       ).toBeInTheDocument();

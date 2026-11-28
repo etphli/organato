@@ -11,9 +11,9 @@ import { AppShell } from "./components/AppShell";
 import { AiDemoBanner } from "./components/ai/AiDemoBanner";
 import { RouteErrorBoundary } from "./components/AppErrorBoundary";
 import { DeferredOverlays } from "./components/DeferredOverlays";
+import { InspectorNavigation } from "./components/InspectorNavigation";
 import { NetworkStatus } from "./components/NetworkStatus";
 import { PwaUpdateNotice } from "./components/PwaUpdateNotice";
-import { Toast } from "./components/Toast";
 import {
   useOrganatoActions,
   useOrganatoItems,
@@ -121,16 +121,20 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       const target = event.target as HTMLElement;
       const typing =
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
         target.isContentEditable;
+      const modal = document.querySelector(
+        '[aria-modal="true"]:not([data-allow-global-shortcuts])',
+      );
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        dispatch({ type: "command", open: true });
+        if (!modal) dispatch({ type: "command", open: true });
         return;
       }
-      if (!typing && event.key === "/") {
+      if (!modal && !typing && event.key === "/") {
         event.preventDefault();
         dispatch({ type: "search", open: true });
         return;
@@ -143,7 +147,7 @@ export function App() {
         if (!typing) dispatch({ type: "select", id: null });
         return;
       }
-      if (typing) return;
+      if (typing || modal) return;
       if (!settings.multiKeyNavigation) return;
       sequence.current = `${sequence.current}${event.key.toLowerCase()}`.slice(
         -2,
@@ -217,8 +221,8 @@ export function App() {
           </div>
         ) : null}
       </AppShell>
+      <InspectorNavigation />
       <DeferredOverlays />
-      <Toast />
       <PwaUpdateNotice />
     </>
   );

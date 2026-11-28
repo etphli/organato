@@ -6,7 +6,7 @@ import {
   useState,
   type Ref,
 } from "react";
-import { ArrowUp, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   aiTaskSchema,
   type AiDestination,
@@ -18,6 +18,7 @@ import {
   useOrganatoActions,
   useOrganatoData,
 } from "../../state/OrganatoProvider";
+import { OrganatoDatePicker } from "../OrganatoDatePicker";
 import { AiNotice } from "./AiNotice";
 import { useAiAvailable, useAiSuggestion } from "./useAiSuggestion";
 import "./ai.css";
@@ -29,12 +30,14 @@ export function AiQuickAdd({
   destination = "todo",
   externalText,
   onSaved,
+  onCreated,
   ref,
 }: {
   variant?: "toolbar" | "embedded" | "palette";
   destination?: AiDestination;
   externalText?: string;
   onSaved?: () => void;
+  onCreated?: ((id: string) => void) | undefined;
   ref?: Ref<AiQuickAddHandle>;
 }) {
   const { subjects, settings } = useOrganatoData();
@@ -49,6 +52,8 @@ export function AiQuickAdd({
   const { state, generate, clear, edit } = useAiSuggestion<AiTask>();
   const [saveError, setSaveError] = useState<string | null>(null);
   const value = externalText ?? text;
+  const isQuickTodo = variant === "toolbar" && destination === "todo";
+  const canAddTitle = value.trim().length > 0 && value.trim().length <= 500;
   const preview = () => {
     if (!available || !value.trim() || state.kind === "loading") return;
     setExpanded(true);
@@ -75,13 +80,22 @@ export function AiQuickAdd({
   useEffect(() => {
     if (variant !== "toolbar" || !expanded) return;
     const outside = (event: MouseEvent) => {
-      if (
-        event.target instanceof Node &&
-        !container.current?.contains(event.target)
-      ) {
-        clear();
-        setExpanded(false);
-      }
+      const target = event.target;
+      if (!(target instanceof Node) || !container.current) return;
+      if (container.current.contains(target)) return;
+      const insidePicker = [
+        ...container.current.querySelectorAll(
+          '[aria-controls][aria-expanded="true"]',
+        ),
+      ].some((trigger) => {
+        const popupId = trigger.getAttribute("aria-controls");
+        return popupId
+          ? document.getElementById(popupId)?.contains(target)
+          : false;
+      });
+      if (insidePicker) return;
+      clear();
+      setExpanded(false);
     };
     document.addEventListener("mousedown", outside);
     return () => document.removeEventListener("mousedown", outside);
@@ -96,7 +110,7 @@ export function AiQuickAdd({
           ? "Natural-language assignment"
           : destination === "auto"
             ? "Natural-language task"
-            : "Natural-language todo"
+            : "Natural-language to-do"
       }
       onKeyDown={(event) => {
         if (event.key === "Escape" && expanded) {
@@ -105,6 +119,11 @@ export function AiQuickAdd({
         }
       }}
     >
+      {variant === "toolbar" ? (
+        <label className="ai-capture-label" htmlFor={id}>
+          Quick to-do
+        </label>
+      ) : null}
       {variant !== "palette" ? (
         <form
           className="ai-capture"
@@ -128,18 +147,43 @@ export function AiQuickAdd({
             placeholder={
               destination === "work"
                 ? "English essay next Friday at 5pm…"
-                : "Add a todo, e.g. read English tomorrow…"
+                : isQuickTodo
+                  ? "What needs doing?"
+                  : "Read English tomorrow…"
             }
           />
+          {isQuickTodo ? (
+            <button
+              type="button"
+              disabled={!canAddTitle}
+              onClick={() => {
+                if (!canAddTitle) return;
+                dispatch({ type: "addTodo", name: value.trim(), onCreated });
+                setText("");
+                clear();
+                setExpanded(false);
+              }}
+            >
+              Add without date
+            </button>
+          ) : null}
           <button
             type="submit"
+            className={isQuickTodo ? "ai-date-preview" : undefined}
             aria-label={
-              destination === "work" ? "Preview assignment" : "Preview todo"
+              isQuickTodo
+                ? "Date & details"
+                : destination === "work"
+                  ? "Preview assignment"
+                  : "Preview to-do"
+            }
+            aria-description={
+              isQuickTodo ? "Review the task before saving" : undefined
             }
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
           >
-            <ArrowUp size={15} aria-hidden="true" />
+            {isQuickTodo ? "Date & details" : "Preview"}
           </button>
         </form>
       ) : value.trim() ? (
@@ -151,7 +195,7 @@ export function AiQuickAdd({
           disabled={state.kind === "loading"}
         >
           <span>Create from this description</span>
-          <small>Todo or assignment</small>
+          <small>To-do or assignment</small>
         </button>
       ) : null}
       {expanded ? (
@@ -219,6 +263,7 @@ export function AiQuickAdd({
                 if (draft.itemKind === "work") {
                   dispatch({
                     type: "addWork",
+                    onCreated,
                     classification: "assignment",
                     ...fields,
                     calendarEnabled: preset?.calendarEnabled ?? true,
@@ -227,6 +272,7 @@ export function AiQuickAdd({
                 } else {
                   dispatch({
                     type: "addTodo",
+                    onCreated,
                     ...fields,
                     calendarEnabled:
                       preset?.calendarEnabled ?? settings.todoCalendarDefault,
@@ -253,7 +299,7 @@ export function AiQuickAdd({
                       edit((draft) => ({ ...draft, itemKind }));
                     }}
                   >
-                    <option value="todo">Todo</option>
+                    <option value="todo">To-do</option>
                     <option value="work">Assignments</option>
                   </select>
                 </label>
@@ -294,19 +340,18 @@ export function AiQuickAdd({
                       ))}
                   </select>
                 </label>
-                <label>
-                  Date
-                  <input
-                    type="date"
+                <div className="ai-preview-date">
+                  <span>Date</span>
+                  <OrganatoDatePicker
+                    timezone={settings.timezone}
+                    firstDayOfWeek={settings.firstDayOfWeek}
+                    ariaLabel="Date"
                     value={state.value.date ?? ""}
-                    onChange={(event) =>
-                      edit((draft) => ({
-                        ...draft,
-                        date: event.target.value || null,
-                      }))
+                    onChange={(date) =>
+                      edit((draft) => ({ ...draft, date: date || null }))
                     }
                   />
-                </label>
+                </div>
                 <label>
                   Time
                   <input
@@ -352,7 +397,7 @@ export function AiQuickAdd({
                 <button type="submit">
                   {state.value.itemKind === "work"
                     ? "Save assignment"
-                    : "Save todo"}
+                    : "Save to-do"}
                 </button>
                 <button type="button" onClick={dismiss}>
                   Discard

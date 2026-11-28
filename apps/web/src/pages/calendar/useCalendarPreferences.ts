@@ -4,6 +4,7 @@ import {
   todayKey,
   type CalendarFilters,
   type CalendarPreferences,
+  type CalendarTypeFilter,
   type CalendarView,
 } from "./model";
 
@@ -17,21 +18,35 @@ function stringArray(value: unknown): string[] {
     : [];
 }
 
+function readItemType(candidate: {
+  type?: unknown;
+  types?: unknown;
+  showTodos?: unknown;
+}): CalendarTypeFilter {
+  if (
+    candidate.type === "all" ||
+    candidate.type === "assignment" ||
+    candidate.type === "todo"
+  ) {
+    return candidate.type;
+  }
+  if (candidate.showTodos === false) return "assignment";
+  const types = stringArray(candidate.types);
+  const assignments = types.some((type) =>
+    ["assignment", "checkpoint", "both", "unclassified"].includes(type),
+  );
+  const todos = types.includes("todo");
+  if (assignments === todos) return "all";
+  return assignments ? "assignment" : "todo";
+}
+
 function readFilters(value: unknown): CalendarFilters {
   if (!value || typeof value !== "object") return defaultCalendarFilters;
-  const candidate = value as Partial<CalendarFilters>;
+  const candidate = value as Partial<
+    Record<keyof CalendarFilters | "types" | "showTodos", unknown>
+  >;
   return {
-    types: [
-      ...new Set(
-        stringArray(candidate.types).map((entry) =>
-          ["checkpoint", "both", "unclassified"].includes(entry)
-            ? "assignment"
-            : entry,
-        ),
-      ),
-    ].filter((entry): entry is CalendarFilters["types"][number] =>
-      ["assignment", "todo"].includes(entry),
-    ),
+    type: readItemType(candidate),
     subjectIds: stringArray(candidate.subjectIds),
     priorities: stringArray(candidate.priorities).filter(
       (entry): entry is CalendarFilters["priorities"][number] =>
@@ -41,8 +56,6 @@ function readFilters(value: unknown): CalendarFilters {
       (entry): entry is CalendarFilters["statuses"][number] =>
         ["active", "overdue", "submitted", "completed"].includes(entry),
     ),
-    showTodos:
-      typeof candidate.showTodos === "boolean" ? candidate.showTodos : true,
   };
 }
 
@@ -51,12 +64,8 @@ function defaultPreferences(
   timezone: string,
 ): CalendarPreferences {
   const dateKey = todayKey(timezone);
-  const isPhone =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(max-width: 760px)").matches;
   return {
-    view: isPhone ? "agenda" : defaultView,
+    view: defaultView,
     anchorKey: dateKey,
     selectedDateKey: dateKey,
     filters: defaultCalendarFilters,
@@ -71,9 +80,16 @@ function readPreferences(
   try {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return fallback;
-    const saved = JSON.parse(raw) as Partial<CalendarPreferences>;
+    const saved = JSON.parse(raw) as Partial<
+      CalendarPreferences & { defaultView: CalendarView }
+    >;
     return {
-      view: saved.view && views.has(saved.view) ? saved.view : fallback.view,
+      view:
+        saved.defaultView && saved.defaultView !== defaultView
+          ? defaultView
+          : saved.view && views.has(saved.view)
+            ? saved.view
+            : fallback.view,
       anchorKey:
         saved.anchorKey && dateKeyPattern.test(saved.anchorKey)
           ? saved.anchorKey
@@ -107,11 +123,14 @@ export function useCalendarPreferences(
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(preferences));
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ ...preferences, defaultView }),
+      );
     } catch {
       // Calendar state is still usable when device storage is unavailable.
     }
-  }, [preferences]);
+  }, [defaultView, preferences]);
 
   return [preferences, setPreferences] as const;
 }

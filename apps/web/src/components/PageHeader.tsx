@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Command, RefreshCw, Search } from "lucide-react";
 import {
   useOrganatoActions,
@@ -8,15 +8,15 @@ import {
 
 export function PageHeader({
   title,
+  headingRef,
   meta,
   actions,
-  creation,
   showSync = true,
 }: {
   title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   meta?: string;
   actions?: ReactNode;
-  creation?: ReactNode;
   showSync?: boolean;
 }) {
   const { integrations } = useOrganatoWorkspace();
@@ -27,12 +27,13 @@ export function PageHeader({
   );
   const syncUnavailable = canvas?.state === "disconnected";
   return (
-    <header className={`page-header${creation ? " has-creation" : ""}`}>
+    <header className="page-header">
       <div className="page-heading">
-        <h1>{title}</h1>
+        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+          {title}
+        </h1>
         {meta ? <span>{meta}</span> : null}
       </div>
-      {creation ? <div className="page-header-creation">{creation}</div> : null}
       <div className="page-actions">
         {actions ? <div className="page-context-actions">{actions}</div> : null}
         <div className="page-global-actions">

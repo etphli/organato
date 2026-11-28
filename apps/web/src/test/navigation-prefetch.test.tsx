@@ -40,7 +40,7 @@ describe("navigation prefetch", () => {
   it("preloads for keyboard focus and touch in the mobile navigation", () => {
     mount();
     fireEvent.focus(screen.getAllByRole("link", { name: "Calendar" })[0]!);
-    fireEvent.touchStart(screen.getAllByRole("link", { name: "Todo" })[1]!);
+    fireEvent.touchStart(screen.getAllByRole("link", { name: "To-do" })[1]!);
     expect(prefetchRoute).toHaveBeenCalledWith("/calendar");
     expect(prefetchRoute).toHaveBeenCalledWith("/todo");
   });

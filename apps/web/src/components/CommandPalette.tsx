@@ -24,7 +24,7 @@ const baseCommands = [
   { label: "Go to Home", icon: Home, path: "/" },
   { label: "Go to Assignments", icon: ClipboardList, path: "/assignments" },
   { label: "Go to Calendar", icon: CalendarDays, path: "/calendar" },
-  { label: "Create todo", icon: CheckSquare2, path: "/todo?new=1" },
+  { label: "Create to-do", icon: CheckSquare2, path: "/todo?new=1" },
   { label: "Search archive", icon: Archive, path: "/settings/data" },
   { label: "Open Settings", icon: Settings, path: "/settings" },
   { label: "Export backup", icon: Download, path: "/settings/data" },

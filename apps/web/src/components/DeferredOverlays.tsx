@@ -1,8 +1,9 @@
-import { useOrganatoUi } from "../state/OrganatoProvider";
-import { Suspense, useEffect } from "react";
+import { useOrganatoActions, useOrganatoUi } from "../state/OrganatoProvider";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { prefetchablePage } from "../lib/prefetchablePage";
+import { useDialogFocus } from "./useDialogFocus";
 
-const inspector = prefetchablePage<Record<string, never>>(() =>
+const inspector = prefetchablePage<{ covered: boolean }>(() =>
   import("./Inspector").then((module) => ({ default: module.Inspector })),
 );
 const commands = prefetchablePage<Record<string, never>>(() =>
@@ -16,8 +17,49 @@ const search = prefetchablePage<Record<string, never>>(() =>
   })),
 );
 
+function LoadingDetails() {
+  const { dispatch } = useOrganatoActions();
+  const dialog = useRef<HTMLElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const close = () => dispatch({ type: "select", id: null });
+  useDialogFocus(true, dialog, cancel, "loading-details", ".app-shell");
+  return (
+    <div className="inspector-backdrop">
+      <aside
+        ref={dialog}
+        className="inspector"
+        role="dialog"
+        aria-label="Loading item details"
+        aria-modal="true"
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.stopPropagation();
+          close();
+        }}
+      >
+        <header>
+          <span role="status">Loading details…</span>
+          <button
+            ref={cancel}
+            type="button"
+            className="text-button"
+            onClick={close}
+          >
+            Cancel opening details
+          </button>
+        </header>
+      </aside>
+    </div>
+  );
+}
+
 export function DeferredOverlays() {
   const { selectedItem, commandOpen, searchOpen } = useOrganatoUi();
+  const [searchVisited, setSearchVisited] = useState(searchOpen);
+  useEffect(() => {
+    if (searchOpen) setSearchVisited(true);
+  }, [searchOpen]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (!navigator.onLine) return;
@@ -29,16 +71,22 @@ export function DeferredOverlays() {
   }, []);
 
   return (
-    <Suspense
-      fallback={
-        <div role="status" className="route-loading">
-          Loading…
-        </div>
-      }
-    >
-      {selectedItem ? <inspector.Page /> : null}
-      {commandOpen ? <commands.Page /> : null}
-      {searchOpen ? <search.Page /> : null}
-    </Suspense>
+    <>
+      <Suspense fallback={<LoadingDetails />}>
+        {selectedItem ? (
+          <inspector.Page covered={commandOpen || searchOpen} />
+        ) : null}
+      </Suspense>
+      <Suspense
+        fallback={
+          <div role="status" className="route-loading">
+            Loading…
+          </div>
+        }
+      >
+        {commandOpen ? <commands.Page /> : null}
+        {searchVisited || searchOpen ? <search.Page /> : null}
+      </Suspense>
+    </>
   );
 }

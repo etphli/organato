@@ -1,0 +1,513 @@
+.oc-week {
+  min-height: 650px;
+  padding-top: 16px;
+  position: relative;
+}
+
+.oc-week__header,
+.oc-week__all-day {
+  display: grid;
+  grid-template-columns: 58px repeat(7, minmax(0, 1fr));
+}
+
+.oc-week__header {
+  border-bottom: 1px solid var(--border);
+}
+
+.oc-week__header > button {
+  align-items: center;
+  border-left: 1px solid var(--border);
+  color: var(--secondary);
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  min-height: 48px;
+}
+
+.oc-week__header > button span {
+  font-size: 0.75rem;
+}
+
+.oc-week__header > button strong {
+  align-items: center;
+  border-radius: 50%;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 520;
+  height: 25px;
+  justify-content: center;
+  width: 25px;
+}
+
+.oc-week__header > button.is-today strong {
+  box-shadow: inset 0 0 0 1px var(--focus);
+  color: var(--text);
+}
+
+.oc-week__header > button.is-selected:not(.is-today) strong {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.oc-week__header > button.is-selected.is-today strong {
+  background: color-mix(in srgb, var(--focus) 7%, transparent);
+  box-shadow: inset 0 0 0 1px var(--focus);
+  color: var(--text);
+}
+
+.oc-week__all-day {
+  border-bottom: 1px solid var(--border);
+  min-height: 43px;
+}
+
+.oc-week__all-day > span {
+  align-self: start;
+  color: var(--muted);
+  font-size: 0.625rem;
+  padding: 10px 8px;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.oc-week__all-day > div {
+  border-left: 1px solid var(--border);
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px;
+}
+
+.oc-week-all-day-more {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  min-height: 28px;
+  padding: 0 3px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.oc-week__all-day .oc-event__copy > small {
+  display: none;
+}
+
+.oc-week__all-day .oc-event__rail {
+  min-height: 18px;
+}
+
+.oc-week-time-bands {
+  display: none;
+}
+
+.oc-week-jumps {
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 3px 7px;
+}
+
+.oc-week-jumps button {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  display: flex;
+  font-size: 0.8125rem;
+  gap: 7px;
+  min-height: 30px;
+  padding-inline: 8px;
+}
+
+.oc-week-jumps button:enabled:hover {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.oc-week-jumps button strong {
+  color: var(--focus);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-week-jumps + .oc-week__scroll {
+  height: clamp(250px, calc(100dvh - 387px), 643px);
+}
+
+.oc-week__scroll {
+  height: clamp(280px, calc(100dvh - 350px), 680px);
+  overflow-y: auto;
+  position: relative;
+}
+
+.oc-week__time-axis {
+  height: var(--oc-week-track-height);
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 58px;
+}
+
+.oc-week__time-axis span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  position: absolute;
+  right: 9px;
+  top: var(--oc-hour-position);
+  transform: translateY(-50%);
+}
+
+.oc-week__time-axis span:first-child {
+  transform: none;
+}
+
+.oc-week__days {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--border) 0,
+    var(--border) 1px,
+    transparent 1px,
+    transparent calc(100% / var(--oc-week-hours))
+  );
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: var(--oc-week-track-height);
+  margin-left: 58px;
+}
+
+.oc-week-day-column {
+  border-left: 1px solid var(--border);
+  cursor: crosshair;
+  min-width: 0;
+  position: relative;
+}
+
+.oc-week-day-column:hover {
+  background: color-mix(in srgb, var(--surface-hover) 13%, transparent);
+}
+
+.oc-week-create-area {
+  border-radius: 0;
+  cursor: crosshair;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.oc-week-event-slot {
+  left: 4px;
+  position: absolute;
+  right: 4px;
+  top: var(--oc-event-top);
+  z-index: 2;
+}
+
+.oc-week-group-trigger {
+  background: var(--surface-active);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  align-content: center;
+  display: grid;
+  font-size: 0.75rem;
+  gap: 2px;
+  line-height: 1.2;
+  height: 48px;
+  padding: 4px 6px;
+  text-align: left;
+  width: 100%;
+}
+
+.oc-week-group-trigger > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-week .oc-selected-day {
+  display: block;
+}
+
+.oc-week-grid {
+  min-width: 0;
+}
+
+@media (min-width: 1240px) {
+  .oc-week {
+    align-items: start;
+    column-gap: 18px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(265px, 22vw, 310px);
+  }
+
+  .oc-week .oc-selected-day {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    padding: 8px 12px 12px;
+  }
+
+  .oc-week .oc-selected-day > header {
+    flex-wrap: wrap;
+  }
+}
+
+.oc-event--week {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid var(--border);
+  gap: 5px;
+  grid-template-columns: 5px minmax(0, 1fr);
+  padding: 4px 5px;
+}
+
+.oc-week-event-slot > .oc-event--week {
+  height: 48px;
+  overflow: hidden;
+  padding-block: 2px;
+}
+
+.oc-event--week .oc-event__signals {
+  display: none;
+}
+
+.oc-week-event-slot > .oc-event--week .oc-event__primary strong {
+  display: -webkit-box;
+  line-height: 1.1;
+  overflow: hidden;
+  overflow-wrap: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.oc-week-event-slot > .oc-event--week .oc-event__copy > small {
+  line-height: 1.1;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-event--week .oc-event__primary strong {
+  display: -webkit-box;
+  font-size: 0.8125rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.oc-event--week .oc-event__copy > small,
+.oc-event--week .oc-event__primary time {
+  font-size: 0.75rem;
+}
+
+.oc-event--week .oc-event__rail {
+  min-height: 29px;
+}
+
+.oc-current-time {
+  background: var(--focus);
+  height: 1px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  z-index: 1;
+}
+
+.oc-current-time::before {
+  background: var(--focus);
+  border-radius: 50%;
+  content: "";
+  height: 5px;
+  left: -3px;
+  position: absolute;
+  top: -2px;
+  width: 5px;
+}
+
+.oc-week.is-empty .oc-week__all-day {
+  display: none;
+}
+
+.oc-week.is-empty .oc-week__scroll {
+  height: min(330px, calc(100dvh - 235px));
+}
+
+@media (max-width: 760px) {
+  .oc-week {
+    min-height: 0;
+    padding-top: 10px;
+  }
+
+  .oc-week__header {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .oc-week__header > span {
+    display: none;
+  }
+
+  .oc-week__header > button {
+    border-left: 0;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 5px 0 7px;
+  }
+
+  .oc-week__header > button span {
+    font-size: 0.75rem;
+  }
+
+  .oc-week__header > button strong {
+    font-size: 0.8125rem;
+    height: 24px;
+    width: 24px;
+  }
+
+  .oc-week__header .oc-week-day-count {
+    background: var(--surface-active);
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 0.75rem;
+    line-height: 1.25;
+    min-height: 1.25em;
+    min-width: 15px;
+    padding-inline: 4px;
+  }
+
+  .oc-week__header .oc-week-day-count:empty {
+    background: transparent;
+  }
+
+  .oc-week-grid.has-time-bands {
+    --week-band-label-width: 3.625rem;
+  }
+
+  .has-time-bands .oc-week__header {
+    grid-template-columns: var(--week-band-label-width) repeat(
+        7,
+        minmax(0, 1fr)
+      );
+  }
+
+  .has-time-bands .oc-week__header > span {
+    display: block;
+  }
+
+  .oc-week-time-bands {
+    border-collapse: collapse;
+    color: var(--secondary);
+    display: table;
+    font-size: 0.75rem;
+    margin: 2px 0 8px;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .oc-week-time-bands col:first-child {
+    width: var(--week-band-label-width);
+  }
+
+  .oc-week-time-bands thead {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .oc-week-time-bands th {
+    font-size: 0.75rem;
+    font-weight: 550;
+    padding-inline-end: 4px;
+    text-align: left;
+  }
+
+  .oc-week-time-bands tbody tr {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .oc-week-time-bands td {
+    height: 27px;
+    text-align: center;
+  }
+
+  .oc-week-time-bands td.is-selected {
+    background: var(--surface);
+  }
+
+  .oc-week-time-bands td button {
+    align-items: center;
+    border-radius: 4px;
+    color: var(--focus);
+    display: inline-flex;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    gap: 2px;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    width: 100%;
+  }
+
+  .oc-week__all-day,
+  .oc-week-jumps,
+  .oc-week__scroll {
+    display: none;
+  }
+}
+
+.oc-week__header .oc-week-day-label-short {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .has-time-bands .oc-week__header .oc-week-day-label {
+    display: none;
+  }
+
+  .has-time-bands .oc-week__header .oc-week-day-label-short {
+    display: block;
+  }
+}
+
+.oc-week-group-trigger:has(.oc-week-group-end) {
+  gap: 1px;
+  line-height: 1;
+  padding-block: 2px;
+}
+
+.oc-week-group-end {
+  color: var(--secondary);
+}
+
+.oc-week .oc-time-group-heading:has(.oc-back-to-week) {
+  align-items: center;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.oc-week .oc-time-group-heading:has(.oc-back-to-week) h3 {
+  border-top: 0;
+  margin: 0;
+  padding-top: 0;
+}
+
+.oc-back-to-week {
+  align-items: center;
+  color: var(--focus);
+  display: inline-flex;
+  font-size: 0.8125rem;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

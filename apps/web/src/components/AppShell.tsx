@@ -1,5 +1,5 @@
 import { prefetchRoute, warmSidebarRoutes } from "../lib/routeModules";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   CalendarDays,
   CheckSquare2,
@@ -9,7 +9,12 @@ import {
   Settings,
 } from "lucide-react";
 import type { IntegrationHealth } from "@organato/domain";
-import { NavLink, type NavLinkRenderProps } from "react-router-dom";
+import {
+  NavLink,
+  useLocation,
+  useNavigationType,
+  type NavLinkRenderProps,
+} from "react-router-dom";
 import {
   useOrganatoActions,
   useOrganatoUi,
@@ -17,12 +22,13 @@ import {
 } from "../state/OrganatoProvider";
 import { useAuthOwner } from "./AuthGate";
 import { BrandMark } from "./BrandMark";
+import { Toast } from "./Toast";
 
 const navigation = [
   { to: "/", label: "Home", icon: Home },
   { to: "/assignments", label: "Assignments", icon: ClipboardList },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/todo", label: "Todo", icon: CheckSquare2 },
+  { to: "/todo", label: "To-do", icon: CheckSquare2 },
 ];
 type ShellSyncTone = "neutral" | "healthy" | "busy" | "attention";
 
@@ -78,9 +84,73 @@ export function getShellSyncStatus(
 
 export function AppShell({ children }: { children: ReactNode }) {
   useEffect(warmSidebarRoutes, []);
+  const { pathname, key, search, state } = useLocation();
+  const navigationType = useNavigationType();
+  const destination = pathname.split("/")[1] ?? "";
+  const lastLists = useRef<Record<string, { search: string; state: object }>>(
+    {},
+  );
+  useLayoutEffect(() => {
+    if (pathname === "/assignments") {
+      const view = new URLSearchParams(search).get("view");
+      lastLists.current[pathname] = {
+        search: view ? `?${new URLSearchParams({ view })}` : "",
+        state: {
+          assignmentList: state?.assignmentList,
+          resumePlannerList: true,
+        },
+      };
+    } else if (pathname === "/todo") {
+      lastLists.current[pathname] = {
+        search: "",
+        state: { todoGroup: state?.todoGroup, resumePlannerList: true },
+      };
+    }
+  }, [pathname, search, state]);
+  const listDestination = (to: string) =>
+    to === pathname ? undefined : lastLists.current[to];
+  const main = useRef<HTMLElement>(null);
+  const mobilePositions = useRef(new Map<string, number>());
+  const listPositions = useRef(new Map<string, number>());
+  const previous = useRef({ destination, key });
+  useLayoutEffect(() => {
+    const content = main.current;
+    const changedPage = previous.current.destination !== destination;
+    if (content && getComputedStyle(content).overflowY === "auto") {
+      if (!changedPage && navigationType === "PUSH" && state?.inspectorItem)
+        mobilePositions.current.set(previous.current.key, content.scrollTop);
+      const restored =
+        navigationType === "POP"
+          ? mobilePositions.current.get(key)
+          : changedPage && state?.resumePlannerList
+            ? listPositions.current.get(pathname)
+            : undefined;
+      if (restored !== undefined || changedPage)
+        content.scrollTop = restored ?? 0;
+      mobilePositions.current.set(key, content.scrollTop);
+    } else if (
+      changedPage &&
+      navigationType !== "POP" &&
+      document.scrollingElement
+    ) {
+      document.scrollingElement.scrollTop = 0;
+    }
+    if (navigationType === "REPLACE" && previous.current.key !== key) {
+      mobilePositions.current.delete(previous.current.key);
+    }
+    previous.current = { destination, key };
+  }, [
+    destination,
+    key,
+    navigationType,
+    pathname,
+    state?.inspectorItem,
+    state?.resumePlannerList,
+  ]);
   const owner = useAuthOwner();
   const { integrations } = useOrganatoWorkspace();
-  const { syncing, revalidating } = useOrganatoUi();
+  const { syncing, revalidating, selectedItem, commandOpen, searchOpen } =
+    useOrganatoUi();
   const { dispatch } = useOrganatoActions();
   const closeInspector = () => dispatch({ type: "select", id: null });
   const displayName = owner?.displayName || owner?.email || "Owner";
@@ -102,18 +172,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <NavLink
-        to="/settings"
-        onMouseEnter={() => prefetchRoute("/settings")}
-        onFocus={() => prefetchRoute("/settings")}
-        onTouchStart={() => prefetchRoute("/settings")}
-        className="mobile-account-link"
-        aria-label={`Open Settings for ${displayName}`}
-      >
-        <span className="avatar" aria-hidden="true">
-          {initials}
-        </span>
-      </NavLink>
       <aside className="sidebar" aria-label="Sidebar navigation">
         <NavLink
           to="/"
@@ -130,7 +188,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           {navigation.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
-              to={to}
+              to={`${to}${listDestination(to)?.search ?? ""}`}
+              state={listDestination(to)?.state}
               end={to === "/"}
               aria-label={label}
               onClick={closeInspector}
@@ -183,19 +242,35 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="avatar" aria-hidden="true">
               {initials}
             </span>
-            <span>{displayName}</span>
+            <span className="account-link__label">
+              <strong>Settings</strong>
+              <small>{displayName}</small>
+            </span>
             <Settings size={17} strokeWidth={1.7} aria-hidden="true" />
           </NavLink>
         </div>
       </aside>
-      <main className="main-content" id="main-content" tabIndex={-1}>
+      <main
+        ref={main}
+        className="main-content"
+        id="main-content"
+        tabIndex={-1}
+        onScroll={(event) => {
+          const position = event.currentTarget.scrollTop;
+          mobilePositions.current.set(key, position);
+          if (pathname === "/assignments" || pathname === "/todo")
+            listPositions.current.set(pathname, position);
+        }}
+      >
         {children}
       </main>
+      {!selectedItem ? <Toast covered={commandOpen || searchOpen} /> : null}
       <nav className="bottom-nav" aria-label="Primary navigation">
         {navigation.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
-            to={to}
+            to={`${to}${listDestination(to)?.search ?? ""}`}
+            state={listDestination(to)?.state}
             end={to === "/"}
             aria-label={label}
             onClick={closeInspector}
@@ -210,6 +285,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>{label}</span>
           </NavLink>
         ))}
+        <NavLink
+          to="/settings"
+          aria-label={`Open Settings for ${displayName}`}
+          onClick={closeInspector}
+          onMouseEnter={() => prefetchRoute("/settings")}
+          onFocus={() => prefetchRoute("/settings")}
+          onTouchStart={() => prefetchRoute("/settings")}
+        >
+          <Settings size={21} strokeWidth={1.7} aria-hidden="true" />
+          <span>Settings</span>
+        </NavLink>
       </nav>
     </div>
   );

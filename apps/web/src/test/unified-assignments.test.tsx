@@ -84,7 +84,7 @@ describe("unified assignments", () => {
     for (const item of legacyItems)
       expect(screen.getAllByText(item.displayName)).toHaveLength(1);
     expect(
-      screen.getAllByRole("button", { name: "Assignment view" })[0],
+      screen.getByRole("button", { name: "More assignment views" }),
     ).toHaveTextContent(legacyView.name);
     expect(screen.queryByLabelText("Both")).toBeNull();
   });
@@ -127,13 +127,15 @@ describe("unified assignments", () => {
       { timeout: 15_000 },
     );
     fireEvent.click(row);
-    await screen.findByLabelText("Notes");
+    await screen.findByRole("dialog", {
+      name: `Details for ${pending.displayName}`,
+    });
     expect(screen.queryByRole("button", { name: "Classification" })).toBeNull();
     expect(screen.queryByText("Decide later")).toBeNull();
     expect(screen.queryByText("Classification")).toBeNull();
   });
 
-  it("shows one upcoming list including legacy Both work even with the old panel toggle off", () => {
+  it("shows each upcoming legacy item once even with the old panel toggle off", () => {
     render(
       <MemoryRouter>
         <OrganatoProvider>
@@ -143,8 +145,8 @@ describe("unified assignments", () => {
     );
     const panel = screen
       .getByRole("heading", { name: "Upcoming assignments" })
-      .closest("section");
-    if (!panel) throw new Error("Upcoming list did not render");
+      .closest<HTMLElement>(".home-schedule");
+    if (!panel) throw new Error("Home schedule did not render");
     for (const item of legacyItems)
       expect(within(panel).getAllByText(item.displayName)).toHaveLength(1);
     expect(
@@ -158,7 +160,7 @@ describe("unified assignments", () => {
       legacyItems,
       new Map(seedSubjects.map((subject) => [subject.id, subject])),
       seedSettings,
-      { ...defaultCalendarFilters, types: ["assignment"] },
+      { ...defaultCalendarFilters, type: "assignment" },
     );
     expect(entries.map((entry) => entry.item.id).toSorted()).toEqual(
       legacyItems.map((item) => item.id).toSorted(),
@@ -176,6 +178,7 @@ describe("unified assignments", () => {
         selectedDateKey: "2026-10-15",
         filters: {
           ...defaultCalendarFilters,
+          type: undefined,
           types: ["checkpoint", "unclassified"],
           subjectIds: ["maths"],
           priorities: ["high"],
@@ -189,7 +192,7 @@ describe("unified assignments", () => {
       view: "agenda",
       anchorKey: "2026-10-15",
       filters: {
-        types: ["assignment"],
+        type: "assignment",
         subjectIds: ["maths"],
         priorities: ["high"],
       },

@@ -177,14 +177,16 @@ describe("AI demo review flows", () => {
         <DemoFlow />
       </OrganatoProvider>,
     );
-    const panel = screen.getByRole("region", { name: "Natural-language todo" });
+    const panel = screen.getByRole("region", {
+      name: "Natural-language to-do",
+    });
     fireEvent.change(within(panel).getByLabelText("What needs doing?"), {
       target: {
         value: "Finish my English draft tomorrow at 5pm, high priority",
       },
     });
     fireEvent.click(
-      within(panel).getByRole("button", { name: "Preview todo" }),
+      within(panel).getByRole("button", { name: "Preview to-do" }),
     );
     const title = await within(panel).findByLabelText("Title");
     expect(
@@ -192,7 +194,7 @@ describe("AI demo review flows", () => {
     ).not.toHaveTextContent("Finish my English draft");
     expect(within(panel).getByLabelText("Time")).toHaveValue("17:00");
     fireEvent.change(title, { target: { value: "My edited English draft" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "Save todo" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Save to-do" }));
     await waitFor(() =>
       expect(
         screen.getByRole("list", { name: "Saved demo tasks" }),
@@ -250,12 +252,14 @@ describe("AI demo review flows", () => {
     expect(
       within(next).getByRole("button", { name: "Open task" }),
     ).toBeInTheDocument();
-    const quick = screen.getByRole("region", { name: "Natural-language todo" });
+    const quick = screen.getByRole("region", {
+      name: "Natural-language to-do",
+    });
     fireEvent.change(within(quick).getByLabelText("What needs doing?"), {
       target: { value: "Unwanted draft tomorrow" },
     });
     fireEvent.click(
-      within(quick).getByRole("button", { name: "Preview todo" }),
+      within(quick).getByRole("button", { name: "Preview to-do" }),
     );
     fireEvent.click(
       await within(quick).findByRole("button", { name: "Discard" }),

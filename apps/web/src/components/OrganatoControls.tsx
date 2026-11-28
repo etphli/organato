@@ -1,136 +1,24 @@
+import { Check, ChevronDown, MoreHorizontal } from "lucide-react";
 import {
-  addDays,
-  addMonths,
-  endOfMonth,
-  endOfWeek,
-  format,
-  isSameDay,
-  isSameMonth,
-  startOfMonth,
-  startOfWeek,
-  subMonths,
-} from "date-fns";
-import {
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  MoreHorizontal,
-} from "lucide-react";
-import {
-  type CSSProperties,
   type ReactNode,
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import {
+  menuStyle,
+  useFloatingMenu,
+  useFloatingMenuDismissal,
+} from "./floatingControls";
 
 export interface OrganatoSelectOption {
   value: string;
   label: ReactNode;
+  triggerLabel?: string;
   disabled?: boolean;
-}
-
-interface FloatingMenuPosition {
-  top: number;
-  left: number;
-  width: number;
-}
-
-function useFloatingMenu(
-  anchorRef: React.RefObject<HTMLElement | null>,
-  open: boolean,
-  minWidth: number,
-  maxHeight: number,
-) {
-  const [position, setPosition] = useState<FloatingMenuPosition | null>(null);
-
-  const updatePosition = useCallback(() => {
-    const anchor = anchorRef.current;
-    if (!anchor) return;
-    const bounds = anchor.getBoundingClientRect();
-    const viewportPadding = 10;
-    const gap = 6;
-    const width = Math.max(bounds.width, minWidth);
-    const availableBelow = window.innerHeight - bounds.bottom - viewportPadding;
-    const availableAbove = bounds.top - viewportPadding;
-    const opensAbove =
-      availableBelow < Math.min(maxHeight, 280) &&
-      availableAbove > availableBelow;
-    const top = opensAbove
-      ? Math.max(viewportPadding, bounds.top - Math.min(maxHeight, 340) - gap)
-      : Math.min(
-          Math.max(viewportPadding, bounds.bottom + gap),
-          Math.max(
-            viewportPadding,
-            window.innerHeight - Math.min(maxHeight, 340) - viewportPadding,
-          ),
-        );
-    const left = Math.min(
-      Math.max(viewportPadding, bounds.left),
-      Math.max(viewportPadding, window.innerWidth - width - viewportPadding),
-    );
-    setPosition((current) =>
-      current &&
-      current.top === top &&
-      current.left === left &&
-      current.width === width
-        ? current
-        : { top, left, width },
-    );
-  }, [anchorRef, maxHeight, minWidth]);
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setPosition(null);
-      return;
-    }
-    updatePosition();
-  }, [open, updatePosition]);
-
-  useEffect(() => {
-    if (!open) return;
-    let frame: number | null = null;
-    const handleViewportChange = () => {
-      if (frame !== null || document.hidden) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = null;
-        updatePosition();
-      });
-    };
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, {
-      capture: true,
-      passive: true,
-    });
-    document.addEventListener("visibilitychange", handleViewportChange);
-    return () => {
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
-      document.removeEventListener("visibilitychange", handleViewportChange);
-      if (frame !== null) window.cancelAnimationFrame(frame);
-    };
-  }, [open, updatePosition]);
-
-  return position;
-}
-
-function menuStyle(
-  position: FloatingMenuPosition | null,
-  maxHeight: number,
-): CSSProperties {
-  if (!position) return { visibility: "hidden" };
-  return {
-    left: position.left,
-    maxHeight,
-    top: position.top,
-    width: position.width,
-  };
 }
 
 function nextEnabledIndex(
@@ -149,17 +37,21 @@ function nextEnabledIndex(
 
 export function OrganatoSelect({
   ariaLabel,
+  autoFocus = false,
   className = "",
   disabled = false,
   options,
+  initialOption,
   placeholder = "Select…",
   value,
   onChange,
 }: {
   ariaLabel: string;
+  autoFocus?: boolean;
   className?: string;
   disabled?: boolean;
   options: OrganatoSelectOption[];
+  initialOption?: string;
   placeholder?: ReactNode;
   value: string;
   onChange(value: string): void;
@@ -178,14 +70,18 @@ export function OrganatoSelect({
   const position = useFloatingMenu(triggerRef, open, 150, 320);
   const selectedOption = options.find((option) => option.value === value);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    triggerRef.current?.focus();
-  }, []);
+  const close = useFloatingMenuDismissal({
+    triggerRef,
+    menuRef,
+    open,
+    setOpen,
+  });
 
   const openMenu = useCallback(() => {
     if (disabled) return;
-    const selectedIndex = options.findIndex((option) => option.value === value);
+    const selectedIndex = options.findIndex(
+      (option) => option.value === (initialOption ?? value),
+    );
     setHighlightedIndex(
       selectedIndex >= 0 && !options[selectedIndex]?.disabled
         ? selectedIndex
@@ -195,32 +91,16 @@ export function OrganatoSelect({
           ),
     );
     setOpen(true);
-  }, [disabled, options, value]);
+  }, [disabled, initialOption, options, value]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (
-        !triggerRef.current?.contains(target) &&
-        !menuRef.current?.contains(target)
-      ) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [close, open]);
+  useLayoutEffect(() => {
+    if (!open || !position) return;
+    const option = menuRef.current?.children.item(highlightedIndex);
+    if (option instanceof HTMLElement && !option.matches(":disabled")) {
+      option.focus({ preventScroll: true });
+      option.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [highlightedIndex, open, position]);
 
   const choose = (option: OrganatoSelectOption) => {
     if (option.disabled) return;
@@ -228,7 +108,11 @@ export function OrganatoSelect({
     close();
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Tab" && open) {
+      close();
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!open) {
@@ -267,12 +151,14 @@ export function OrganatoSelect({
     <span className="organato-select">
       <button
         ref={triggerRef}
+        autoFocus={autoFocus}
         type="button"
         className={`organato-select__trigger ${className}`.trim()}
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
         aria-controls={open ? listboxId : undefined}
+        aria-describedby={`${listboxId}-value`}
         disabled={disabled}
         onClick={(event) => {
           event.stopPropagation();
@@ -281,8 +167,8 @@ export function OrganatoSelect({
         }}
         onKeyDown={handleKeyDown}
       >
-        <span className="organato-select__value">
-          {selectedOption?.label ?? placeholder}
+        <span id={`${listboxId}-value`} className="organato-select__value">
+          {selectedOption?.triggerLabel ?? selectedOption?.label ?? placeholder}
         </span>
         <ChevronDown
           className={`organato-select__chevron${open ? " is-open" : ""}`}
@@ -298,6 +184,7 @@ export function OrganatoSelect({
               className="organato-select__menu"
               role="listbox"
               aria-label={ariaLabel}
+              onKeyDown={handleKeyDown}
               style={menuStyle(position, 320)}
             >
               {options.map((option, index) => (
@@ -312,7 +199,7 @@ export function OrganatoSelect({
                   role="option"
                   aria-selected={option.value === value}
                   disabled={option.disabled}
-                  onMouseEnter={() => setHighlightedIndex(index)}
+                  tabIndex={-1}
                   onClick={(event) => {
                     event.stopPropagation();
                     choose(option);
@@ -325,7 +212,8 @@ export function OrganatoSelect({
                 </button>
               ))}
             </div>,
-            document.body,
+            triggerRef.current?.closest("[data-modal-popovers]") ??
+              document.body,
           )
         : null}
     </span>
@@ -355,10 +243,12 @@ export function OrganatoActionMenu({
   const menuId = `organato-action-menu-${id}`;
   const position = useFloatingMenu(triggerRef, open, 190, 260);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    triggerRef.current?.focus();
-  }, []);
+  const close = useFloatingMenuDismissal({
+    triggerRef,
+    menuRef,
+    open,
+    setOpen,
+  });
 
   const openMenu = useCallback(
     (index = 0) => {
@@ -368,35 +258,11 @@ export function OrganatoActionMenu({
     [items.length],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    itemRefs.current[highlightedIndex]?.focus();
-  }, [highlightedIndex, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (
-        !triggerRef.current?.contains(target) &&
-        !menuRef.current?.contains(target)
-      ) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [close, open]);
+  const menuReady = open && position !== null;
+  useLayoutEffect(() => {
+    if (!menuReady) return;
+    itemRefs.current[highlightedIndex]?.focus({ preventScroll: true });
+  }, [highlightedIndex, menuReady]);
 
   return (
     <span className="organato-action-menu">
@@ -465,8 +331,7 @@ export function OrganatoActionMenu({
                       setHighlightedIndex(
                         event.key === "Home" ? 0 : items.length - 1,
                       );
-                    } else if (event.key === "Escape") {
-                      event.preventDefault();
+                    } else if (event.key === "Tab") {
                       close();
                     } else if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
@@ -485,303 +350,17 @@ export function OrganatoActionMenu({
                 </button>
               ))}
             </div>,
-            document.body,
+            triggerRef.current?.closest("[data-modal-popovers]") ??
+              document.body,
           )
         : null}
     </span>
   );
 }
 
-function parseDateKey(value: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const result = new Date(year, month - 1, day, 12);
-  return result.getFullYear() === year &&
-    result.getMonth() === month - 1 &&
-    result.getDate() === day
-    ? result
-    : null;
-}
-
-export function OrganatoDatePicker({
-  ariaLabel,
-  className = "",
-  clearable = true,
-  firstDayOfWeek = 1,
-  placeholder = "Choose date",
-  value,
-  onChange,
-}: {
-  ariaLabel: string;
-  className?: string;
-  clearable?: boolean;
-  firstDayOfWeek?: 0 | 1;
-  placeholder?: ReactNode;
-  value: string;
-  onChange(value: string): void;
-}) {
-  const selectedDate = parseDateKey(value);
-  const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(
-    () =>
-      selectedDate ??
-      new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12),
-  );
-  const [activeDateKey, setActiveDateKey] = useState(() =>
-    format(selectedDate ?? new Date(), "yyyy-MM-dd"),
-  );
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const dateButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const id = useId().replaceAll(":", "");
-  const popoverId = `organato-date-picker-${id}`;
-  const position = useFloatingMenu(triggerRef, open, 320, 400);
-
-  const close = useCallback(() => {
-    setOpen(false);
-    triggerRef.current?.focus();
-  }, []);
-
-  const openPicker = () => {
-    const nextDate = selectedDate ?? new Date();
-    setMonth(new Date(nextDate.getFullYear(), nextDate.getMonth(), 1, 12));
-    setActiveDateKey(format(nextDate, "yyyy-MM-dd"));
-    setOpen(true);
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (
-        !triggerRef.current?.contains(target) &&
-        !menuRef.current?.contains(target)
-      ) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [close, open]);
-
-  const firstDate = startOfWeek(startOfMonth(month), {
-    weekStartsOn: firstDayOfWeek,
-  });
-  const lastDate = endOfWeek(endOfMonth(month), {
-    weekStartsOn: firstDayOfWeek,
-  });
-  const dates: Date[] = [];
-  for (let date = firstDate; date <= lastDate; date = addDays(date, 1)) {
-    dates.push(date);
-  }
-  const weekdays = dates.slice(0, 7);
-  const todayKey = format(new Date(), "yyyy-MM-dd");
-
-  useEffect(() => {
-    if (!open) return;
-    dateButtonRefs.current[activeDateKey]?.focus();
-  }, [activeDateKey, open, month]);
-
-  const moveActiveDate = (dateKey: string, amount: number) => {
-    const current = parseDateKey(dateKey) ?? new Date();
-    const next = new Date(current);
-    next.setDate(next.getDate() + amount);
-    const nextKey = format(next, "yyyy-MM-dd");
-    setActiveDateKey(nextKey);
-    if (!isSameMonth(next, month)) {
-      setMonth(new Date(next.getFullYear(), next.getMonth(), 1, 12));
-    }
-  };
-
-  return (
-    <span className="organato-date-picker">
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`organato-date-picker__trigger ${className}`.trim()}
-        aria-label={ariaLabel}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-controls={open ? popoverId : undefined}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (open) close();
-          else openPicker();
-        }}
-      >
-        <CalendarDays size={15} aria-hidden="true" />
-        <span>
-          {selectedDate ? format(selectedDate, "d MMM yyyy") : placeholder}
-        </span>
-        <ChevronDown
-          className={`organato-select__chevron${open ? " is-open" : ""}`}
-          size={14}
-          aria-hidden="true"
-        />
-      </button>
-      {open
-        ? createPortal(
-            <div
-              ref={menuRef}
-              id={popoverId}
-              className="organato-date-picker__popover"
-              role="dialog"
-              aria-label={`${ariaLabel} calendar`}
-              style={menuStyle(position, 400)}
-            >
-              <header className="organato-date-picker__header">
-                <button
-                  type="button"
-                  aria-label="Previous month"
-                  onClick={() => setMonth((current) => subMonths(current, 1))}
-                >
-                  <ChevronLeft size={16} aria-hidden="true" />
-                </button>
-                <strong>{format(month, "MMMM yyyy")}</strong>
-                <button
-                  type="button"
-                  aria-label="Next month"
-                  onClick={() => setMonth((current) => addMonths(current, 1))}
-                >
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              </header>
-              <div
-                className="organato-date-picker__weekdays"
-                aria-hidden="true"
-              >
-                {weekdays.map((date) => (
-                  <span key={date.getDay()}>{format(date, "EEE")}</span>
-                ))}
-              </div>
-              <div className="organato-date-picker__grid" role="grid">
-                {dates.map((date) => {
-                  const dateKey = format(date, "yyyy-MM-dd");
-                  const selected = Boolean(
-                    selectedDate && isSameDay(date, selectedDate),
-                  );
-                  return (
-                    <button
-                      key={dateKey}
-                      ref={(element) => {
-                        dateButtonRefs.current[dateKey] = element;
-                      }}
-                      type="button"
-                      className={`${isSameMonth(date, month) ? "" : "is-outside"}${selected ? " is-selected" : ""}${dateKey === todayKey ? " is-today" : ""}`}
-                      aria-label={format(date, "EEEE d MMMM yyyy")}
-                      aria-selected={selected}
-                      tabIndex={dateKey === activeDateKey ? 0 : -1}
-                      onFocus={() => setActiveDateKey(dateKey)}
-                      onKeyDown={(event) => {
-                        const offsets: Record<string, number> = {
-                          ArrowLeft: -1,
-                          ArrowRight: 1,
-                          ArrowUp: -7,
-                          ArrowDown: 7,
-                        };
-                        const offset = offsets[event.key];
-                        if (offset !== undefined) {
-                          event.preventDefault();
-                          moveActiveDate(dateKey, offset);
-                        } else if (
-                          event.key === "Home" ||
-                          event.key === "End"
-                        ) {
-                          event.preventDefault();
-                          const dayIndex =
-                            (date.getDay() - firstDayOfWeek + 7) % 7;
-                          const target = new Date(date);
-                          target.setDate(
-                            date.getDate() -
-                              dayIndex +
-                              (event.key === "End" ? 6 : 0),
-                          );
-                          const targetKey = format(target, "yyyy-MM-dd");
-                          setActiveDateKey(targetKey);
-                        } else if (
-                          event.key === "PageUp" ||
-                          event.key === "PageDown"
-                        ) {
-                          event.preventDefault();
-                          const target =
-                            event.key === "PageUp"
-                              ? subMonths(date, 1)
-                              : addMonths(date, 1);
-                          const targetKey = format(target, "yyyy-MM-dd");
-                          setMonth(
-                            new Date(
-                              target.getFullYear(),
-                              target.getMonth(),
-                              1,
-                              12,
-                            ),
-                          );
-                          setActiveDateKey(targetKey);
-                        } else if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          onChange(dateKey);
-                          close();
-                        }
-                      }}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setActiveDateKey(dateKey);
-                        onChange(dateKey);
-                        close();
-                      }}
-                    >
-                      {format(date, "d")}
-                    </button>
-                  );
-                })}
-              </div>
-              <footer className="organato-date-picker__footer">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChange(todayKey);
-                    setMonth(new Date());
-                    close();
-                  }}
-                >
-                  Today
-                </button>
-                {clearable && value ? (
-                  <button
-                    type="button"
-                    className="is-muted"
-                    onClick={() => {
-                      onChange("");
-                      close();
-                    }}
-                  >
-                    Clear date
-                  </button>
-                ) : null}
-              </footer>
-            </div>,
-            document.body,
-          )
-        : null}
-    </span>
-  );
-}
-
-function timeLabel(value: string): string {
-  if (!value) return "No time";
+function timeLabel(value: string, timeFormat: "12h" | "24h"): string {
+  if (!value) return "No set time";
+  if (timeFormat === "24h") return value;
   const [hourPart = "0", minutePart = "0"] = value.split(":");
   const hourValue = Number(hourPart);
   const minuteValue = Number(minutePart);
@@ -789,12 +368,87 @@ function timeLabel(value: string): string {
   return `${hour}:${String(minuteValue).padStart(2, "0")} ${hourValue >= 12 ? "PM" : "AM"}`;
 }
 
-export const quarterHourOptions: OrganatoSelectOption[] = [
-  { value: "", label: "No time · all day" },
+const quarterHourOptions: OrganatoSelectOption[] = [
+  { value: "", label: "No set time" },
   ...Array.from({ length: 96 }, (_, index) => {
     const hour = Math.floor(index / 4);
     const minute = (index % 4) * 15;
     const value = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    return { value, label: timeLabel(value) };
+    return { value, label: timeLabel(value, "12h") };
   }),
 ];
+
+const quarterHourOptions24 = quarterHourOptions.map((option) =>
+  option.value ? { ...option, label: option.value } : option,
+);
+
+export function dueTimeOptions(
+  value: string,
+  timeFormat: "12h" | "24h",
+): OrganatoSelectOption[] {
+  const options =
+    timeFormat === "24h" ? quarterHourOptions24 : quarterHourOptions;
+  if (options.some((option) => option.value === value)) return options;
+  return [...options, { value, label: timeLabel(value, timeFormat) }].toSorted(
+    (first, second) => first.value.localeCompare(second.value),
+  );
+}
+
+export function OrganatoTimeField({
+  value,
+  timeFormat,
+  ariaLabel = "Due time",
+  disabled,
+  allowAllDay = true,
+  onChange,
+}: {
+  value: string;
+  timeFormat: "12h" | "24h";
+  ariaLabel?: string;
+  disabled?: boolean;
+  allowAllDay?: boolean;
+  onChange(value: string): void;
+}) {
+  const [mode, setMode] = useState<"initial" | "manual" | "options">("initial");
+  if (mode === "manual" && !disabled) {
+    return (
+      <span className="organato-manual-time">
+        <input
+          aria-label="Exact due time"
+          autoFocus
+          type="time"
+          step={60}
+          required={!allowAllDay}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setMode("options")}
+        >
+          Time options
+        </button>
+      </span>
+    );
+  }
+
+  const options = dueTimeOptions(value, timeFormat);
+  return (
+    <OrganatoSelect
+      ariaLabel={ariaLabel}
+      autoFocus={mode === "options"}
+      disabled={Boolean(disabled)}
+      initialOption="manual"
+      options={[
+        { value: "manual", label: "Enter an exact time…" },
+        ...(allowAllDay ? options : options.filter((option) => option.value)),
+      ]}
+      value={value}
+      onChange={(next) => {
+        if (next === "manual") setMode("manual");
+        else onChange(next);
+      }}
+    />
+  );
+}

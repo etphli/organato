@@ -1,15 +1,19 @@
 import {
-  Archive,
   CalendarDays,
   ExternalLink,
-  Link2,
   MoreHorizontal,
   RotateCcw,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { visibleStatus, type OrganatoItem } from "@organato/domain/core";
+import {
+  itemDeadline,
+  visibleStatus,
+  type OrganatoItem,
+} from "@organato/domain/core";
+import { deadlineDateTime, deadlineStatusLabel } from "../lib/deadlineDisplay";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { localDateTimeToIso } from "../pages/calendar/model";
 import {
   useOrganatoActions,
@@ -17,22 +21,23 @@ import {
   useOrganatoUi,
   useOrganatoWorkspace,
 } from "../state/OrganatoProvider";
-import {
-  OrganatoDatePicker,
-  OrganatoSelect,
-  quarterHourOptions,
-} from "./OrganatoControls";
-import { SubjectDot } from "./SubjectDot";
+import { OrganatoSelect, OrganatoTimeField } from "./OrganatoControls";
+import { OrganatoDatePicker } from "./OrganatoDatePicker";
+import { InspectorTitle } from "./InspectorTitle";
+import { Toast } from "./Toast";
+import { InspectorPlanFields } from "./InspectorPlanFields";
+import "./inspector-detail.css";
+import { InspectorNotes } from "./InspectorNotes";
+import { itemKindLabel, workingStatusOptions } from "../lib/itemDisplay";
+import { InspectorAttachments } from "./InspectorAttachments";
 import { AiBreakdown } from "./ai/AiBreakdown";
 import { useDialogFocus } from "./useDialogFocus";
 import {
   IntegrationRequestError,
   addItemLink,
   addSubtask,
-  attachmentHref,
   mergeDuplicate,
   resolveCalendarConflict,
-  uploadAttachment,
 } from "../lib/integrationApi";
 
 function ConflictBanner({ itemId }: { itemId: string }) {
@@ -188,48 +193,55 @@ function SubtaskSection({ item }: { item: OrganatoItem }) {
           Add
         </button>
       </form>
-      {!total && template.length ? (
-        <button
-          type="button"
-          className="text-button"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            let applied = 0;
-            try {
-              let current = item;
-              for (const step of template) {
-                current = await addSubtask(current.id, step);
-                applied += 1;
-                // Publish each step immediately so a midway failure leaves
-                // the visible list matching the server instead of hiding
-                // applied steps until every request succeeds.
-                dispatch({ type: "replaceItem", item: current });
-              }
-            } catch (error) {
-              dispatch({
-                type: "toast",
-                message:
-                  applied > 0
-                    ? `Applied ${applied} of ${template.length} steps before the error: ${
-                        error instanceof IntegrationRequestError
+      {(!total && template.length > 0) ||
+      (item.kind === "work" && !item.archivedAt) ? (
+        <details className="inspector-checklist-tools">
+          <summary>Checklist tools</summary>
+          {!total && template.length ? (
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                let applied = 0;
+                try {
+                  let current = item;
+                  for (const step of template) {
+                    current = await addSubtask(current.id, step);
+                    applied += 1;
+                    // Publish each step immediately so a midway failure leaves
+                    // the visible list matching the server instead of hiding
+                    // applied steps until every request succeeds.
+                    dispatch({ type: "replaceItem", item: current });
+                  }
+                } catch (error) {
+                  dispatch({
+                    type: "toast",
+                    message:
+                      applied > 0
+                        ? `Applied ${applied} of ${template.length} steps before the error: ${
+                            error instanceof IntegrationRequestError
+                              ? error.message
+                              : "the template could not finish."
+                          }`
+                        : error instanceof IntegrationRequestError
                           ? error.message
-                          : "the template could not finish."
-                      }`
-                    : error instanceof IntegrationRequestError
-                      ? error.message
-                      : "The template could not be applied.",
-              });
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Add {templateKey} checklist ({template.length} steps)
-        </button>
-      ) : null}
-      {item.kind === "work" && !item.archivedAt ? (
-        <AiBreakdown key={item.id} item={item} />
+                          : "The template could not be applied.",
+                  });
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Use saved checklist ({template.length}{" "}
+              {template.length === 1 ? "step" : "steps"})
+            </button>
+          ) : null}
+          {item.kind === "work" && !item.archivedAt ? (
+            <AiBreakdown key={item.id} item={item} />
+          ) : null}
+        </details>
       ) : null}
     </section>
   );
@@ -339,6 +351,7 @@ function findDuplicates(
   return items.filter(
     (other) =>
       other.id !== item.id &&
+      other.kind === item.kind &&
       !other.archivedAt &&
       other.displayName.trim().toLowerCase() === name &&
       (other.dueAt ?? other.dueDateLocal ?? null) === due,
@@ -472,13 +485,6 @@ function EffortInput({ item }: { item: OrganatoItem }) {
   );
 }
 
-const statusOptions = [
-  "not_started",
-  "in_progress",
-  "submitted",
-  "completed",
-] as const;
-
 type DueInputValues = {
   date: string;
   time: string;
@@ -546,77 +552,167 @@ export function duePatchFromInputs(
   };
 }
 
-export function Inspector() {
+function InspectorDeadline({
+  item,
+  overdue,
+  now,
+}: {
+  item: OrganatoItem;
+  overdue: boolean;
+  now: Date;
+}) {
+  const { settings } = useOrganatoWorkspace();
+  const { dispatch } = useOrganatoActions();
+  const dueInput = dueInputValues(item, settings.timezone);
+  const canvasDueChanged =
+    item.sourceType === "canvas" && item.sourceDueAt !== item.dueAt;
+  const dueFields = useRef<HTMLSpanElement>(null);
+  const restoreDueFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreDueFocus.current || canvasDueChanged) return;
+    restoreDueFocus.current = false;
+    dueFields.current?.querySelector("button")?.focus();
+  }, [canvasDueChanged, item.overrides]);
+
+  function applyCanvasDueDate() {
+    restoreDueFocus.current = true;
+    dispatch({ type: "resetOverride", id: item.id, fieldName: "due" });
+  }
+
+  const fields = (
+    <dl className="property-list">
+      <div className="inspector-due">
+        <dt>Due</dt>
+        <dd>
+          {!canvasDueChanged && overdue ? (
+            <span className="inspector-deadline-status danger-text">
+              {deadlineStatusLabel(item, now, settings)}
+            </span>
+          ) : null}
+          <span className="due-inputs" ref={dueFields}>
+            <OrganatoDatePicker
+              timezone={settings.timezone}
+              firstDayOfWeek={settings.firstDayOfWeek}
+              ariaLabel="Due date"
+              value={dueInput.date}
+              onChange={(date) =>
+                dispatch({
+                  type: "patchItem",
+                  id: item.id,
+                  patch: duePatchFromInputs(
+                    date,
+                    dueInput.time,
+                    settings.timezone,
+                  ),
+                })
+              }
+              placeholder="No due date"
+            />
+            {dueInput.date ? (
+              <OrganatoTimeField
+                ariaLabel="Due time (optional)"
+                timeFormat={settings.timeFormat}
+                value={dueInput.time}
+                onChange={(time) =>
+                  dispatch({
+                    type: "patchItem",
+                    id: item.id,
+                    patch: duePatchFromInputs(
+                      dueInput.date,
+                      time,
+                      settings.timezone,
+                    ),
+                  })
+                }
+              />
+            ) : null}
+          </span>
+          {item.sourceType === "canvas" &&
+          item.overrides.some((entry) => entry.fieldName === "due") &&
+          !canvasDueChanged ? (
+            <button
+              className="icon-button"
+              aria-label="Reset due override"
+              onClick={applyCanvasDueDate}
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+              Use Canvas due date
+            </button>
+          ) : null}
+        </dd>
+      </div>
+    </dl>
+  );
+  if (!canvasDueChanged) return fields;
+
+  const canvasDeadline = item.sourceDueAt ? new Date(item.sourceDueAt) : null;
+  return (
+    <section
+      className="source-comparison inspector-deadline-comparison"
+      aria-label="Deadline comparison"
+    >
+      {overdue ? (
+        <p className="inspector-deadline-status danger-text">
+          {deadlineStatusLabel(item, now, settings)}
+        </p>
+      ) : null}
+      <dl>
+        <dt>Planner deadline</dt>
+        <dd className="inspector-planner-date">
+          {deadlineDateTime(
+            itemDeadline(item, settings.timezone),
+            settings,
+            item.dueHasExplicitTime,
+          )}
+        </dd>
+        <dt>Canvas deadline</dt>
+        <dd>{deadlineDateTime(canvasDeadline, settings, true)}</dd>
+      </dl>
+      <details className="inspector-edit-deadline">
+        <summary>Edit planner deadline</summary>
+        {fields}
+      </details>
+      <button
+        type="button"
+        className="text-button inspector-canvas-reset"
+        onClick={applyCanvasDueDate}
+      >
+        Use Canvas due date
+      </button>
+    </section>
+  );
+}
+
+export function Inspector({ covered = false }: { covered?: boolean }) {
   const { subjects, subjectsById, settings } = useOrganatoWorkspace();
   const { selectedItem } = useOrganatoUi();
   const { dispatch } = useOrganatoActions();
+  const now = usePlannerClock();
   const retainedItemRef = useRef<OrganatoItem | null>(null);
   if (selectedItem) retainedItemRef.current = selectedItem;
   const item = selectedItem ?? retainedItemRef.current;
   const inspectorRef = useRef<HTMLElement>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const draftItemRef = useRef<OrganatoItem | null>(null);
-  const notesRef = useRef<HTMLTextAreaElement>(null);
-  const [nameDraft, setNameDraft] = useState("");
-  const [addingLink, setAddingLink] = useState(false);
-  const [linkLabel, setLinkLabel] = useState("");
-  const [linkUrl, setLinkUrl] = useState("");
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedControl = useRef<HTMLElement | null>(null);
+  const wasCovered = useRef(false);
+  useLayoutEffect(() => {
+    if (wasCovered.current && !covered) {
+      const last = lastFocusedControl.current;
+      (last?.isConnected ? last : closeButtonRef.current)?.focus();
+    }
+    wasCovered.current = covered;
+  }, [covered]);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
-  const [linkType, setLinkType] = useState<
-    "reference" | "brief" | "rubric" | "working_document" | "other"
-  >("other");
-  const [linkError, setLinkError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  const uploadFile = async (file: File) => {
-    if (!item || uploading) return;
-    if (file.size > 10_000_000) {
-      dispatch({
-        type: "toast",
-        message: "That file is over the 10 MB limit.",
-      });
-      return;
-    }
-    setUploading(true);
-    try {
-      const { item: updated } = await uploadAttachment(
-        item.id,
-        file,
-        file.name,
-        linkType,
-      );
-      dispatch({ type: "replaceItem", item: updated });
-      dispatch({ type: "toast", message: "File attached" });
-    } catch (error) {
-      dispatch({
-        type: "toast",
-        message:
-          error instanceof IntegrationRequestError
-            ? error.message
-            : "The file could not be attached.",
-      });
-    } finally {
-      setUploading(false);
-    }
-  };
   const close = () => {
-    // Flush unsaved notes before closing: an un-blurred textarea would
-    // otherwise silently drop the edit.
-    const draft = notesRef.current?.value;
-    if (item && draft !== undefined && draft !== item.notesMarkdown) {
-      dispatch({
-        type: "patchItem",
-        id: item.id,
-        patch: { notesMarkdown: draft },
-      });
-    }
     dispatch({ type: "select", id: null });
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!menuOpen) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) {
         setMenuOpen(false);
@@ -627,6 +723,7 @@ export function Inspector() {
   }, [menuOpen]);
   const copyLink = async () => {
     setMenuOpen(false);
+    menuTriggerRef.current?.focus();
     const url = `${window.location.origin}/items/${item?.id ?? ""}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -674,6 +771,7 @@ export function Inspector() {
   };
   const togglePin = () => {
     setMenuOpen(false);
+    menuTriggerRef.current?.focus();
     if (!item) return;
     dispatch({
       type: "patchItem",
@@ -694,39 +792,12 @@ export function Inspector() {
   useDialogFocus(
     Boolean(selectedItem),
     inspectorRef,
-    nameInputRef,
+    closeButtonRef,
     item?.id ?? "inspector-closed",
+    ".app-shell",
   );
   useEffect(() => {
-    if (selectedItem) {
-      const previous = draftItemRef.current;
-      const editingName =
-        previous !== null &&
-        previous.id === selectedItem.id &&
-        document.activeElement === nameInputRef.current &&
-        nameInputRef.current?.value !== previous.displayName;
-      if (!editingName) setNameDraft(selectedItem.displayName);
-      const notes = notesRef.current;
-      const editingNotes =
-        previous !== null &&
-        previous.id === selectedItem.id &&
-        document.activeElement === notes &&
-        notes?.value !== previous.notesMarkdown;
-      if (
-        notes &&
-        !editingNotes &&
-        notes.value !== selectedItem.notesMarkdown
-      ) {
-        notes.value = selectedItem.notesMarkdown;
-      }
-    }
-    draftItemRef.current = selectedItem;
-  }, [selectedItem]);
-  useEffect(() => {
     if (selectedItem) return;
-    setAddingLink(false);
-    setLinkLabel("");
-    setLinkUrl("");
     setConfirmingDelete(false);
     setDeleteConfirm("");
   }, [selectedItem]);
@@ -736,8 +807,7 @@ export function Inspector() {
     setMenuOpen(false);
   }, [item?.id]);
   if (!item) return null;
-  const status = visibleStatus(item, new Date(), settings.timezone);
-  const dueInput = dueInputValues(item, settings.timezone);
+  const status = visibleStatus(item, now, settings.timezone);
   const sourceSubject = subjects.find(
     (subject) => subject.canvasCourseId === item.canvasCourseId,
   );
@@ -750,20 +820,6 @@ export function Inspector() {
                   fieldName: "name" as const,
                   label: "Canvas name",
                   value: item.sourceName ?? "Untitled",
-                },
-              ]
-            : []),
-          ...(item.sourceDueAt !== item.dueAt
-            ? [
-                {
-                  fieldName: "due" as const,
-                  label: "Canvas due date",
-                  value: item.sourceDueAt
-                    ? new Date(item.sourceDueAt).toLocaleString("en-AU", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })
-                    : "No due date",
                 },
               ]
             : []),
@@ -791,10 +847,16 @@ export function Inspector() {
         ref={inspectorRef}
         className="inspector"
         hidden={!selectedItem}
-        inert={!selectedItem}
+        inert={!selectedItem || covered}
         role="dialog"
-        aria-modal="true"
-        aria-hidden={!selectedItem}
+        data-modal-popovers
+        data-allow-global-shortcuts
+        aria-modal={!covered}
+        aria-hidden={!selectedItem || covered}
+        onFocusCapture={(event) => {
+          if (event.target instanceof HTMLElement)
+            lastFocusedControl.current = event.target;
+        }}
         aria-label={`Details for ${item.displayName}`}
         tabIndex={-1}
         onKeyDown={(event) => {
@@ -805,40 +867,64 @@ export function Inspector() {
         }}
       >
         <header>
-          <div className="inspector-title">
-            <SubjectDot subjectId={item.subjectId} />
-            <input
-              ref={nameInputRef}
-              value={nameDraft}
-              onChange={(event) => setNameDraft(event.target.value)}
-              onBlur={(event) => {
-                const displayName = event.target.value.trim();
-                if (displayName && displayName !== item.displayName) {
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: { displayName },
-                  });
-                } else if (!displayName) {
-                  setNameDraft(item.displayName);
-                }
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.stopPropagation();
-                  event.currentTarget.blur();
-                  close();
-                }
-              }}
-              aria-label="Item name"
-            />
-          </div>
-          <div className="inspector-header-actions" ref={menuRef}>
+          <span className="inspector-item-kind">{itemKindLabel(item)}</span>
+          <div
+            className="inspector-header-actions"
+            ref={menuRef}
+            onKeyDown={(event) => {
+              if (!menuOpen) return;
+              if (event.key === "Escape" || event.key === "Tab") {
+                event.preventDefault();
+                event.stopPropagation();
+                setMenuOpen(false);
+                if (event.key === "Tab" && !event.shiftKey)
+                  closeButtonRef.current?.focus();
+                else menuTriggerRef.current?.focus();
+                return;
+              }
+              const menuItems = [
+                ...event.currentTarget.querySelectorAll<HTMLElement>(
+                  '[role="menuitem"]',
+                ),
+              ];
+              if (!menuItems.length) return;
+              const current = menuItems.indexOf(
+                document.activeElement as HTMLElement,
+              );
+              const first = 0;
+              const last = menuItems.length - 1;
+              let next: number;
+              switch (event.key) {
+                case "ArrowDown":
+                  next = current === last ? first : current + 1;
+                  break;
+                case "ArrowUp":
+                  next = current <= first ? last : current - 1;
+                  break;
+                case "Home":
+                  next = first;
+                  break;
+                case "End":
+                  next = last;
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              menuItems[next]?.focus();
+            }}
+          >
             {item ? (
               <>
                 <button
+                  ref={menuTriggerRef}
                   className="icon-button"
                   onClick={() => setMenuOpen((open) => !open)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowDown" || menuOpen) return;
+                    event.preventDefault();
+                    setMenuOpen(true);
+                  }}
                   aria-label="Item actions"
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
@@ -850,12 +936,6 @@ export function Inspector() {
                     className="inspector-menu"
                     role="menu"
                     aria-label="Item actions"
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        event.stopPropagation();
-                        setMenuOpen(false);
-                      }
-                    }}
                   >
                     <button
                       type="button"
@@ -886,6 +966,9 @@ export function Inspector() {
                     >
                       {item.archivedAt ? "Restore from archive" : "Archive"}
                     </button>
+                    <Link to="/settings/data" onClick={close} role="menuitem">
+                      Manage archive
+                    </Link>
                     <button
                       type="button"
                       role="menuitem"
@@ -903,6 +986,7 @@ export function Inspector() {
               </>
             ) : null}
             <button
+              ref={closeButtonRef}
               className="icon-button"
               onClick={close}
               aria-label="Close details"
@@ -961,402 +1045,113 @@ export function Inspector() {
           </form>
         ) : null}
         <div className="inspector-scroll">
-          <OrganatoSelect
-            className={`plain-select status-${status}`}
-            ariaLabel="Status"
-            options={statusOptions
-              .filter((value) => item.kind !== "todo" || value !== "submitted")
-              .map((value) => ({
-                value,
-                label: value.replaceAll("_", " "),
-              }))}
-            value={item.workingStatus}
-            onChange={(value) =>
-              dispatch({
-                type: "patchItem",
-                id: item.id,
-                patch: {
-                  workingStatus: value as typeof item.workingStatus,
-                },
-              })
-            }
-          />
-          <dl className="property-list">
-            <div>
-              <dt>Due</dt>
-              <dd>
-                <span className="due-inputs">
-                  <OrganatoDatePicker
-                    ariaLabel="Due date"
-                    value={dueInput.date}
-                    onChange={(date) =>
-                      dispatch({
-                        type: "patchItem",
-                        id: item.id,
-                        patch: duePatchFromInputs(
-                          date,
-                          dueInput.time,
-                          settings.timezone,
-                        ),
-                      })
-                    }
-                    placeholder="No due date"
-                  />
-                  <OrganatoSelect
-                    ariaLabel="Due time (optional)"
-                    disabled={!dueInput.date}
-                    options={quarterHourOptions}
-                    value={dueInput.time}
-                    onChange={(time) =>
-                      dispatch({
-                        type: "patchItem",
-                        id: item.id,
-                        patch: duePatchFromInputs(
-                          dueInput.date,
-                          time,
-                          settings.timezone,
-                        ),
-                      })
-                    }
-                  />
-                </span>
-                {item.sourceType === "canvas" &&
-                item.overrides.some((entry) => entry.fieldName === "due") ? (
-                  <button
-                    className="icon-button"
-                    aria-label="Reset due override"
-                    onClick={() =>
-                      dispatch({
-                        type: "resetOverride",
-                        id: item.id,
-                        fieldName: "due",
-                      })
-                    }
-                  >
-                    <RotateCcw size={13} />
-                  </button>
-                ) : null}
-              </dd>
-            </div>
-            <div>
-              <dt>Subject</dt>
-              <dd>
-                <OrganatoSelect
-                  ariaLabel="Subject"
-                  options={[
-                    { value: "", label: "None" },
-                    ...subjects.map((subject) => ({
-                      value: subject.id,
-                      label: subject.displayName,
-                    })),
-                  ]}
-                  value={item.subjectId ?? ""}
-                  onChange={(value) =>
-                    dispatch({
-                      type: "patchItem",
-                      id: item.id,
-                      patch: { subjectId: value || null },
-                    })
-                  }
-                />
-              </dd>
-            </div>
-            <div>
-              <dt>Priority</dt>
-              <dd>
-                <OrganatoSelect
-                  ariaLabel="Priority"
-                  options={[
-                    { value: "", label: "Blank" },
-                    { value: "low", label: "low" },
-                    { value: "medium", label: "medium" },
-                    { value: "high", label: "high" },
-                    { value: "urgent", label: "urgent" },
-                  ]}
-                  value={item.priority ?? ""}
-                  onChange={(value) =>
-                    dispatch({
-                      type: "patchItem",
-                      id: item.id,
-                      patch: {
-                        priority: (value || null) as typeof item.priority,
-                      },
-                    })
-                  }
-                />
-              </dd>
-            </div>
+          <InspectorTitle key={`title-${item.id}`} item={item} />
+          <div className="inspector-status">
+            <span>Status</span>
+            <OrganatoSelect
+              className={`plain-select status-${status}`}
+              ariaLabel="Status"
+              options={workingStatusOptions.filter(
+                ({ value }) => item.kind !== "todo" || value !== "submitted",
+              )}
+              value={item.workingStatus}
+              onChange={(value) =>
+                dispatch({
+                  type: "patchItem",
+                  id: item.id,
+                  patch: {
+                    workingStatus: value as typeof item.workingStatus,
+                  },
+                })
+              }
+            />
             {item.kind === "todo" ? (
-              <div>
-                <dt>Repeat</dt>
-                <dd>
-                  <OrganatoSelect
-                    ariaLabel="Repeat"
-                    options={[
-                      { value: "", label: "Does not repeat" },
-                      { value: "daily", label: "Daily" },
-                      { value: "weekdays", label: "Weekdays" },
-                      { value: "weekly", label: "Weekly" },
-                      { value: "biweekly", label: "Every two weeks" },
-                      { value: "monthly", label: "Monthly" },
-                    ]}
-                    value={item.recurrenceRule?.frequency ?? ""}
-                    onChange={(value) => {
-                      const frequency = value as NonNullable<
-                        typeof item.recurrenceRule
-                      >["frequency"];
-                      const seriesId =
-                        item.recurrenceSeriesId ?? crypto.randomUUID();
-                      dispatch({
-                        type: "patchItem",
-                        id: item.id,
-                        patch: value
-                          ? {
-                              recurrenceRule: {
-                                frequency,
-                                interval: 1,
-                                seriesId,
-                              },
-                              recurrenceSeriesId: seriesId,
-                            }
-                          : {
-                              recurrenceRule: null,
-                              recurrenceSeriesId: null,
-                            },
-                      });
-                    }}
-                  />
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-          {item.sourceType === "canvas" ? (
-            <section className="inspector-section source-section">
-              <h2>Canvas source</h2>
-              <p>
-                {subjectsById.get(item.subjectId ?? "")?.sourceName ??
-                  "Canvas course"}
-              </p>
-              <a
-                href={item.canvasHtmlUrl ?? "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open assignment <ExternalLink size={13} />
-              </a>
-            </section>
-          ) : null}
-          <section className="inspector-section">
-            <h2>Notes</h2>
-            <textarea
-              aria-label="Notes"
-              ref={notesRef}
-              defaultValue={item.notesMarkdown}
-              onBlur={(event) => {
-                if (event.target.value !== item.notesMarkdown) {
+              <button
+                type="button"
+                className="inspector-complete-todo"
+                onClick={() =>
                   dispatch({
                     type: "patchItem",
                     id: item.id,
-                    patch: { notesMarkdown: event.target.value },
-                  });
+                    patch:
+                      item.workingStatus === "completed"
+                        ? { workingStatus: "not_started", completedAt: null }
+                        : {
+                            workingStatus: "completed",
+                            completedAt: new Date().toISOString(),
+                          },
+                  })
                 }
-              }}
-              placeholder="Add notes in Markdown…"
-            />
-          </section>
-          <SubtaskSection item={item} />
-          <section className="inspector-section">
-            <h2>Linked attachments</h2>
-            {item.attachments.length ? (
-              item.attachments.map((attachment) => (
+              >
+                {item.workingStatus === "completed"
+                  ? "Reopen to-do"
+                  : "Mark complete"}
+              </button>
+            ) : null}
+          </div>
+          <InspectorDeadline
+            key={item.id}
+            item={item}
+            overdue={status === "overdue"}
+            now={now}
+          />
+          {item.sourceType === "canvas" ? (
+            <div className="inspector-source">
+              {item.canvasHtmlUrl ? (
                 <a
-                  className="attachment-row"
-                  key={attachment.id}
-                  href={attachmentHref(attachment)}
+                  className="inspector-source-link"
+                  href={item.canvasHtmlUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Link2 size={14} /> {attachment.label}{" "}
-                  <ExternalLink size={12} />
+                  Open in Canvas <ExternalLink size={14} aria-hidden="true" />
                 </a>
-              ))
-            ) : (
-              <p className="empty-line">No links yet.</p>
-            )}
-            {addingLink ? (
-              <form
-                className="attachment-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  // Normalize instead of silently rejecting: trim stray
-                  // whitespace and assume https when no scheme is pasted.
-                  let url = linkUrl.trim();
-                  if (url && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) {
-                    url = `https://${url}`;
-                  }
-                  if (!linkLabel.trim() || !url.startsWith("https://")) {
-                    setLinkError(
-                      "Add a label and an https:// link (http links are not accepted).",
-                    );
-                    return;
-                  }
-                  setLinkError(null);
-                  dispatch({
-                    type: "addAttachment",
-                    itemId: item.id,
-                    label: linkLabel.trim(),
-                    url,
-                    linkType,
-                  });
-                  setLinkLabel("");
-                  setLinkUrl("");
-                  setLinkType("other");
-                  setAddingLink(false);
-                }}
-              >
-                <input
-                  value={linkLabel}
-                  onChange={(event) => setLinkLabel(event.target.value)}
-                  placeholder="Link label"
-                  aria-label="Link label"
-                  required
-                />
-                <input
-                  type="url"
-                  value={linkUrl}
-                  onChange={(event) => setLinkUrl(event.target.value)}
-                  placeholder="https://…"
-                  aria-label="HTTPS link"
-                  pattern="https://.*"
-                  required
-                />
-                <OrganatoSelect
-                  ariaLabel="Link type"
-                  options={[
-                    { value: "reference", label: "Reference" },
-                    { value: "brief", label: "Brief" },
-                    { value: "rubric", label: "Rubric" },
-                    {
-                      value: "working_document",
-                      label: "Working document",
-                    },
-                    { value: "other", label: "Other" },
-                  ]}
-                  value={linkType}
-                  onChange={(value) => setLinkType(value as typeof linkType)}
-                />
-                <div>
-                  <button type="submit">Add link</button>
-                  <button type="button" onClick={() => setAddingLink(false)}>
-                    Cancel
-                  </button>
-                </div>
-                {linkError ? (
-                  <p className="settings-inline-error" role="alert">
-                    {linkError}
-                  </p>
-                ) : null}
-              </form>
-            ) : (
-              <div className="attachment-actions">
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    setLinkError(null);
-                    setAddingLink(true);
-                  }}
+              ) : null}
+              <small>
+                {subjectsById.get(item.subjectId ?? "")?.sourceName ??
+                  "Canvas course"}
+              </small>
+            </div>
+          ) : null}
+          {sourceDifferences.length ? (
+            <details className="inspector-checklist-tools">
+              <summary>
+                Other Canvas differences · {sourceDifferences.length}
+              </summary>
+              {sourceDifferences.map((difference) => (
+                <section
+                  className="source-comparison"
+                  key={difference.fieldName}
                 >
-                  + Add a secure link
-                </button>
-                <button
-                  className="text-button"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {uploading ? "Uploading…" : "+ Upload PDF / Word"}
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  hidden
-                  accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  aria-label="Upload a file attachment"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void uploadFile(file);
-                  }}
-                />
-              </div>
-            )}
-          </section>
-          <section className="toggle-lines" aria-label="Automation">
-            <label>
-              <span>
-                <CalendarDays size={15} /> Google Calendar
-              </span>
-              <input
-                type="checkbox"
-                checked={item.calendarEnabled}
-                onChange={(event) =>
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: {
-                      calendarEnabled: event.target.checked,
-                      calendarSyncState: event.target.checked
-                        ? "pending"
-                        : "suppressed",
-                    },
-                  })
-                }
-              />
-            </label>
-            <label>
-              <span>✉ Email reminders</span>
-              <input
-                type="checkbox"
-                checked={item.remindersEnabled}
-                onChange={(event) =>
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: { remindersEnabled: event.target.checked },
-                  })
-                }
-              />
-            </label>
-          </section>
-          {sourceDifferences.map((difference) => (
-            <section className="source-comparison" key={difference.fieldName}>
-              <p>
-                <strong>{difference.label}</strong> · {difference.value}
-              </p>
-              <div>
-                <button
-                  onClick={() =>
-                    dispatch({
-                      type: "toast",
-                      message: "Your Organato override remains active",
-                    })
-                  }
-                >
-                  Keep my value
-                </button>
-                <button
-                  onClick={() =>
-                    dispatch({
-                      type: "resetOverride",
-                      id: item.id,
-                      fieldName: difference.fieldName,
-                    })
-                  }
-                >
-                  Use Canvas value
-                </button>
-              </div>
-            </section>
-          ))}
+                  <dl>
+                    <dt>{difference.label}</dt>
+                    <dd>{difference.value}</dd>
+                  </dl>
+                  <div>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() =>
+                        dispatch({
+                          type: "resetOverride",
+                          id: item.id,
+                          fieldName: difference.fieldName,
+                        })
+                      }
+                    >
+                      Use {difference.label}
+                    </button>
+                  </div>
+                </section>
+              ))}
+            </details>
+          ) : null}
+          <InspectorPlanFields item={item} subjects={subjects} />
+          <InspectorNotes key={`notes-${item.id}`} item={item} />
+          <SubtaskSection item={item} />
+          {selectedItem ? (
+            <InspectorAttachments key={`attachments-${item.id}`} item={item} />
+          ) : null}
           <details className="inspector-section activity">
             <summary>
               <h2>Recent activity</h2>
@@ -1374,15 +1169,52 @@ export function Inspector() {
               </div>
             ))}
           </details>
-          <LinksSection item={item} />
-          <section className="inspector-section" aria-label="Planning">
-            <h2>Planning</h2>
+          <details className="inspector-section activity inspector-planning">
+            <summary>
+              <h2>Planning and reminders</h2>
+            </summary>
             <EffortInput item={item} />
-          </section>
+            <section className="toggle-lines" aria-label="Automation">
+              <label>
+                <span>
+                  <CalendarDays size={15} /> Google Calendar
+                </span>
+                <input
+                  type="checkbox"
+                  checked={item.calendarEnabled}
+                  onChange={(event) =>
+                    dispatch({
+                      type: "patchItem",
+                      id: item.id,
+                      patch: {
+                        calendarEnabled: event.target.checked,
+                        calendarSyncState: event.target.checked
+                          ? "pending"
+                          : "suppressed",
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label>
+                <span>✉ Email reminders</span>
+                <input
+                  type="checkbox"
+                  checked={item.remindersEnabled}
+                  onChange={(event) =>
+                    dispatch({
+                      type: "patchItem",
+                      id: item.id,
+                      patch: { remindersEnabled: event.target.checked },
+                    })
+                  }
+                />
+              </label>
+            </section>
+            <LinksSection item={item} />
+          </details>
         </div>
-        <Link className="archive-button" to="/settings/data" onClick={close}>
-          <Archive size={15} /> Manage archive in Settings
-        </Link>
+        <Toast inline />
       </aside>
     </div>
   );

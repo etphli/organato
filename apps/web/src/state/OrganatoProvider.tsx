@@ -125,6 +125,8 @@ type Action =
   | { type: "deleteItem"; id: string; confirmation: string }
   | {
       type: "addTodo";
+      createdId?: string;
+      onCreated?: ((id: string) => void) | undefined;
       name: string;
       dueAt?: string | null;
       dueDateLocal?: string | null;
@@ -139,6 +141,8 @@ type Action =
     }
   | {
       type: "addWork";
+      createdId?: string;
+      onCreated?: ((id: string) => void) | undefined;
       name: string;
       classification: Classification;
       dueAt?: string | null;
@@ -607,8 +611,20 @@ function baseReducer(state: State, action: Action): State {
           : null,
     };
   }
-  if (action.type === "command") return { ...state, commandOpen: action.open };
-  if (action.type === "search") return { ...state, searchOpen: action.open };
+  if (action.type === "command") {
+    return {
+      ...state,
+      commandOpen: action.open,
+      searchOpen: action.open ? false : state.searchOpen,
+    };
+  }
+  if (action.type === "search") {
+    return {
+      ...state,
+      searchOpen: action.open,
+      commandOpen: action.open ? false : state.commandOpen,
+    };
+  }
   if (action.type === "syncing") return { ...state, syncing: action.value };
   if (action.type === "toast") return { ...state, toast: action.message };
   if (action.type === "reset") {
@@ -671,7 +687,14 @@ function baseReducer(state: State, action: Action): State {
             : item,
         ),
       ],
-      toast: "Change saved",
+      toast:
+        current?.kind === "todo" && completedNow
+          ? `Completed ${current.displayName}`
+          : current?.kind === "todo" &&
+              current.workingStatus === "completed" &&
+              action.patch.workingStatus === "not_started"
+            ? `Reopened ${current.displayName}`
+            : "Change saved",
       undo:
         current && !(completedNow && current.recurrenceRule)
           ? {
@@ -750,7 +773,7 @@ function baseReducer(state: State, action: Action): State {
         ? (action.recurrenceRule ?? null)
         : null;
     const todo: OrganatoItem = {
-      id: crypto.randomUUID(),
+      id: action.createdId ?? crypto.randomUUID(),
       version: 1,
       kind: isTodo ? "todo" : "work",
       classification: isTodo ? "unclassified" : action.classification,
@@ -817,7 +840,7 @@ function baseReducer(state: State, action: Action): State {
     return persist({
       ...state,
       items: [todo, ...state.items],
-      toast: isTodo ? "Todo created" : "Work item created",
+      toast: isTodo ? "To-do created" : "Assignment created",
       undo: null,
     });
   }
@@ -1259,6 +1282,16 @@ export function OrganatoProvider({ children }: { children: ReactNode }) {
       const undoState = currentState.undo;
       const optimistic =
         demoMode || !["addTodo", "addWork", "deleteItem"].includes(action.type);
+      if (
+        demoMode &&
+        (action.type === "addTodo" || action.type === "addWork") &&
+        !isOffline()
+      ) {
+        const createdId = crypto.randomUUID();
+        baseDispatch({ ...action, createdId });
+        action.onCreated?.(createdId);
+        return;
+      }
       if (optimistic) baseDispatch(action);
       if (!demoMode && action.type === "select" && action.id) {
         void loadItemDetails(action.id).catch(() =>
@@ -1480,8 +1513,9 @@ export function OrganatoProvider({ children }: { children: ReactNode }) {
             baseDispatch({ type: "replaceItem", item: result.item });
             baseDispatch({
               type: "toast",
-              message: isTodo ? "Todo created" : "Assignment created",
+              message: isTodo ? "To-do created" : "Assignment created",
             });
+            action.onCreated?.(result.item.id);
             return;
           }
           // Settings PATCHes are debounced in dispatch above; this path only

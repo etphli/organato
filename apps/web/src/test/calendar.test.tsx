@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { seedItems, seedSettings, seedSubjects } from "../data/seed";
@@ -37,24 +43,27 @@ describe("Calendar", () => {
   it("creates a date-only todo only after confirmation", () => {
     renderCalendar();
     fireEvent.click(
-      screen.getByRole("button", {
-        name: "Add todo on 26 July",
-      }),
+      screen.getByRole("button", { name: /Sunday 26 July 2026/ }),
+    );
+    fireEvent.click(
+      within(
+        screen.getByRole("region", { name: "Selected calendar day" }),
+      ).getByRole("button", { name: "Add to-do" }),
     );
     expect(
-      screen.getByRole("dialog", { name: "New todo" }),
+      screen.getByRole("dialog", { name: "New to-do" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Draft outline/ })).toBeNull();
 
     fireEvent.change(screen.getByRole("textbox", { name: "Todo title" }), {
       target: { value: "Draft outline" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create todo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create to-do" }));
 
-    expect(screen.queryByRole("dialog", { name: "New todo" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "New to-do" })).toBeNull();
     expect(
       screen.getAllByRole("button", {
-        name: /Draft outline, All day, no subject, Todo, pending/,
+        name: /Draft outline, No set time, no subject, To-do, pending/,
       }),
     ).not.toHaveLength(0);
   }, 30_000);
@@ -64,7 +73,7 @@ describe("Calendar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Week" }));
     expect(screen.getByLabelText("Week calendar")).toBeInTheDocument();
     expect(
-      screen.getAllByRole("button", { name: /Add timed todo on/ }),
+      screen.getAllByRole("button", { name: /Add timed to-do on/ }),
     ).toHaveLength(7);
 
     fireEvent.click(screen.getByRole("button", { name: "Agenda" }));
@@ -115,7 +124,7 @@ describe("calendar model", () => {
     const timed = {
       ...seedItems[1]!,
       id: "timed",
-      dueAt: "2026-07-25T14:30:00.000Z",
+      dueAt: "2026-07-25T14:37:00.000Z",
       dueDateLocal: null,
       dueHasExplicitTime: true,
     };
@@ -132,16 +141,30 @@ describe("calendar model", () => {
 
     expect(entries[0]).toMatchObject({
       dateKey: "2026-07-26",
-      startMinutes: 30,
+      startMinutes: 37,
       isAllDay: false,
     });
     expect(entries[1]).toMatchObject({
       dateKey: "2026-07-30",
       isAllDay: true,
-      timeLabel: "All day",
+      timeLabel: "No set time",
     });
     expect(
       rescheduleEntry(entries[1]!, "2026-08-02", "Australia/Sydney"),
+    ).toMatchObject({
+      dueAt: null,
+      dueDateLocal: "2026-08-02",
+      dueHasExplicitTime: false,
+    });
+    expect(
+      rescheduleEntry(entries[0]!, "2026-08-02", "Australia/Sydney"),
+    ).toMatchObject({
+      dueAt: "2026-08-01T14:37:00.000Z",
+      dueDateLocal: null,
+      dueHasExplicitTime: true,
+    });
+    expect(
+      rescheduleEntry(entries[0]!, "2026-08-02", "Australia/Sydney", null),
     ).toMatchObject({
       dueAt: null,
       dueDateLocal: "2026-08-02",

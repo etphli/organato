@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrganatoProvider } from "../state/OrganatoProvider";
 import HomePage from "../pages/HomePage";
 import { seedItems, seedSettings, seedSubjects } from "../data/seed";
@@ -8,6 +8,7 @@ import { seedItems, seedSettings, seedSubjects } from "../data/seed";
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
 });
 
 describe("Home", () => {
@@ -80,7 +81,8 @@ describe("Home", () => {
     expect(screen.queryByText("Past completed assignment")).toBeNull();
   });
 
-  it("briefs the top priorities and flags deadline risks", () => {
+  it("shows each overdue assignment once and explains upcoming deadline risks", () => {
+    vi.setSystemTime(new Date("2026-07-27T00:00:00Z"));
     const template = seedItems.find(
       (item) => item.kind === "work" && item.classification === "assignment",
     )!;
@@ -133,13 +135,10 @@ describe("Home", () => {
       </MemoryRouter>,
     );
 
-    expect(
-      screen.getByRole("region", { name: "Top priorities" }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("Overdue essay").length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole("region", { name: "Deadline risks" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Due soon, not started")).toBeInTheDocument();
+    const attention = screen.getByRole("region", { name: "Overdue" });
+    expect(within(attention).getAllByText("Overdue essay")).toHaveLength(1);
+    const next = screen.getByRole("region", { name: "Next due" });
+    expect(within(next).getByText("Stalled essay")).toBeInTheDocument();
+    expect(within(next).getByText("Due soon, not started")).toBeInTheDocument();
   });
 });

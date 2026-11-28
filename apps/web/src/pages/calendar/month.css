@@ -1,0 +1,326 @@
+.oc-month {
+  padding-top: 14px;
+  position: relative;
+}
+
+.oc-month-day-jump {
+  display: none;
+}
+
+.oc-month__weekdays,
+.oc-month__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.oc-month__weekdays span {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 7px 12px 8px;
+}
+
+.oc-month__grid {
+  border-bottom: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  grid-auto-rows: minmax(81px, auto);
+}
+
+.oc-month__week {
+  display: contents;
+}
+
+.oc-month-day {
+  border-right: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  min-width: 0;
+  padding: 8px;
+  position: relative;
+  transition:
+    background var(--motion),
+    box-shadow var(--motion);
+}
+
+.oc-month-day:hover {
+  background: color-mix(in srgb, var(--surface-hover) 23%, transparent);
+}
+
+.oc-month-day.is-outside {
+  color: var(--muted);
+}
+
+.oc-month-day.is-outside .oc-day-number {
+  color: var(--muted);
+}
+
+.oc-month-day.is-today {
+  background: color-mix(in srgb, var(--focus) 3.5%, transparent);
+}
+
+.oc-month-day.is-selected {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 82%, transparent);
+  z-index: 1;
+}
+
+.oc-day-number {
+  border-radius: 50%;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  height: 25px;
+  padding: 0;
+  text-align: center;
+  width: 25px;
+}
+
+.oc-month-day.is-today .oc-day-number {
+  box-shadow: inset 0 0 0 1px var(--focus);
+  color: var(--text);
+}
+
+.oc-month-day.is-selected:not(.is-today) .oc-day-number {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 620;
+}
+
+.oc-month-day.is-selected.is-today .oc-day-number {
+  background: color-mix(in srgb, var(--focus) 7%, transparent);
+  box-shadow: inset 0 0 0 1px var(--focus);
+  color: var(--text);
+  font-weight: 560;
+}
+
+.oc-mobile-day-count {
+  display: none;
+}
+
+.oc-day-events {
+  display: grid;
+  gap: 4px;
+  margin-top: 5px;
+  min-width: 0;
+}
+
+.oc-event--month {
+  align-items: start;
+  gap: 3px;
+  grid-template-columns: 4px minmax(0, 1fr);
+  padding: 3px 2px;
+}
+
+.oc-event__month-preview {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.oc-event__month-preview strong {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text);
+  display: -webkit-box;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.15;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.oc-event__month-preview small {
+  color: var(--secondary);
+  font-size: 0.75rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.oc-event--month .oc-event__rail {
+  min-height: 0;
+}
+
+.oc-event--month .oc-event__dot {
+  height: 4px;
+  margin-top: 5px;
+  width: 4px;
+}
+
+.oc-event--month .oc-event__signals {
+  display: none;
+}
+
+.oc-more-events {
+  background: var(--surface-active);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  inset-block-start: 7px;
+  inset-inline-end: 6px;
+  min-height: 28px;
+  padding-inline: 5px;
+  position: absolute;
+}
+
+.oc-more-events:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.oc-month .oc-selected-day {
+  display: block;
+}
+
+@media (min-width: 1100px) {
+  .oc-month {
+    align-content: start;
+    align-items: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 25vw, 335px);
+    column-gap: 20px;
+  }
+
+  .oc-month-overview {
+    min-width: 0;
+  }
+
+  .oc-month .oc-selected-day {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    padding: 12px 15px 15px;
+  }
+
+  .oc-month .oc-selected-day > header {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 1100px) {
+  .oc-month__grid {
+    grid-auto-rows: minmax(108px, 1fr);
+  }
+
+  .oc-month-day {
+    padding: 7px;
+  }
+}
+
+@media (max-width: 760px) {
+  .oc-month {
+    min-height: 0;
+    padding-top: 10px;
+  }
+
+  .oc-month-day-jump {
+    align-items: center;
+    color: var(--focus);
+    display: flex;
+    font-size: 0.8125rem;
+    gap: 7px;
+    min-height: 44px;
+    text-align: left;
+  }
+
+  .oc-month__weekdays span {
+    font-size: 0.8125rem;
+    padding: 5px 1px 7px;
+    text-align: center;
+  }
+
+  .oc-month__grid {
+    grid-auto-rows: minmax(45px, auto);
+  }
+
+  .oc-month-day {
+    align-content: start;
+    cursor: pointer;
+    display: grid;
+    grid-template-rows: 26px minmax(16px, auto);
+    justify-items: start;
+    padding: 3px 3px 2px;
+  }
+
+  .oc-day-number {
+    font-size: 0.8125rem;
+    height: 26px;
+    width: 26px;
+  }
+
+  .oc-day-number::after {
+    content: "";
+    inset: 0;
+    position: absolute;
+    z-index: 1;
+  }
+
+  .oc-more-events {
+    display: none;
+  }
+
+  .oc-day-events {
+    display: none;
+  }
+
+  .oc-mobile-day-count {
+    background: var(--surface-active);
+    border-radius: 4px;
+    color: var(--text);
+    display: block;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    margin-inline-start: 4px;
+    min-width: 15px;
+    padding: 0 4px;
+    text-align: center;
+  }
+
+  .oc-mobile-day-count.has-assignment {
+    box-shadow: inset 2px 0 var(--warning);
+  }
+}
+
+.oc-month-day > .oc-overdue-mark {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-start: 5px;
+}
+
+.oc-month-status-key {
+  align-items: center;
+  color: var(--secondary);
+  display: flex;
+  font-size: 0.8125rem;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-block: 7px 2px;
+}
+
+.oc-month-status-key > span {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+@media (min-width: 761px) {
+  .oc-month-status-key .oc-month-assignment-key,
+  .oc-month-status-key:has(.oc-month-assignment-key:only-child) {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .oc-month-day > .oc-overdue-mark {
+    inset-block-start: 8px;
+    inset-inline-end: 6px;
+    inset-inline-start: auto;
+  }
+
+  .oc-month-assignment-key > i {
+    background: var(--warning);
+    border-radius: 2px;
+    height: 10px;
+    width: 3px;
+  }
+}

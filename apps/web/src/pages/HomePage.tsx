@@ -1,141 +1,33 @@
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import {
-  addDays,
-  addMonths,
-  format,
-  isSameDay,
-  isSameMonth,
-  startOfMonth,
-  startOfWeek,
-  subMonths,
-} from "date-fns";
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { addDays, format } from "date-fns";
 import {
   createItemComparator,
-  dateOnlyCutoffUtc,
-  daysRemainingLabel,
+  itemDeadline,
   localDateKey,
-  visibleStatus,
   type OrganatoItem,
 } from "@organato/domain/core";
+import { deadlineTime, describeDeadline } from "../lib/deadlineDisplay";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
+import { TodoQuickCapture } from "../components/TodoQuickCapture";
 import { AiNextAction } from "../components/ai/AiNextAction";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 
-function useToday() {
-  // Rolls over at local midnight so an overnight session never shows a
-  // stale "today" in the calendar, lists, and workload strip.
-  const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    let timer = 0;
-    let cancelled = false;
-    const schedule = () => {
-      const now = new Date();
-      const midnight = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
-      );
-      timer = window.setTimeout(
-        () => {
-          if (!cancelled) {
-            setToday(new Date());
-            schedule();
-          }
-        },
-        Math.max(1000, midnight.getTime() - now.getTime()),
-      );
-    };
-    schedule();
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, []);
-  return today;
-}
+import { dateFromKey, dateKeyFromDate } from "./calendar/model";
 
-function itemDueDate(
-  item: Pick<OrganatoItem, "dueAt" | "dueDateLocal">,
-  timezone = "Australia/Sydney",
-) {
-  if (item.dueAt) return new Date(item.dueAt);
-  if (item.dueDateLocal) return dateOnlyCutoffUtc(item.dueDateLocal, timezone);
-  return null;
-}
-
-function movedCloserByCanvas(item: OrganatoItem, now: Date): boolean {
-  const weekAgo = now.getTime() - 7 * 86_400_000;
-  return (item.history ?? []).some((entry) => {
-    if (entry.action !== "canvas_source_updated") return false;
-    if (Date.parse(entry.createdAt) < weekAgo) return false;
-    const before = Date.parse(String(entry.before?.dueAt ?? ""));
-    const after = Date.parse(String(entry.after?.dueAt ?? ""));
-    return Number.isFinite(before) && Number.isFinite(after) && after < before;
-  });
-}
-
-function TopBriefing() {
-  const { items, settings } = useOrganatoData();
-  const { dispatch } = useOrganatoActions();
-  const today = useToday();
-  const top = useMemo(
-    () =>
-      items
-        .filter(
-          (item) =>
-            !item.archivedAt &&
-            item.workingStatus !== "completed" &&
-            itemDueDate(item, settings.timezone),
-        )
-        .toSorted(createItemComparator(today, settings.timezone))
-        .slice(0, 3),
-    [items, settings.timezone, today],
-  );
-  if (!top.length) return null;
-  return (
-    <section className="top-briefing" aria-label="Top priorities">
-      <h2>Start here</h2>
-      <ol>
-        {top.map((item, index) => {
-          const overdue =
-            visibleStatus(item, today, settings.timezone) === "overdue";
-          const due = itemDueDate(item, settings.timezone);
-          return (
-            <li key={item.id}>
-              <button
-                onClick={() => dispatch({ type: "select", id: item.id })}
-                title={
-                  due
-                    ? due.toLocaleDateString("en-AU", {
-                        timeZone: settings.timezone,
-                        weekday: "long",
-                        day: "numeric",
-                        month: "long",
-                      })
-                    : undefined
-                }
-              >
-                <span className="top-briefing-rank">{index + 1}</span>
-                <SubjectDot subjectId={item.subjectId} />
-                <span className="top-briefing-name">{item.displayName}</span>
-                <small
-                  className={
-                    overdue ? "due-chip due-chip--overdue" : "due-chip"
-                  }
-                >
-                  {daysRemainingLabel(due, today, settings.timezone)}
-                </small>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
-}
+import { buildHomeDeadlines } from "./homeDeadlines";
+import { HomeDeadlineList } from "./HomeDeadlineList";
+import { HomeCalendarPreview } from "./HomeCalendarPreview";
+import { CreateTodoControl, type NewTodoItem } from "./CreateWorkForm";
 
 function effortMinutes(item: OrganatoItem): number {
   if (item.estimatedMinutes) return item.estimatedMinutes;
@@ -145,524 +37,540 @@ function effortMinutes(item: OrganatoItem): number {
   return 120;
 }
 
-function ForecastStrip() {
+function WorkloadOverview({ today }: { today: Date }) {
   const { items, settings } = useOrganatoData();
-  const today = useToday();
+  const [expanded, setExpanded] = useState(false);
+  const start = localDateKey(today, settings.timezone);
   const days = useMemo(() => {
-    const buckets: Array<{ key: string; label: string; minutes: number }> = [];
-    // Key buckets by workspace-local dates: UTC ISO slices shift work around
-    // midnight for non-UTC timezones.
-    const [year = 0, month = 1, dayOfMonth = 1] = localDateKey(
-      today,
-      settings.timezone,
-    )
-      .split("-")
-      .map(Number);
-    const anchor = new Date(Date.UTC(year, month - 1, dayOfMonth, 12));
-    for (let offset = 0; offset < 14; offset += 1) {
-      const day = new Date(anchor.getTime() + offset * 86_400_000);
-      buckets.push({
-        key: localDateKey(day, settings.timezone),
-        label: day.toLocaleDateString("en-AU", {
-          timeZone: settings.timezone,
-          weekday: "narrow",
-        }),
-        minutes: 0,
-      });
-    }
+    const anchor = dateFromKey(start);
+    const buckets = Array.from({ length: 14 }, (_, offset) => {
+      const date = addDays(anchor, offset);
+      return { date, key: dateKeyFromDate(date), count: 0, minutes: 0 };
+    });
+    const byKey = new Map(buckets.map((day) => [day.key, day]));
     for (const item of items) {
       if (
         item.archivedAt ||
         item.workingStatus === "completed" ||
         item.workingStatus === "submitted"
-      ) {
+      )
         continue;
-      }
-      const due = itemDueDate(item, settings.timezone);
-      if (!due) continue;
-      const key = localDateKey(due, settings.timezone);
-      const bucket = buckets.find((entry) => entry.key === key);
-      if (bucket) bucket.minutes += effortMinutes(item);
+      const due = itemDeadline(item, settings.timezone);
+      if (!due || due < today) continue;
+      const bucket = byKey.get(
+        item.dueDateLocal ?? localDateKey(due, settings.timezone),
+      );
+      if (!bucket) continue;
+      bucket.count += 1;
+      bucket.minutes += effortMinutes(item);
     }
     return buckets;
-  }, [items, settings.timezone, today]);
-  const max = Math.max(240, ...days.map((day) => day.minutes));
-  const overloaded = days.filter((day) => day.minutes > 240);
-  const total = days.reduce((sum, day) => sum + day.minutes, 0);
-  if (!total) return null;
+  }, [items, settings.timezone, today, start]);
+  if (days.every(({ count }) => !count)) return null;
+  const visible = expanded ? days : days.slice(0, 7);
+  const maxMinutes = Math.max(240, ...days.map(({ minutes }) => minutes));
   return (
-    <section className="forecast-strip" aria-label="Workload forecast">
-      <h2>Next 14 days · estimated effort</h2>
-      {overloaded.length ? (
-        <p className="forecast-warning" role="status">
-          Crunch {overloaded.length === 1 ? "day" : "days"}:{" "}
-          {overloaded
-            .map(
-              (day) => `${day.key.slice(5)} (${Math.round(day.minutes / 60)}h)`,
-            )
-            .join(", ")}{" "}
-          — start early. <Link to="/calendar">Open calendar</Link>
-        </p>
-      ) : null}
-      <div className="forecast-bars" role="list" aria-label="Daily effort">
-        {days.map((day) => (
-          <div
-            key={day.key}
-            role="listitem"
-            tabIndex={0}
-            aria-label={`${day.key}: ${Math.round(day.minutes / 60)} hours estimated`}
-            title={`${day.key}: ${day.minutes} min`}
-          >
-            <span
-              aria-hidden="true"
-              style={{ height: `${Math.max(2, (day.minutes / max) * 44)}px` }}
-            />
-            <small aria-hidden="true">{day.label}</small>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function RiskStrip() {
-  const { items, settings } = useOrganatoData();
-  const { dispatch } = useOrganatoActions();
-  const today = useToday();
-  const risks = useMemo(() => {
-    const now = today.getTime();
-    const soon = now + 2 * 86_400_000;
-    const stale = now - 2 * 86_400_000;
-    const flagged: Array<{ item: OrganatoItem; reason: string }> = [];
-    for (const item of items) {
-      if (item.archivedAt || item.workingStatus === "completed") continue;
-      // Overdue has its own section; risks cover what is quietly going wrong.
-      if (visibleStatus(item, today, settings.timezone) === "overdue") continue;
-      const due = itemDueDate(item, settings.timezone)?.getTime();
-      if (due === undefined) continue;
-      if (
-        due <= soon &&
-        item.workingStatus === "not_started" &&
-        Date.parse(item.createdAt) < stale
-      ) {
-        flagged.push({ item, reason: "Due soon, not started" });
-      } else if (movedCloserByCanvas(item, today)) {
-        flagged.push({ item, reason: "Canvas moved it closer" });
-      }
-      if (flagged.length >= 5) break;
-    }
-    return flagged;
-  }, [items, settings.timezone, today]);
-  if (!risks.length) return null;
-  return (
-    <section className="risk-strip" aria-label="Deadline risks">
-      <h2>Needs attention</h2>
-      {risks.map(({ item, reason }) => (
-        <button
-          key={item.id}
-          onClick={() => dispatch({ type: "select", id: item.id })}
-        >
-          <span>{item.displayName}</span>
-          <small>{reason}</small>
-        </button>
-      ))}
-    </section>
-  );
-}
-
-function MiniCalendar() {
-  const { items, settings, subjectsById } = useOrganatoData();
-  const { dispatch } = useOrganatoActions();
-  const today = useToday();
-  const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()));
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 });
-  const calendarDays = Array.from({ length: 42 }, (_, index) =>
-    addDays(gridStart, index),
-  );
-  const activeItems = useMemo(
-    () =>
-      items.filter(
-        (item) => !item.archivedAt && itemDueDate(item, settings.timezone),
-      ),
-    [items, settings.timezone],
-  );
-  const itemsByDate = useMemo(() => {
-    const grouped = new Map<string, OrganatoItem[]>();
-    activeItems.forEach((item) => {
-      const due = itemDueDate(item, settings.timezone);
-      const key =
-        item.dueDateLocal ??
-        (due ? localDateKey(due, settings.timezone) : null);
-      if (!key) return;
-      grouped.set(key, [...(grouped.get(key) ?? []), item]);
-    });
-    grouped.forEach((entries, key) => {
-      grouped.set(
-        key,
-        entries.toSorted(createItemComparator(today, settings.timezone)),
-      );
-    });
-    return grouped;
-  }, [activeItems, settings.timezone, today]);
-  const selectedKey = localDateKey(selectedDate, settings.timezone);
-  const selectedItems = (itemsByDate.get(selectedKey) ?? []).slice(0, 3);
-  return (
-    <section className="mini-calendar" aria-label="Upcoming calendar">
+    <section className="planner-workload" aria-label="Upcoming workload">
       <header>
-        <h2>{format(monthStart, "MMMM yyyy")}</h2>
         <div>
-          <button
-            aria-label="Previous month"
-            onClick={() => setMonthStart((current) => subMonths(current, 1))}
-          >
-            <ChevronLeft size={15} />
-          </button>
-          <button
-            aria-label="Today"
-            onClick={() => {
-              setMonthStart(startOfMonth(today));
-              setSelectedDate(today);
-            }}
-          >
-            <span className="mini-today-label">Today</span>
-          </button>
-          <button
-            aria-label="Next month"
-            onClick={() => setMonthStart((current) => addMonths(current, 1))}
-          >
-            <ChevronRight size={15} />
-          </button>
+          <h2>Upcoming workload</h2>
+          <p>Estimated effort by due date. Uses defaults where needed.</p>
         </div>
+        <Link to="/calendar">Open calendar</Link>
       </header>
-      <div className="calendar-weekdays">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-          <span key={day}>{day}</span>
+      <ul>
+        {visible.map(({ date, key, count, minutes }) => (
+          <li key={key}>
+            <time dateTime={key}>{format(date, "EEE d MMM")}</time>
+            <span className="planner-workload-track" aria-hidden="true">
+              <span style={{ width: `${(minutes / maxMinutes) * 100}%` }} />
+            </span>
+            <span
+              className={minutes > 240 ? "planner-workload-busy" : undefined}
+            >
+              {minutes ? formatEstimate(minutes) : "Nothing due"}
+              {settings.showWorkloadStrip && count ? (
+                <small> · {count} due</small>
+              ) : null}
+            </span>
+          </li>
         ))}
-      </div>
-      <div className="mini-calendar-grid" role="grid" aria-label="Month picker">
-        {calendarDays.map((day) => {
-          const key = localDateKey(day, settings.timezone);
-          const count = itemsByDate.get(key)?.length ?? 0;
-          return (
-            <button
-              className={`${isSameDay(day, today) ? "today" : ""}${
-                isSameDay(day, selectedDate) ? " selected" : ""
-              }${!isSameMonth(day, monthStart) ? " muted" : ""}`}
-              key={key}
-              role="gridcell"
-              onClick={() => setSelectedDate(day)}
-              aria-label={`${format(day, "EEEE d MMMM")}${
-                count ? `, ${count} scheduled` : ""
-              }`}
-              aria-pressed={isSameDay(day, selectedDate)}
-            >
-              {day.getDate()}
-              {count ? <span className="mini-event-count">{count}</span> : null}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mini-calendar-selection">
-        <strong>{format(selectedDate, "EEEE, d MMMM")}</strong>
-        {selectedItems.length ? (
-          selectedItems.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => dispatch({ type: "select", id: item.id })}
-            >
-              <SubjectDot subjectId={item.subjectId} />
-              <span>{item.displayName}</span>
-              <small>
-                {subjectsById.get(item.subjectId ?? "")?.displayName ??
-                  (item.kind === "todo" ? "Todo" : "Work")}
-              </small>
-            </button>
-          ))
-        ) : (
-          <span>Nothing due.</span>
-        )}
-        <Link to={`/calendar?date=${selectedKey}`}>Open calendar</Link>
-      </div>
+      </ul>
+      {days.slice(7).some(({ count }) => count > 0) ? (
+        <button
+          type="button"
+          className="text-button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show 7 days" : "Show 14 days"}
+        </button>
+      ) : null}
     </section>
   );
 }
 
-function TodayList() {
+function formatEstimate(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (!hours) return `${remainder} min`;
+  return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
+}
+
+function HomeTodoList({
+  today,
+  attentionIds,
+}: {
+  today: Date;
+  attentionIds: Set<string>;
+}) {
   const { items, subjectsById, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
-  const [name, setName] = useState("");
-  const today = useToday();
   const todos = items
-    .filter((item) => item.kind === "todo" && !item.archivedAt)
+    .filter(
+      (item) =>
+        item.kind === "todo" &&
+        !attentionIds.has(item.id) &&
+        !item.archivedAt &&
+        item.workingStatus !== "completed",
+    )
     .toSorted(createItemComparator(today, settings.timezone))
     .slice(0, 3);
-  const create = () => {
-    if (!name.trim()) return;
-    dispatch({ type: "addTodo", name: name.trim() });
-    setName("");
-  };
   return (
-    <section className="today-list">
+    <section className="today-list" data-dialog-list tabIndex={-1}>
       <header>
-        <h2>Today</h2>
-        <span>{todos.length} todos</span>
+        <h2>
+          {items.some(
+            (item) => item.kind === "todo" && attentionIds.has(item.id),
+          )
+            ? "Other to-dos"
+            : "To-dos"}
+        </h2>
+        <Link to="/todo" data-dialog-list-fallback>
+          All to-dos
+        </Link>
       </header>
-      {settings.showQuickTodo ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            create();
-          }}
-        >
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Add a todo…"
-            aria-label="Quick add todo"
-          />
-        </form>
-      ) : null}
-      {todos.map((todo) => (
-        <div className="today-row" key={todo.id}>
-          <input
-            type="checkbox"
-            checked={todo.workingStatus === "completed"}
-            onChange={(event) =>
-              dispatch({
-                type: "patchItem",
-                id: todo.id,
-                patch: {
-                  workingStatus: event.target.checked
-                    ? "completed"
-                    : "not_started",
-                  completedAt: event.target.checked
-                    ? new Date().toISOString()
-                    : null,
-                },
-              })
-            }
-            aria-label={`Complete ${todo.displayName}`}
-          />
-          <button onClick={() => dispatch({ type: "select", id: todo.id })}>
-            {todo.displayName}
-          </button>
-          <span>
-            <SubjectDot subjectId={todo.subjectId} />
-            {subjectsById.get(todo.subjectId ?? "")?.displayName}
-          </span>
-          <button
-            aria-label={`Open ${todo.displayName}`}
-            onClick={() => dispatch({ type: "select", id: todo.id })}
-          >
-            <MoreHorizontal size={15} aria-hidden="true" />
-          </button>
-        </div>
-      ))}
+      {todos.map((todo) => {
+        const deadline = describeDeadline(todo, today, settings);
+        return (
+          <div className="today-row" key={todo.id}>
+            <label className="home-todo-check">
+              <input
+                type="checkbox"
+                checked={todo.workingStatus === "completed"}
+                onChange={({ currentTarget }) => {
+                  const row = currentTarget.closest(".today-row");
+                  const neighbor =
+                    row?.nextElementSibling?.querySelector<HTMLButtonElement>(
+                      ".home-todo-open",
+                    ) ??
+                    row?.previousElementSibling?.querySelector<HTMLButtonElement>(
+                      ".home-todo-open",
+                    );
+                  (
+                    neighbor ?? row?.closest(".today-list")?.querySelector("a")
+                  )?.focus();
+                  dispatch({
+                    type: "patchItem",
+                    id: todo.id,
+                    patch: {
+                      workingStatus: currentTarget.checked
+                        ? "completed"
+                        : "not_started",
+                      completedAt: currentTarget.checked
+                        ? new Date().toISOString()
+                        : null,
+                    },
+                  });
+                }}
+                aria-label={`Complete ${todo.displayName}`}
+              />
+            </label>
+            <button
+              className="home-todo-open"
+              data-dialog-item={todo.id}
+              data-dialog-return-target
+              onClick={() => dispatch({ type: "select", id: todo.id })}
+            >
+              {todo.displayName}
+              {deadline ? (
+                <time dateTime={deadline.iso}>
+                  {deadline.shortDate}
+                  {deadline.time ? ` · ${deadline.time}` : ""}
+                </time>
+              ) : null}
+            </button>
+            <span>
+              <SubjectDot subjectId={todo.subjectId} />
+              {subjectsById.get(todo.subjectId ?? "")?.displayName}
+            </span>
+          </div>
+        );
+      })}
       {!todos.length ? (
         <p className="home-empty-state">
-          Nothing needs attention today. <a href="/todo">Plan something</a>
+          {items.some(
+            (item) => item.kind === "todo" && attentionIds.has(item.id),
+          )
+            ? "No other open to-dos."
+            : "No open to-dos."}
         </p>
       ) : null}
     </section>
   );
 }
 
-function UpcomingList() {
-  const page = "assignments";
+function UpcomingList({
+  today,
+  risks,
+  featuredAssignmentId,
+}: {
+  today: Date;
+  risks: Map<string, string>;
+  featuredAssignmentId?: string | undefined;
+}) {
   const { items, subjectsById, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
-  const today = useToday();
   const limit = settings.upcomingAssignmentCount;
-  const upcoming = useMemo(
-    () =>
-      items
-        .filter((item) => {
-          const due = itemDueDate(item, settings.timezone);
-          const dueLocalDate = due
-            ? localDateKey(due, settings.timezone)
-            : null;
-          return (
-            item.kind === "work" &&
-            !item.archivedAt &&
-            item.workingStatus !== "completed" &&
-            item.workingStatus !== "submitted" &&
-            Boolean(
-              dueLocalDate &&
-              dueLocalDate >= localDateKey(today, settings.timezone),
-            )
-          );
-        })
-        .toSorted(createItemComparator(today, settings.timezone))
-        .slice(0, limit),
-    [items, limit, settings.timezone, today],
-  );
+  const [expanded, setExpanded] = useState(false);
+  const [expandedDays, setExpandedDays] = useState(new Set<string>());
+  const groups = useMemo(() => {
+    const active = items.filter(
+      (item) =>
+        item.kind === "work" &&
+        item.id !== featuredAssignmentId &&
+        !item.archivedAt &&
+        item.workingStatus !== "completed" &&
+        item.workingStatus !== "submitted",
+    );
+    const upcoming = active
+      .flatMap((item) => {
+        const due = itemDeadline(item, settings.timezone);
+        return due &&
+          due >= today &&
+          localDateKey(due, settings.timezone) !==
+            localDateKey(today, settings.timezone)
+          ? [{ item, due }]
+          : [];
+      })
+      .sort((a, b) => a.due.getTime() - b.due.getTime());
+    const byDay = new Map<string, typeof upcoming>();
+    for (const entry of upcoming) {
+      const key = localDateKey(entry.due, settings.timezone);
+      const scheduled = byDay.get(key);
+      if (scheduled) scheduled.push(entry);
+      else byDay.set(key, [entry]);
+    }
+    return [...byDay];
+  }, [featuredAssignmentId, items, settings.timezone, today]);
+
+  const previewDays = Math.min(3, limit);
+  const itemsPerDay = Math.max(1, Math.floor(limit / Math.max(1, previewDays)));
+  const visibleGroups = groups.slice(0, expanded ? limit : previewDays);
+  if (!groups.length && featuredAssignmentId) return null;
   return (
-    <section className="upcoming-list">
-      <h2>Upcoming {page}</h2>
-      <div className="upcoming-head">
-        <span>Title</span>
-        <span>Subject</span>
-        <span>Due</span>
-      </div>
-      {upcoming.map((item) => (
-        <button
-          key={item.id}
-          onClick={() => dispatch({ type: "select", id: item.id })}
-        >
-          <span className="upcoming-name">
-            <SubjectDot subjectId={item.subjectId} />
-            {item.displayName}
-          </span>
-          <span>{subjectsById.get(item.subjectId ?? "")?.displayName}</span>
-          <span>
-            <strong>
-              {daysRemainingLabel(
-                itemDueDate(item, settings.timezone),
-                today,
-                settings.timezone,
-              )}
-            </strong>
-            <small>
-              {itemDueDate(item, settings.timezone)
-                ? itemDueDate(item, settings.timezone)!.toLocaleDateString(
-                    "en-AU",
-                    {
-                      timeZone: settings.timezone,
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                    },
+    <section className="upcoming-list" aria-labelledby="home-upcoming-title">
+      <header>
+        <h2 id="home-upcoming-title">Upcoming assignments</h2>
+        <Link to="/assignments?view=all">All assignments</Link>
+      </header>
+      {groups.length ? (
+        <ol className="upcoming-days" id="home-upcoming-days">
+          {visibleGroups.map(([key, entries]) => (
+            <li key={key}>
+              <time dateTime={key}>
+                {format(dateFromKey(key), "EEE d MMM")}
+              </time>
+              <ul>
+                {entries
+                  .slice(
+                    0,
+                    expandedDays.has(key) ? entries.length : itemsPerDay,
                   )
-                : "No due date"}
-            </small>
-          </span>
-        </button>
-      ))}
-      {!upcoming.length ? (
-        <p className="home-empty-state">No upcoming assignments.</p>
-      ) : null}
-      <Link to={`/${page}`}>View all {page} →</Link>
-    </section>
-  );
-}
-
-function OverdueList() {
-  const { items, subjectsById, settings } = useOrganatoData();
-  const { dispatch } = useOrganatoActions();
-  const today = useToday();
-  const overdue = useMemo(
-    () =>
-      items
-        .filter(
-          (item) =>
-            !item.archivedAt &&
-            visibleStatus(item, today, settings.timezone) === "overdue",
-        )
-        .toSorted(createItemComparator(today, settings.timezone))
-        .slice(0, 8),
-    [items, settings.timezone, today],
-  );
-  if (!overdue.length) return null;
-  return (
-    <section className="upcoming-list overdue-list" aria-label="Overdue">
-      <h2>Overdue · {overdue.length}</h2>
-      {overdue.map((item) => (
+                  .map(({ item, due }) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() =>
+                          dispatch({ type: "select", id: item.id })
+                        }
+                      >
+                        <SubjectDot subjectId={item.subjectId} />
+                        <span>
+                          {item.displayName}
+                          <small>
+                            {
+                              subjectsById.get(item.subjectId ?? "")
+                                ?.displayName
+                            }
+                          </small>
+                          {risks.has(item.id) ? (
+                            <small className="deadline-note">
+                              {risks.get(item.id)}
+                            </small>
+                          ) : null}
+                        </span>
+                        <time dateTime={due.toISOString()}>
+                          {item.dueHasExplicitTime
+                            ? deadlineTime(due, settings)
+                            : "No set time"}
+                        </time>
+                      </button>
+                    </li>
+                  ))}
+                {entries.length > itemsPerDay ? (
+                  <li className="upcoming-overflow">
+                    <button
+                      type="button"
+                      aria-expanded={expandedDays.has(key)}
+                      onClick={() =>
+                        setExpandedDays((days) => {
+                          const next = new Set(days);
+                          if (next.has(key)) next.delete(key);
+                          else next.add(key);
+                          return next;
+                        })
+                      }
+                    >
+                      {expandedDays.has(key)
+                        ? "Show fewer"
+                        : `Show ${entries.length - itemsPerDay} more`}{" "}
+                      on {format(dateFromKey(key), "d MMM")}
+                    </button>
+                  </li>
+                ) : null}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="home-empty-state">
+          No upcoming assignments.{" "}
+          <Link to="/assignments?new=1">Add an assignment</Link>
+        </p>
+      )}
+      {Math.min(groups.length, limit) > previewDays ? (
         <button
-          key={item.id}
-          type="button"
-          onClick={() => dispatch({ type: "select", id: item.id })}
-          aria-haspopup="dialog"
+          className="text-button"
+          aria-controls="home-upcoming-days"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
         >
-          <span className="upcoming-name">
-            <SubjectDot subjectId={item.subjectId} />
-            {item.displayName}
-          </span>
-          <span>{subjectsById.get(item.subjectId ?? "")?.displayName}</span>
-          <span>
-            <strong className="danger-text">
-              {daysRemainingLabel(
-                itemDueDate(item, settings.timezone),
-                today,
-                settings.timezone,
-              )}
-            </strong>
-          </span>
+          {expanded ? "Show fewer days" : "Show more dates"}
         </button>
-      ))}
-    </section>
-  );
-}
-
-function WorkloadStrip() {
-  const { items, settings } = useOrganatoData();
-  const today = useToday();
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = addDays(today, index);
-    const dateKey = localDateKey(date, settings.timezone);
-    const count = items.filter((item) => {
-      if (
-        item.archivedAt ||
-        ["completed", "submitted"].includes(item.workingStatus)
-      ) {
-        return false;
-      }
-      const due = itemDueDate(item, settings.timezone);
-      if (!due) return false;
-      return localDateKey(due, settings.timezone) === dateKey;
-    }).length;
-    const level =
-      count === 0
-        ? "Clear"
-        : count === 1
-          ? "Low"
-          : count < 4
-            ? "Medium"
-            : "High";
-    return [format(date, "EEE d MMM"), level, count] as const;
-  });
-  return (
-    <section className="workload-strip" aria-label="7-day item counts">
-      <h2>
-        7-day workload · item counts <Link to="/calendar">Open calendar</Link>
-      </h2>
-      <div>
-        {days.map(([date, level, count]) => (
-          <span key={date}>
-            <small>{date}</small>
-            <strong>{level}</strong>
-            <em>
-              <i className={`workload-level workload-${level.toLowerCase()}`} />
-              {count} {count === 1 ? "item" : "items"}
-            </em>
-          </span>
-        ))}
-      </div>
+      ) : null}
     </section>
   );
 }
 
 export default function HomePage() {
-  const { settings } = useOrganatoData();
-  const today = useToday();
+  const { items, settings, subjects } = useOrganatoData();
+  const { dispatch } = useOrganatoActions();
+  const [createdTodoId, setCreatedTodoId] = useState<string | null>(null);
+  const createTodo = useCallback(
+    (item: NewTodoItem) => {
+      dispatch({
+        type: "addTodo",
+        ...item,
+        onCreated: setCreatedTodoId,
+      });
+    },
+    [dispatch],
+  );
+  const today = usePlannerClock();
+  const [searchParams] = useSearchParams();
+  useEffect(() => {
+    if (!createdTodoId || searchParams.get("new") === "1") return;
+    dispatch({ type: "select", id: createdTodoId });
+    setCreatedTodoId(null);
+  }, [createdTodoId, dispatch, searchParams]);
+  const queue = searchParams.get("deadlines");
+  const isQueue =
+    queue === "today" || queue === "overdue" || queue === "missed-today";
+  const queueOpener = useRef<string | null>(null);
+  const homeHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (isQueue) {
+      homeHeading.current?.focus({ preventScroll: true });
+      homeHeading.current?.scrollIntoView?.({ block: "start" });
+      queueOpener.current =
+        queue === "missed-today" ? "home-missed-today" : `home-review-${queue}`;
+    } else if (queueOpener.current) {
+      const reviewLink = document.getElementById(queueOpener.current);
+      (reviewLink ?? homeHeading.current)?.focus();
+      queueOpener.current = null;
+    }
+  }, [isQueue, queue]);
+  const deadlines = useMemo(
+    () =>
+      buildHomeDeadlines(items, today, {
+        timezone: settings.timezone,
+        timeFormat: settings.timeFormat,
+      }),
+    [items, today, settings.timezone, settings.timeFormat],
+  );
+  const featured = deadlines.dueToday.length ? null : deadlines.nextDue;
+  const attentionIds = useMemo(
+    () =>
+      new Set(
+        [
+          ...deadlines.overdue,
+          ...deadlines.dueToday,
+          ...(featured ? [featured] : []),
+        ].map(({ item }) => item.id),
+      ),
+    [deadlines, featured],
+  );
+  const risks = useMemo(
+    () =>
+      new Map(deadlines.approaching.map(({ item, label }) => [item.id, label])),
+    [deadlines],
+  );
+  const dateLabel = today.toLocaleDateString("en-AU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: settings.timezone,
+  });
+  if (isQueue) {
+    const title =
+      queue === "today"
+        ? "Still due today"
+        : queue === "missed-today"
+          ? "Missed today"
+          : "Overdue";
+    const list =
+      queue === "today"
+        ? deadlines.dueToday
+        : queue === "missed-today"
+          ? deadlines.missedToday
+          : deadlines.overdue;
+    return (
+      <div className="page home-page home-deadline-queue">
+        <PageHeader
+          title={title}
+          headingRef={homeHeading}
+          meta={`${list.length} ${list.length === 1 ? "item" : "items"}`}
+        />
+        <Link to="/" className="text-button">
+          Back to Home
+        </Link>
+        {list.length > 0 ? (
+          <HomeDeadlineList
+            key={queue}
+            pageHeading={homeHeading}
+            kind={queue === "today" ? "today" : "overdue"}
+            deadlines={list}
+            showHeading={false}
+          />
+        ) : (
+          <p className="home-empty-state">
+            {queue === "missed-today"
+              ? "No deadlines missed today."
+              : queue === "today"
+                ? "No items due today."
+                : "No overdue items."}
+          </p>
+        )}
+      </div>
+    );
+  }
+  const hasItems = items.some((item) => !item.archivedAt);
   return (
     <div className="page home-page">
-      <PageHeader title="Home" meta={format(today, "EEEE, d MMMM")} />
-      <TopBriefing />
-      <RiskStrip />
-      <AiNextAction />
-      <OverdueList />
-      <div
-        className={`home-middle${settings.showMiniCalendar ? "" : " single"}`}
-      >
-        {settings.showMiniCalendar ? <MiniCalendar /> : null}
-        <TodayList />
-      </div>
-      <div className="home-upcoming">
-        <UpcomingList />
-      </div>
-      {settings.showWorkloadStrip ? <WorkloadStrip /> : null}
-      <ForecastStrip />
+      <PageHeader
+        title="Home"
+        headingRef={homeHeading}
+        meta={dateLabel}
+        actions={
+          hasItems && settings.showQuickTodo ? (
+            <CreateTodoControl
+              label="Add to-do"
+              subjects={subjects}
+              timezone={settings.timezone}
+              calendarDefault={settings.todoCalendarDefault}
+              remindersDefault={settings.todoRemindersDefault}
+              settings={settings}
+              onCreate={createTodo}
+            />
+          ) : null
+        }
+      />
+      {!hasItems ? (
+        <section className="planner-empty">
+          <h2>Your planner is empty</h2>
+          <p>Add the first assignment or to-do you want to keep track of.</p>
+          <Link className="new-button" to="/assignments?new=1">
+            Add an assignment
+          </Link>
+          <Link className="text-button" to="/todo?new=1">
+            Add a to-do
+          </Link>
+        </section>
+      ) : (
+        <div className="home-overview">
+          <div className="home-schedule">
+            {deadlines.overdue.length ||
+            deadlines.dueToday.length ||
+            featured ? (
+              <div className="home-priority">
+                {featured ? (
+                  <HomeDeadlineList
+                    pageHeading={homeHeading}
+                    kind="next"
+                    deadlines={[featured]}
+                    note={risks.get(featured.item.id)}
+                    previewSize={1}
+                    missedToday={deadlines.missedToday.length}
+                  />
+                ) : null}
+                {deadlines.dueToday.length ? (
+                  <HomeDeadlineList
+                    pageHeading={homeHeading}
+                    kind="today"
+                    deadlines={deadlines.dueToday}
+                    previewSize={3}
+                    reviewLink="/?deadlines=today"
+                    missedToday={deadlines.missedToday.length}
+                  />
+                ) : null}
+                {deadlines.overdue.length ? (
+                  <HomeDeadlineList
+                    pageHeading={homeHeading}
+                    kind="overdue"
+                    deadlines={deadlines.overdue}
+                    previewSize={3}
+                    reviewLink="/?deadlines=overdue"
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            {settings.showQuickTodo ? (
+              <div className="home-quick-capture">
+                <TodoQuickCapture />
+              </div>
+            ) : null}
+            <UpcomingList
+              today={today}
+              risks={risks}
+              featuredAssignmentId={
+                featured?.item.kind === "work" ? featured.item.id : undefined
+              }
+            />
+          </div>
+          <div className="home-support">
+            <HomeTodoList today={today} attentionIds={attentionIds} />
+            <div className="home-tools">
+              <WorkloadOverview today={today} />
+              {settings.showMiniCalendar ? (
+                <HomeCalendarPreview today={today} />
+              ) : null}
+              <AiNextAction />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

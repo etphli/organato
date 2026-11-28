@@ -8,7 +8,8 @@ import {
   Flag,
   TriangleAlert,
 } from "lucide-react";
-import { calendarEntryTypeLabel, type CalendarEntry } from "./model";
+import { itemKindLabel, itemStatusLabel } from "../../lib/itemDisplay";
+import type { CalendarEntry } from "./model";
 
 function TypeIcon({ entry }: { entry: CalendarEntry }) {
   const props = { size: 11, strokeWidth: 1.8, "aria-hidden": true };
@@ -38,17 +39,28 @@ export function CalendarEvent({
   entry,
   variant,
   draggable = false,
+  tabIndex,
+  hideTime = false,
+  showContext = false,
   onOpen,
   onDragStart,
 }: {
   entry: CalendarEntry;
-  variant: "month" | "week" | "agenda" | "overflow";
+  variant: "month" | "week" | "agenda";
   draggable?: boolean;
+  tabIndex?: number;
+  hideTime?: boolean;
+  showContext?: boolean;
   onOpen(): void;
   onDragStart?(event: DragEvent<HTMLButtonElement>): void;
 }) {
   const isDeadline = entry.item.kind === "work";
-  const typeLabel = calendarEntryTypeLabel(entry.type);
+  const typeLabel = itemKindLabel(entry.item);
+  const timeLabel = entry.timeLabel;
+  const completionLabel =
+    entry.visibleStatus === "submitted" || entry.visibleStatus === "completed"
+      ? itemStatusLabel(entry.visibleStatus)
+      : null;
   const syncState =
     !entry.item.calendarEnabled || entry.item.calendarSyncState === "suppressed"
       ? "not in Google Calendar"
@@ -58,37 +70,76 @@ export function CalendarEvent({
   return (
     <button
       type="button"
+      data-calendar-entry={entry.item.id}
+      data-dialog-item={variant === "agenda" ? entry.item.id : undefined}
+      data-dialog-return-target={variant === "agenda" || undefined}
       className={`oc-event oc-event--${variant}${
         isDeadline ? " oc-event--deadline" : ""
-      }${entry.isCompleted ? " is-completed" : ""}`}
+      }${entry.isCompleted ? " is-completed" : ""}${entry.overdueLabel ? " is-overdue" : ""}`}
       style={{ "--oc-subject": entry.subjectColour } as CSSProperties}
       draggable={draggable}
+      tabIndex={tabIndex}
       onDragStart={onDragStart}
       onClick={(event) => {
         event.stopPropagation();
         onOpen();
       }}
-      aria-label={`${entry.item.displayName}, ${entry.timeLabel}, ${
-        entry.subject?.displayName ?? "no subject"
-      }, ${typeLabel}, ${syncState}`}
-      title={`${entry.item.displayName} · ${entry.timeLabel}`}
+      aria-label={[
+        entry.item.displayName,
+        timeLabel,
+        entry.overdueLabel ?? completionLabel,
+        entry.subject?.displayName ?? "no subject",
+        typeLabel,
+        syncState,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      title={[
+        entry.item.displayName,
+        timeLabel,
+        entry.overdueLabel ?? completionLabel,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
     >
       {isDeadline ? (
         <span className="oc-event__rail" aria-hidden="true" />
       ) : (
         <span className="oc-event__dot" aria-hidden="true" />
       )}
-      <span className="oc-event__copy">
-        <span className="oc-event__primary">
-          {!isDeadline && !entry.isAllDay ? (
-            <time>{entry.timeLabel}</time>
-          ) : null}
+      {variant === "month" ? (
+        <span className="oc-event__month-preview" aria-hidden="true">
           <strong>{entry.item.displayName}</strong>
+          <small>{timeLabel}</small>
         </span>
-        {isDeadline ? (
-          <small>{entry.isAllDay ? "All day" : `Due ${entry.timeLabel}`}</small>
-        ) : null}
-      </span>
+      ) : (
+        <span className="oc-event__copy">
+          <span className="oc-event__primary">
+            <strong>{entry.item.displayName}</strong>
+          </span>
+          {variant === "agenda" ? (
+            <small>
+              {entry.overdueLabel ? (
+                <span className="oc-event__overdue">
+                  {entry.overdueLabel} ·{" "}
+                </span>
+              ) : null}
+              {[
+                completionLabel,
+                hideTime || entry.overdueLabel?.startsWith("Overdue since")
+                  ? null
+                  : timeLabel,
+                showContext ? entry.subject?.displayName : null,
+                showContext ? typeLabel : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+          ) : isDeadline || !entry.isAllDay || completionLabel ? (
+            <small>{completionLabel ?? timeLabel}</small>
+          ) : null}
+        </span>
+      )}
       <span className="oc-event__signals">
         {entry.item.priority === "high" || entry.item.priority === "urgent" ? (
           <Flag

@@ -1,3 +1,5 @@
+import { deadlineStatusLabel } from "../../lib/deadlineDisplay";
+import { createItemTextMatcher } from "../../lib/itemDisplay";
 import {
   localDateKey,
   visibleStatus,
@@ -19,24 +21,22 @@ import {
 } from "date-fns";
 
 export type CalendarView = "month" | "week" | "agenda";
-export type CalendarTypeFilter = "assignment" | "todo";
+export type CalendarTypeFilter = "all" | CalendarEntryType;
 export type CalendarStatusFilter =
   "active" | "overdue" | "submitted" | "completed";
 
 export interface CalendarFilters {
-  types: CalendarTypeFilter[];
+  type: CalendarTypeFilter;
   subjectIds: string[];
   priorities: Array<NonNullable<Priority>>;
   statuses: CalendarStatusFilter[];
-  showTodos: boolean;
 }
 
 export const defaultCalendarFilters: CalendarFilters = {
-  types: [],
+  type: "all",
   subjectIds: [],
   priorities: [],
   statuses: [],
-  showTodos: true,
 };
 
 export type CalendarEntryType = "assignment" | "todo";
@@ -51,6 +51,7 @@ export interface CalendarEntry {
   subject: Subject | null;
   subjectColour: string;
   visibleStatus: ReturnType<typeof visibleStatus>;
+  overdueLabel: string | null;
   isCompleted: boolean;
 }
 
@@ -137,9 +138,9 @@ function formatEntryTime(
   return entryTimeFormatter(timezone, timeFormat).format(date);
 }
 
-function completedItemIsVisible(
+export function completedItemIsVisible(
   item: OrganatoItem,
-  settings: WorkspaceSettings,
+  settings: Pick<WorkspaceSettings, "completedVisibility" | "timezone">,
   now: Date,
 ): boolean {
   if (item.workingStatus !== "completed") return true;
@@ -156,14 +157,6 @@ function completedItemIsVisible(
   );
 }
 
-function typeMatches(
-  type: CalendarEntryType,
-  selected: CalendarTypeFilter[],
-): boolean {
-  if (!selected.length) return true;
-  return selected.includes(type);
-}
-
 function statusMatches(
   status: ReturnType<typeof visibleStatus>,
   selected: CalendarStatusFilter[],
@@ -173,6 +166,33 @@ function statusMatches(
   if (status === "completed") return selected.includes("completed");
   if (status === "submitted") return selected.includes("submitted");
   return selected.includes("active");
+}
+
+interface CalendarTimeGroup {
+  minutes: number | null;
+  label: string | null;
+  entries: CalendarEntry[];
+}
+
+export function groupCalendarEntriesByTime(
+  entries: CalendarEntry[],
+  showTimeGroups: boolean,
+): CalendarTimeGroup[] {
+  if (!showTimeGroups)
+    return entries.length ? [{ minutes: null, label: null, entries }] : [];
+  const groups = new Map<number | null, CalendarTimeGroup>();
+  for (const entry of entries) {
+    const minutes = entry.startMinutes;
+    const group = groups.get(minutes);
+    if (group) group.entries.push(entry);
+    else
+      groups.set(minutes, {
+        minutes,
+        label: entry.timeLabel,
+        entries: [entry],
+      });
+  }
+  return [...groups.values()];
 }
 
 export function buildCalendarEntries(
@@ -185,10 +205,13 @@ export function buildCalendarEntries(
   const entries: CalendarEntry[] = [];
   for (const item of items) {
     if (item.archivedAt || (!item.dueAt && !item.dueDateLocal)) continue;
-    if (!completedItemIsVisible(item, settings, now)) continue;
+    if (
+      !filters.statuses.includes("completed") &&
+      !completedItemIsVisible(item, settings, now)
+    )
+      continue;
     const type = entryType(item);
-    if (!filters.showTodos && type === "todo") continue;
-    if (!typeMatches(type, filters.types)) continue;
+    if (filters.type !== "all" && filters.type !== type) continue;
     if (
       filters.subjectIds.length &&
       (!item.subjectId || !filters.subjectIds.includes(item.subjectId))
@@ -219,12 +242,14 @@ export function buildCalendarEntries(
       startMinutes: isAllDay || !parts ? null : parts.hour * 60 + parts.minute,
       timeLabel:
         isAllDay || !instant
-          ? "All day"
+          ? "No set time"
           : formatEntryTime(instant, settings.timezone, settings.timeFormat),
       type,
       subject,
       subjectColour: subject?.colour ?? "#71717a",
       visibleStatus: status,
+      overdueLabel:
+        status === "overdue" ? deadlineStatusLabel(item, now, settings) : null,
       isCompleted: item.workingStatus === "completed",
     });
   }
@@ -344,10 +369,7 @@ export function localDateTimeToIso(
 }
 
 function minutesToTime(minutes: number): string {
-  const bounded = Math.max(
-    0,
-    Math.min(23 * 60 + 59, Math.round(minutes / 15) * 15),
-  );
+  const bounded = Math.max(0, Math.min(23 * 60 + 59, Math.round(minutes)));
   return `${String(Math.floor(bounded / 60)).padStart(2, "0")}:${String(
     bounded % 60,
   ).padStart(2, "0")}`;
@@ -362,7 +384,7 @@ export function rescheduleEntry(
   OrganatoItem,
   "dueAt" | "dueDateLocal" | "dueHasExplicitTime" | "calendarSyncState"
 > {
-  if (entry.isAllDay && targetMinutes === null) {
+  if (targetMinutes === null) {
     return {
       dueAt: null,
       dueDateLocal: targetDateKey,
@@ -370,9 +392,12 @@ export function rescheduleEntry(
       calendarSyncState: "pending",
     };
   }
-  const minutes = targetMinutes ?? 9 * 60;
   return {
-    dueAt: localDateTimeToIso(targetDateKey, minutesToTime(minutes), timezone),
+    dueAt: localDateTimeToIso(
+      targetDateKey,
+      minutesToTime(targetMinutes),
+      timezone,
+    ),
     dueDateLocal: null,
     dueHasExplicitTime: true,
     calendarSyncState: "pending",
@@ -381,14 +406,40 @@ export function rescheduleEntry(
 
 export function filtersActiveCount(filters: CalendarFilters): number {
   return (
-    filters.types.length +
+    (filters.type === "all" ? 0 : 1) +
     filters.subjectIds.length +
     filters.priorities.length +
-    filters.statuses.length +
-    (filters.showTodos ? 0 : 1)
+    filters.statuses.length
   );
 }
 
-export function calendarEntryTypeLabel(type: CalendarEntryType): string {
-  return `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`;
+export function matchingDayEntries(entries: CalendarEntry[], query: string) {
+  if (!query.trim()) return entries;
+  const matches = createItemTextMatcher(query);
+  return entries.filter(({ item, subject, timeLabel, startMinutes }) =>
+    matches(
+      item.displayName,
+      [
+        subject?.displayName,
+        timeLabel,
+        startMinutes === null ? "" : minutesToTime(startMinutes),
+      ].join(" "),
+    ),
+  );
+}
+
+export const weekTimeBands = [
+  { label: "Morning", from: 0, to: 12 * 60 },
+  { label: "Afternoon", from: 12 * 60, to: 18 * 60 },
+  { label: "Evening", from: 18 * 60, to: 24 * 60 },
+];
+
+export function nextTimedCalendarEntry(entries: CalendarEntry[]) {
+  return entries.find(
+    ({ startMinutes, visibleStatus }) =>
+      startMinutes !== null &&
+      visibleStatus !== "completed" &&
+      visibleStatus !== "submitted" &&
+      visibleStatus !== "overdue",
+  );
 }

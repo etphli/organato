@@ -1,19 +1,63 @@
-import type { CSSProperties, DragEvent, MouseEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type MouseEvent,
+} from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
+import { WeekTimeBands } from "./WeekTimeBands";
+import type { CalendarTimeJump } from "./CalendarDayItems";
+import { SelectedCalendarDay } from "./SelectedCalendarDay";
 import {
   dateKeyFromDate,
   minutesInTimezone,
+  weekTimeBands,
   type CalendarEntry,
 } from "./model";
 
-const startHour = 7;
+const emptyEntries: CalendarEntry[] = [];
+const startHour = 0;
 const endHour = 24;
 const visibleMinutes = (endHour - startHour) * 60;
 const hours = Array.from(
-  { length: endHour - startHour + 1 },
+  { length: endHour - startHour },
   (_, index) => startHour + index,
 );
+
+function scrollToWeekHour(timeline: HTMLElement, hour: number) {
+  const label = timeline
+    .querySelector(".oc-week__time-axis")
+    ?.children.item(Math.max(0, hour - startHour));
+  if (!label) return;
+  const origin = timeline.getBoundingClientRect().top - timeline.scrollTop;
+  const wanted = Math.max(0, label.getBoundingClientRect().top - origin - 3);
+  const boxes = Array.from(
+    timeline.querySelectorAll(
+      ".oc-week-event-slot > button, .oc-week__time-axis span",
+    ),
+    (element) => element.getBoundingClientRect(),
+  ).sort((a, b) => a.top - b.top);
+  const occupied: Array<{ top: number; bottom: number }> = [];
+  for (const box of boxes) {
+    const top = Math.floor(box.top - origin);
+    const bottom = Math.ceil(box.bottom - origin);
+    const previous = occupied.at(-1);
+    if (previous && top <= previous.bottom)
+      previous.bottom = Math.max(previous.bottom, bottom);
+    else occupied.push({ top, bottom });
+  }
+  const overlap = occupied.find(
+    ({ top, bottom }) => top < wanted && wanted < bottom,
+  );
+  timeline.scrollTop = overlap
+    ? wanted - overlap.top <= overlap.bottom - wanted
+      ? overlap.top
+      : overlap.bottom
+    : wanted;
+}
 
 function minuteFromPointer(
   event: MouseEvent<HTMLElement> | DragEvent<HTMLElement>,
@@ -32,14 +76,36 @@ function minuteFromPointer(
   );
 }
 
+function groupsByStart(entries: CalendarEntry[]) {
+  const groups: Array<{ minutes: number; entries: CalendarEntry[] }> = [];
+  const scheduled = entries.toSorted(
+    (first, second) => (first.startMinutes ?? 0) - (second.startMinutes ?? 0),
+  );
+  for (const entry of scheduled) {
+    const minutes = Math.max(
+      startHour * 60,
+      entry.startMinutes ?? startHour * 60,
+    );
+    const previous = groups.at(-1);
+    if (previous && minutes - previous.minutes < 60)
+      previous.entries.push(entry);
+    else groups.push({ minutes, entries: [entry] });
+  }
+  return groups;
+}
+
 export function WeekView({
   dates,
   entries,
   selectedDateKey,
   todayDateKey,
   timezone,
+  now,
+  timeFormat,
   dragEnabled,
   filtersActive,
+  todayJump,
+  searchReset,
   onSelectDate,
   onCreate,
   onOpenEntry,
@@ -51,8 +117,12 @@ export function WeekView({
   selectedDateKey: string;
   todayDateKey: string;
   timezone: string;
+  now: Date;
+  timeFormat: "12h" | "24h";
   dragEnabled: boolean;
   filtersActive: boolean;
+  todayJump: number;
+  searchReset: number;
   onSelectDate(dateKey: string): void;
   onCreate(dateKey: string, minutes: number | null): void;
   onOpenEntry(entry: CalendarEntry): void;
@@ -67,11 +137,75 @@ export function WeekView({
   const visibleEntries = weekKeys.flatMap(
     (dateKey) => entries.get(dateKey) ?? [],
   );
-  const now = new Date();
   const nowDateKey = todayDateKey;
   const currentMinutes = minutesInTimezone(now, timezone);
   const currentTop = ((currentMinutes - startHour * 60) / visibleMinutes) * 100;
-  const selectedEntries = entries.get(selectedDateKey) ?? [];
+  const selectedEntries = entries.get(selectedDateKey) ?? emptyEntries;
+  const timedMinutes = visibleEntries.flatMap(({ startMinutes }) =>
+    startMinutes === null ? [] : [startMinutes],
+  );
+  const weekBands = weekTimeBands.map(({ label, from, to }) => {
+    const minutes = timedMinutes.filter(
+      (minute) => minute >= from && minute < to,
+    );
+    return { label, count: minutes.length, firstMinute: Math.min(...minutes) };
+  });
+  const showTimeBands = weekBands.some(({ count }) => count > 0);
+
+  const weekGrid = useRef<HTMLDivElement>(null);
+  const weekJumpOrigin = useRef<HTMLButtonElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dayListRef = useRef<HTMLElement>(null);
+  const [timeJump, setTimeJump] = useState<CalendarTimeJump | null>(null);
+  const jumpToTime = (
+    dateKey: string,
+    minutes: number | null,
+    origin: HTMLButtonElement,
+  ) => {
+    weekJumpOrigin.current = origin;
+    onSelectDate(dateKey);
+    setTimeJump({ dateKey, minutes });
+  };
+  const positioned = useRef<{ dateKey: string; todayJump: number } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    const previous = positioned.current;
+    if (
+      !scroll ||
+      (previous?.dateKey === selectedDateKey &&
+        previous.todayJump === todayJump)
+    )
+      return;
+    const explicitToday = previous !== null && previous.todayJump !== todayJump;
+    const firstScheduled = selectedEntries.find(
+      (entry) => entry.startMinutes !== null,
+    )?.startMinutes;
+    const nextScheduled = selectedEntries.find(
+      (entry) => (entry.startMinutes ?? -1) >= currentMinutes,
+    )?.startMinutes;
+    const track = scroll.querySelector(".oc-week__time-axis");
+    const visibleSpan =
+      (scroll.clientHeight / (track?.clientHeight ?? scroll.scrollHeight)) *
+      visibleMinutes;
+    const focusMinute =
+      selectedDateKey === todayDateKey
+        ? explicitToday ||
+          nextScheduled == null ||
+          nextScheduled - currentMinutes < visibleSpan - 90
+          ? currentMinutes
+          : nextScheduled
+        : (firstScheduled ?? 8.5 * 60);
+    positioned.current = { dateKey: selectedDateKey, todayJump };
+    scrollToWeekHour(scroll, Math.floor((focusMinute - 90) / 60));
+  }, [
+    selectedDateKey,
+    todayDateKey,
+    todayJump,
+    currentMinutes,
+    selectedEntries,
+  ]);
 
   const findDragged = (event: DragEvent<HTMLElement>) => {
     const itemId = event.dataTransfer.getData("application/x-organato-item");
@@ -79,117 +213,72 @@ export function WeekView({
   };
 
   return (
-    <section className="oc-week" aria-label="Week calendar">
-      <div className="oc-week__header">
-        <span aria-hidden="true" />
-        {dates.map((date) => {
-          const dateKey = dateKeyFromDate(date);
-          const isToday = dateKey === todayDateKey;
-          const isSelected = dateKey === selectedDateKey;
-          return (
-            <button
-              type="button"
-              key={dateKey}
-              className={`${isToday ? "is-today" : ""}${
-                isSelected ? " is-selected" : ""
-              }`}
-              onClick={() => onSelectDate(dateKey)}
-              aria-current={isToday ? "date" : undefined}
-            >
-              <span>{format(date, "EEE")}</span>
-              <strong>{date.getDate()}</strong>
-            </button>
-          );
-        })}
-      </div>
-      <div className="oc-week__all-day">
-        <span>All day</span>
-        {dates.map((date) => {
-          const dateKey = dateKeyFromDate(date);
-          const allDayEntries = (entries.get(dateKey) ?? []).filter(
-            (entry) => entry.isAllDay,
-          );
-          return (
-            <div
-              key={dateKey}
-              onClick={() => {
-                onSelectDate(dateKey);
-                onCreate(dateKey, null);
-              }}
-              onDragOver={(event) => {
-                if (dragEnabled) event.preventDefault();
-              }}
-              onDrop={(event) => {
-                if (!dragEnabled) return;
-                event.preventDefault();
-                const entry = findDragged(event);
-                if (entry) onMoveEntry(entry, dateKey, null);
-              }}
-            >
-              {allDayEntries.map((entry) => (
-                <CalendarEvent
-                  key={entry.item.id}
-                  entry={entry}
-                  variant="week"
-                  draggable={dragEnabled}
-                  onDragStart={(event) => {
-                    event.stopPropagation();
-                    event.dataTransfer.setData(
-                      "application/x-organato-item",
-                      entry.item.id,
-                    );
-                  }}
-                  onOpen={() => onOpenEntry(entry)}
-                />
-              ))}
-            </div>
-          );
-        })}
-      </div>
-      <div className="oc-week__scroll">
-        <div className="oc-week__time-axis" aria-hidden="true">
-          {hours.map((hour) => (
-            <span
-              key={hour}
-              style={
-                {
-                  "--oc-hour-position": `${
-                    ((hour - startHour) / (endHour - startHour)) * 100
-                  }%`,
-                } as CSSProperties
-              }
-            >
-              {hour === 24 ? "" : `${String(hour).padStart(2, "0")}:00`}
-            </span>
-          ))}
-        </div>
-        <div className="oc-week__days">
+    <section
+      className={`oc-week${visibleEntries.length ? "" : " is-empty"}`}
+      aria-label="Week calendar"
+    >
+      <div
+        ref={weekGrid}
+        className={`oc-week-grid${visibleEntries.length ? " has-time-bands" : ""}`}
+      >
+        <div className="oc-week__header">
+          <span aria-hidden="true" />
           {dates.map((date) => {
             const dateKey = dateKeyFromDate(date);
-            const timedEntries = (entries.get(dateKey) ?? []).filter(
-              (entry) => !entry.isAllDay,
+            const isToday = dateKey === todayDateKey;
+            const isSelected = dateKey === selectedDateKey;
+            const itemCount = entries.get(dateKey)?.length ?? 0;
+            return (
+              <button
+                type="button"
+                key={dateKey}
+                className={`${isToday ? "is-today" : ""}${
+                  isSelected ? " is-selected" : ""
+                }`}
+                onClick={() => {
+                  weekJumpOrigin.current = null;
+                  setTimeJump(null);
+                  onSelectDate(dateKey);
+                }}
+                aria-current={isToday ? "date" : undefined}
+                aria-pressed={isSelected}
+                aria-label={`${format(date, "EEEE d MMMM")}${itemCount ? `, ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""}`}
+              >
+                <span className="oc-week-day-label">{format(date, "EEE")}</span>
+                <span className="oc-week-day-label-short" aria-hidden="true">
+                  {format(date, "EEE").slice(0, 2)}
+                </span>
+                <strong>{date.getDate()}</strong>
+                <span className="oc-week-day-count" aria-hidden="true">
+                  {itemCount || null}
+                </span>
+              </button>
             );
+          })}
+        </div>
+        {visibleEntries.length ? (
+          <WeekTimeBands
+            dates={dates}
+            entries={entries}
+            selectedDateKey={selectedDateKey}
+            onJump={jumpToTime}
+          />
+        ) : null}
+        <div className="oc-week__all-day">
+          <span>No set time</span>
+          {dates.map((date) => {
+            const dateKey = dateKeyFromDate(date);
+            const allDayEntries = (entries.get(dateKey) ?? []).filter(
+              (entry) => entry.isAllDay,
+            );
+            const visibleAllDay = allDayEntries.slice(0, 2);
+            const moreAllDay = allDayEntries.length - visibleAllDay.length;
             return (
               <div
-                className="oc-week-day-column"
                 key={dateKey}
-                role="button"
-                tabIndex={0}
-                aria-label={`Add timed todo on ${format(date, "EEEE d MMMM")}`}
-                onClick={(event) => {
-                  const minutes = minuteFromPointer(event);
+                onClick={() => {
                   onSelectDate(dateKey);
-                  onCreate(dateKey, minutes);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    // Ignore Space/Enter from nested event buttons so
-                    // activating an event does not also create a todo.
-                    if (event.target !== event.currentTarget) return;
-                    event.preventDefault();
-                    onSelectDate(dateKey);
-                    onCreate(dateKey, 9 * 60);
-                  }
+                  onCreate(dateKey, null);
                 }}
                 onDragOver={(event) => {
                   if (dragEnabled) event.preventDefault();
@@ -198,114 +287,258 @@ export function WeekView({
                   if (!dragEnabled) return;
                   event.preventDefault();
                   const entry = findDragged(event);
-                  if (entry) {
-                    onMoveEntry(entry, dateKey, minuteFromPointer(event));
-                  }
+                  if (entry) onMoveEntry(entry, dateKey, null);
                 }}
               >
-                {dateKey === nowDateKey &&
-                currentTop >= 0 &&
-                currentTop <= 100 ? (
-                  <span
-                    className="oc-current-time"
-                    style={{ top: `${currentTop}%` }}
-                    aria-hidden="true"
+                {visibleAllDay.map((entry) => (
+                  <CalendarEvent
+                    key={entry.item.id}
+                    entry={entry}
+                    variant="week"
+                    draggable={dragEnabled}
+                    onDragStart={(event) => {
+                      event.stopPropagation();
+                      event.dataTransfer.setData(
+                        "application/x-organato-item",
+                        entry.item.id,
+                      );
+                    }}
+                    onOpen={() => onOpenEntry(entry)}
                   />
+                ))}
+                {moreAllDay ? (
+                  <button
+                    type="button"
+                    className="oc-week-all-day-more"
+                    aria-label={`View ${allDayEntries.length} all-day items on ${format(date, "EEEE d MMMM")}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      dayListRef.current?.focus();
+                      jumpToTime(dateKey, null, event.currentTarget);
+                    }}
+                  >
+                    +{moreAllDay} more
+                  </button>
                 ) : null}
-                {timedEntries.map((entry, index) => {
-                  const top =
-                    ((Math.max(
-                      startHour * 60,
-                      Math.min(endHour * 60, entry.startMinutes ?? 0),
-                    ) -
-                      startHour * 60) /
-                      visibleMinutes) *
-                    100;
-                  const collisions = timedEntries
-                    .slice(0, index)
-                    .filter(
-                      (candidate) =>
-                        Math.abs(
-                          (candidate.startMinutes ?? 0) -
-                            (entry.startMinutes ?? 0),
-                        ) < 25,
-                    ).length;
-                  return (
-                    <div
-                      className="oc-week-event-slot"
-                      key={entry.item.id}
-                      style={
-                        {
-                          "--oc-event-top": `${top}%`,
-                          "--oc-collision": collisions,
-                        } as CSSProperties
-                      }
-                    >
-                      <CalendarEvent
-                        entry={entry}
-                        variant="week"
-                        draggable={dragEnabled}
-                        onDragStart={(event) => {
-                          event.stopPropagation();
-                          event.dataTransfer.setData(
-                            "application/x-organato-item",
-                            entry.item.id,
-                          );
-                        }}
-                        onOpen={() => onOpenEntry(entry)}
-                      />
-                    </div>
-                  );
-                })}
               </div>
             );
           })}
         </div>
-      </div>
-      <div className="oc-week-mobile-agenda">
-        <h2>
-          {format(new Date(`${selectedDateKey}T12:00:00`), "EEEE d MMMM")}
-        </h2>
-        {selectedEntries.length ? (
-          selectedEntries.map((entry) => (
-            <CalendarEvent
-              key={entry.item.id}
-              entry={entry}
-              variant="agenda"
-              onOpen={() => onOpenEntry(entry)}
-            />
-          ))
-        ) : (
-          <div className="oc-inline-empty">
-            <p>Nothing due this day.</p>
-            <button
-              type="button"
-              onClick={() => onCreate(selectedDateKey, null)}
-            >
-              Add a todo
-            </button>
-          </div>
-        )}
-      </div>
-      {!visibleEntries.length ? (
-        <div className="oc-week-empty" role="status">
-          <p>
-            {filtersActive
-              ? "No items match these filters."
-              : "Nothing scheduled this week."}
-          </p>
-          <button
-            type="button"
-            onClick={
-              filtersActive
-                ? onClearFilters
-                : () => onCreate(selectedDateKey, null)
-            }
+        {showTimeBands ? (
+          <div
+            className="oc-week-jumps"
+            role="group"
+            aria-label="Jump within week timeline"
           >
-            {filtersActive ? "Clear filters" : "Add a todo"}
-          </button>
+            {weekBands.map(({ label, firstMinute, count }) => (
+              <button
+                key={label}
+                type="button"
+                disabled={!count}
+                aria-label={`${label}, ${count} scheduled ${count === 1 ? "item" : "items"}`}
+                onClick={() => {
+                  const timeline = scrollRef.current;
+                  if (!timeline || !count) return;
+                  scrollToWeekHour(
+                    timeline,
+                    Math.floor((firstMinute - 35) / 60),
+                  );
+                  timeline.focus({ preventScroll: true });
+                }}
+              >
+                <span>{label}</span>
+                <strong>{count}</strong>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div
+          ref={scrollRef}
+          className="oc-week__scroll"
+          role="region"
+          aria-label="Week timeline"
+          tabIndex={0}
+          style={
+            {
+              "--oc-week-hours": hours.length,
+              "--oc-week-track-height": `${hours.length * 52}px`,
+            } as CSSProperties
+          }
+        >
+          <div className="oc-week__time-axis" aria-hidden="true">
+            {hours.map((hour) => (
+              <span
+                key={hour}
+                style={
+                  {
+                    "--oc-hour-position": `${
+                      ((hour - startHour) / (endHour - startHour)) * 100
+                    }%`,
+                  } as CSSProperties
+                }
+              >
+                {timeFormat === "12h"
+                  ? `${hour % 12 || 12} ${hour < 12 ? "am" : "pm"}`
+                  : `${String(hour).padStart(2, "0")}:00`}
+              </span>
+            ))}
+          </div>
+          <div className="oc-week__days">
+            {dates.map((date) => {
+              const dateKey = dateKeyFromDate(date);
+              const timedEntries = (entries.get(dateKey) ?? []).filter(
+                (entry) => !entry.isAllDay,
+              );
+              return (
+                <div
+                  className="oc-week-day-column"
+                  key={dateKey}
+                  onDragOver={(event) => {
+                    if (dragEnabled) event.preventDefault();
+                  }}
+                  onDrop={(event) => {
+                    if (!dragEnabled) return;
+                    event.preventDefault();
+                    const entry = findDragged(event);
+                    if (entry) {
+                      onMoveEntry(entry, dateKey, minuteFromPointer(event));
+                    }
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="oc-week-create-area"
+                    aria-label={`Add timed to-do on ${format(date, "EEEE d MMMM")}`}
+                    onClick={(event) => {
+                      onSelectDate(dateKey);
+                      onCreate(
+                        dateKey,
+                        event.detail ? minuteFromPointer(event) : 9 * 60,
+                      );
+                    }}
+                  />
+                  {dateKey === nowDateKey &&
+                  currentTop >= 0 &&
+                  currentTop <= 100 ? (
+                    <span
+                      className="oc-current-time"
+                      style={{ top: `${currentTop}%` }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {groupsByStart(timedEntries).map(
+                    ({ minutes, entries: group }) => {
+                      const entry = group[0];
+                      if (!entry) return null;
+                      const lastTime = group.at(-1)?.timeLabel;
+                      const firstTime = entry.timeLabel;
+                      const meridiem = lastTime?.match(/ (am|pm)$/)?.[0];
+                      const timeLabel =
+                        !lastTime || lastTime === firstTime
+                          ? firstTime
+                          : `${meridiem && firstTime.endsWith(meridiem) ? firstTime.slice(0, -meridiem.length) : firstTime}–${lastTime}`;
+                      const overdueCount = group.filter(
+                        ({ overdueLabel }) => overdueLabel,
+                      ).length;
+                      const top =
+                        ((minutes - startHour * 60) / visibleMinutes) * 100;
+                      const renderEvent = (item: CalendarEntry) => (
+                        <CalendarEvent
+                          key={item.item.id}
+                          entry={item}
+                          variant="week"
+                          draggable={dragEnabled}
+                          onDragStart={(event) => {
+                            event.stopPropagation();
+                            event.dataTransfer.setData(
+                              "application/x-organato-item",
+                              item.item.id,
+                            );
+                          }}
+                          onOpen={() => onOpenEntry(item)}
+                        />
+                      );
+                      return (
+                        <div
+                          className="oc-week-event-slot"
+                          key={entry.item.id}
+                          style={
+                            { "--oc-event-top": `${top}%` } as CSSProperties
+                          }
+                        >
+                          {group.length === 1 ? (
+                            renderEvent(entry)
+                          ) : (
+                            <button
+                              type="button"
+                              className="oc-week-group-trigger"
+                              title={`${timeLabel}, ${group.length} items${overdueCount ? `, ${overdueCount} overdue` : ""}`}
+                              aria-label={`${timeLabel}, ${group.length} items${overdueCount ? `, ${overdueCount} overdue` : ""}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                jumpToTime(
+                                  dateKey,
+                                  entry.startMinutes,
+                                  event.currentTarget,
+                                );
+                              }}
+                            >
+                              <strong>
+                                {overdueCount && overdueCount < group.length
+                                  ? `${group.length} · `
+                                  : null}
+                                {overdueCount ? (
+                                  <span className="oc-overdue-count">
+                                    {overdueCount} overdue
+                                  </span>
+                                ) : (
+                                  `${group.length} items`
+                                )}
+                              </strong>
+                              <span>{firstTime}</span>
+                              {lastTime && lastTime !== firstTime ? (
+                                <span className="oc-week-group-end">
+                                  {lastTime}
+                                </span>
+                              ) : null}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
-      ) : null}
+      </div>
+      <SelectedCalendarDay
+        key={selectedDateKey}
+        ref={dayListRef}
+        timeJump={timeJump}
+        onReturnToWeek={() => {
+          const grid = weekGrid.current;
+          const origin = weekJumpOrigin.current;
+          const target = origin?.isConnected
+            ? origin
+            : grid?.querySelector<HTMLElement>(".oc-week__header .is-selected");
+          const fromTimeBand = origin?.closest(".oc-week-time-bands");
+          if (fromTimeBand && grid) grid.scrollIntoView({ block: "start" });
+          else target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          target?.focus({ preventScroll: true });
+        }}
+        searchReset={searchReset}
+        dragEnabled={dragEnabled}
+        dateKey={selectedDateKey}
+        entries={selectedEntries}
+        filtersActive={filtersActive}
+        rangeHasEntries={visibleEntries.length > 0}
+        rangeName="this week"
+        onCreate={() => onCreate(selectedDateKey, null)}
+        onOpenEntry={onOpenEntry}
+        onClearFilters={onClearFilters}
+      />
     </section>
   );
 }
