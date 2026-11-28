@@ -12,7 +12,7 @@ export function CalendarDaySearch({
   onChange(value: string): void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  if (total < 10 && !query) return null;
+  if (total < 4 && !query) return null;
   return (
     <div className="oc-day-search-controls">
       <div>

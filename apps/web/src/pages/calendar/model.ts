@@ -167,18 +167,31 @@ function statusMatches(
   return selected.includes("active");
 }
 
+interface CalendarTimeGroup {
+  minutes: number | null;
+  label: string | null;
+  entries: CalendarEntry[];
+}
+
 export function groupCalendarEntriesByTime(
   entries: CalendarEntry[],
   showTimeGroups: boolean,
-): Map<string, CalendarEntry[]> {
-  const groups = new Map<string, CalendarEntry[]>();
+): CalendarTimeGroup[] {
+  if (!showTimeGroups)
+    return entries.length ? [{ minutes: null, label: null, entries }] : [];
+  const groups = new Map<number | null, CalendarTimeGroup>();
   for (const entry of entries) {
-    const label = showTimeGroups ? entry.timeLabel : "";
-    const previous = groups.get(label);
-    if (previous) previous.push(entry);
-    else groups.set(label, [entry]);
+    const minutes = entry.startMinutes;
+    const group = groups.get(minutes);
+    if (group) group.entries.push(entry);
+    else
+      groups.set(minutes, {
+        minutes,
+        label: entry.timeLabel,
+        entries: [entry],
+      });
   }
-  return groups;
+  return [...groups.values()];
 }
 
 export function buildCalendarEntries(
@@ -228,7 +241,7 @@ export function buildCalendarEntries(
       startMinutes: isAllDay || !parts ? null : parts.hour * 60 + parts.minute,
       timeLabel:
         isAllDay || !instant
-          ? "All day"
+          ? "No set time"
           : formatEntryTime(instant, settings.timezone, settings.timeFormat),
       type,
       subject,

@@ -79,10 +79,13 @@ describe("long-session performance regressions", () => {
     const row = screen.getByText("Group lab report").closest("tr");
     expect(row).not.toBeNull();
     fireEvent.click(row!);
+    await screen.findByRole(
+      "dialog",
+      { name: "Details for Group lab report" },
+      { timeout: 10_000 },
+    );
     for (let index = 0; index < 10; index += 1) {
-      fireEvent.click(
-        await screen.findByRole("button", { name: "Close details" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Close details" }));
       expect(
         screen.queryByRole("dialog", { name: "Details for Group lab report" }),
       ).not.toBeInTheDocument();

@@ -100,7 +100,10 @@ export default function TodoPage() {
         return {
           todo,
           group,
-          dueToday: group === "today" ? (due?.getTime() ?? 0) : 0,
+          scheduledAt:
+            group === "today" || group === "upcoming"
+              ? (due?.getTime() ?? 0)
+              : 0,
           upcomingDay:
             group === "upcoming" && due
               ? localDateKey(due, settings.timezone)
@@ -111,8 +114,7 @@ export default function TodoPage() {
         (first, second) =>
           todoGroupOrder.indexOf(first.group) -
             todoGroupOrder.indexOf(second.group) ||
-          first.dueToday - second.dueToday ||
-          first.upcomingDay.localeCompare(second.upcomingDay) ||
+          first.scheduledAt - second.scheduledAt ||
           Number(second.todo.pinned) - Number(first.todo.pinned) ||
           compare(first.todo, second.todo),
       );

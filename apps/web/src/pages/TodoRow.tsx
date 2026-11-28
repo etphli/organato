@@ -65,6 +65,7 @@ export function TodoRow({
       </button>
       <button
         className="todo-name"
+        data-dialog-return-target
         id={`todo-title-${todo.id}`}
         type="button"
         aria-haspopup="dialog"

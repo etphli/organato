@@ -1,4 +1,10 @@
-import { useMemo, useRef, type DragEvent, type KeyboardEvent } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
 import { SelectedCalendarDay } from "./SelectedCalendarDay";
@@ -42,6 +48,12 @@ export function MonthView({
   onClearFilters(): void;
 }) {
   const selectedDayRef = useRef<HTMLElement>(null);
+  const focusDayAfterSelection = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (focusDayAfterSelection.current !== selectedDateKey) return;
+    focusDayAfterSelection.current = null;
+    selectedDayRef.current?.focus();
+  }, [selectedDateKey]);
   const monthKey = anchorKey.slice(0, 7);
   const visibleDateKeys = new Set(dates.map(dateKeyFromDate));
   const visibleEntryCount = Array.from(entries).reduce(
@@ -50,6 +62,12 @@ export function MonthView({
     0,
   );
   const selectedEntries = entries.get(selectedDateKey) ?? [];
+  const visibleDays = dates.map(
+    (date) => entries.get(dateKeyFromDate(date)) ?? [],
+  );
+  const hasDeadlines = visibleDays.some((day) =>
+    day.some(({ type }) => type === "assignment"),
+  );
   const hasOverdue = dates.some((date) =>
     entries
       .get(dateKeyFromDate(date))
@@ -126,13 +144,13 @@ export function MonthView({
                     ? [preview]
                     : dayEntries.slice(0, 1)
                   : dayEntries;
-              const hiddenCount = dayEntries.length - previews.length;
               const overdueCount = dayEntries.filter(
                 ({ overdueLabel }) => overdueLabel,
               ).length;
-              const hasAssignments = dayEntries.some(
-                (entry) => entry.type === "assignment",
-              );
+              const assignmentCount = dayEntries.filter(
+                ({ type }) => type === "assignment",
+              ).length;
+              const hasAssignments = assignmentCount > 0;
               return (
                 <div
                   className={`oc-month-day${outside ? " is-outside" : ""}${
@@ -163,7 +181,7 @@ export function MonthView({
                     data-oc-date={dateKey}
                     tabIndex={isSelected ? 0 : -1}
                     aria-current={isToday ? "date" : undefined}
-                    aria-label={`${format(date, "EEEE d MMMM yyyy")}${dayEntries.length ? `, ${dayEntries.length} scheduled` : ", nothing scheduled"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
+                    aria-label={`${format(date, "EEEE d MMMM yyyy")}${dayEntries.length ? `, ${dayEntries.length} scheduled` : ", nothing scheduled"}${assignmentCount ? `, ${assignmentCount} ${assignmentCount === 1 ? "assignment" : "assignments"}` : ""}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
                     onKeyDown={(event) => focusDate(event, dateKey)}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -174,6 +192,24 @@ export function MonthView({
                   </button>
                   {overdueCount ? (
                     <span className="oc-overdue-mark" aria-hidden="true" />
+                  ) : null}
+                  {dayEntries.length > 2 ? (
+                    <button
+                      type="button"
+                      className="oc-more-events"
+                      tabIndex={-1}
+                      aria-label={`View ${dayEntries.length} items on ${format(date, "EEEE d MMMM")}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (isSelected) selectedDayRef.current?.focus();
+                        else {
+                          focusDayAfterSelection.current = dateKey;
+                          onSelectDate(dateKey);
+                        }
+                      }}
+                    >
+                      {dayEntries.length} items
+                    </button>
                   ) : null}
                   <div className="oc-day-events">
                     {previews.map((entry) => (
@@ -194,21 +230,6 @@ export function MonthView({
                         onOpen={() => onOpenEntry(entry)}
                       />
                     ))}
-                    {hiddenCount ? (
-                      <button
-                        type="button"
-                        className="oc-more-events"
-                        tabIndex={-1}
-                        aria-label={`View ${dayEntries.length} items on ${format(date, "EEEE d MMMM")}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onSelectDate(dateKey);
-                          selectedDayRef.current?.focus();
-                        }}
-                      >
-                        +{hiddenCount} more
-                      </button>
-                    ) : null}
                   </div>
                   {dayEntries.length ? (
                     <span
@@ -224,9 +245,18 @@ export function MonthView({
           </div>
         ))}
       </div>
-      {hasOverdue ? (
+      {hasOverdue || hasDeadlines ? (
         <div className="oc-month-status-key">
-          <span className="oc-overdue-mark" aria-hidden="true" /> Overdue work
+          {hasOverdue ? (
+            <span>
+              <i className="oc-overdue-mark" aria-hidden="true" /> Overdue items
+            </span>
+          ) : null}
+          {hasDeadlines ? (
+            <span className="oc-month-assignment-key">
+              <i aria-hidden="true" /> Assignment due
+            </span>
+          ) : null}
         </div>
       ) : null}
       <SelectedCalendarDay

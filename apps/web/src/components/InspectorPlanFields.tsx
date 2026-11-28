@@ -61,13 +61,13 @@ export function InspectorPlanFields({
         </dd>
       </div>
       {item.kind === "todo" ? (
-        <div>
+        <div className="inspector-repeat-field">
           <dt>Repeat</dt>
           <dd>
             <OrganatoSelect
               ariaLabel="Repeat"
               options={[
-                { value: "", label: "Does not repeat" },
+                { value: "", label: "Never" },
                 { value: "daily", label: "Daily" },
                 { value: "weekdays", label: "Weekdays" },
                 { value: "weekly", label: "Weekly" },

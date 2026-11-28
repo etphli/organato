@@ -7,7 +7,6 @@ import {
 } from "react";
 import { formatDistanceToNow } from "date-fns";
 import {
-  CalendarClock,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -24,7 +23,6 @@ import {
   type CalendarTypeFilter,
   type CalendarView,
 } from "./model";
-import { OrganatoSelect } from "../../components/OrganatoControls";
 
 const viewOptions: Array<{ value: CalendarView; label: string }> = [
   { value: "month", label: "Month" },
@@ -32,7 +30,7 @@ const viewOptions: Array<{ value: CalendarView; label: string }> = [
   { value: "agenda", label: "Agenda" },
 ];
 
-export function CalendarViewSwitcher({
+function CalendarViewSwitcher({
   view,
   onChange,
 }: {
@@ -44,7 +42,6 @@ export function CalendarViewSwitcher({
       {viewOptions.map((option) => (
         <button
           type="button"
-          className={view === option.value ? "is-active" : ""}
           key={option.value}
           onClick={() => onChange(option.value)}
           aria-pressed={view === option.value}
@@ -170,66 +167,68 @@ export function CalendarFilterMenu({
             </button>
           ) : null}
         </header>
-        <section>
-          <h3>Items to show</h3>
-          {typeOptions.map(([value, label]) => (
-            <FilterOption
-              key={value}
-              label={label}
-              selected={filters.type === value}
-              onClick={() => onChange({ ...filters, type: value })}
-            />
-          ))}
-        </section>
-        <section>
-          <h3>Subject</h3>
-          {subjects.map((subject) => (
-            <FilterOption
-              key={subject.id}
-              label={subject.displayName}
-              colour={subject.colour}
-              selected={filters.subjectIds.includes(subject.id)}
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  subjectIds: toggleValue(filters.subjectIds, subject.id),
-                })
-              }
-            />
-          ))}
-        </section>
-        <section>
-          <h3>Priority</h3>
-          {priorityOptions.map(([value, label]) => (
-            <FilterOption
-              key={value}
-              label={label}
-              selected={filters.priorities.includes(value)}
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  priorities: toggleValue(filters.priorities, value),
-                })
-              }
-            />
-          ))}
-        </section>
-        <section>
-          <h3>Status</h3>
-          {statusOptions.map(([value, label]) => (
-            <FilterOption
-              key={value}
-              label={label}
-              selected={filters.statuses.includes(value)}
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  statuses: toggleValue(filters.statuses, value),
-                })
-              }
-            />
-          ))}
-        </section>
+        <div className="oc-filter-options">
+          <section>
+            <h3>Items to show</h3>
+            {typeOptions.map(([value, label]) => (
+              <FilterOption
+                key={value}
+                label={label}
+                selected={filters.type === value}
+                onClick={() => onChange({ ...filters, type: value })}
+              />
+            ))}
+          </section>
+          <section>
+            <h3>Subject</h3>
+            {subjects.map((subject) => (
+              <FilterOption
+                key={subject.id}
+                label={subject.displayName}
+                colour={subject.colour}
+                selected={filters.subjectIds.includes(subject.id)}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    subjectIds: toggleValue(filters.subjectIds, subject.id),
+                  })
+                }
+              />
+            ))}
+          </section>
+          <section>
+            <h3>Priority</h3>
+            {priorityOptions.map(([value, label]) => (
+              <FilterOption
+                key={value}
+                label={label}
+                selected={filters.priorities.includes(value)}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    priorities: toggleValue(filters.priorities, value),
+                  })
+                }
+              />
+            ))}
+          </section>
+          <section>
+            <h3>Status</h3>
+            {statusOptions.map(([value, label]) => (
+              <FilterOption
+                key={value}
+                label={label}
+                selected={filters.statuses.includes(value)}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    statuses: toggleValue(filters.statuses, value),
+                  })
+                }
+              />
+            ))}
+          </section>
+        </div>
         <footer>
           <button type="button" onClick={closeFilters}>
             Done
@@ -351,10 +350,6 @@ export function CalendarToolbar({
       </div>
       <div className="oc-toolbar__right">
         <CalendarViewSwitcher view={preferences.view} onChange={onViewChange} />
-        <MobileCalendarViewMenu
-          view={preferences.view}
-          onChange={onViewChange}
-        />
         <CalendarFilterMenu
           filters={preferences.filters}
           subjects={subjects}
@@ -382,26 +377,5 @@ export function CalendarLegend({ subjects }: { subjects: Subject[] }) {
         ))}
       </div>
     </footer>
-  );
-}
-
-export function MobileCalendarViewMenu({
-  view,
-  onChange,
-}: {
-  view: CalendarView;
-  onChange(view: CalendarView): void;
-}) {
-  return (
-    <label className="oc-mobile-view">
-      <CalendarClock size={15} aria-hidden="true" />
-      <span className="sr-only">Calendar view</span>
-      <OrganatoSelect
-        ariaLabel="Calendar view"
-        options={viewOptions}
-        value={view}
-        onChange={(value) => onChange(value as CalendarView)}
-      />
-    </label>
   );
 }

@@ -35,6 +35,9 @@ import {
 } from "./calendar/model";
 import { useCalendarPreferences } from "./calendar/useCalendarPreferences";
 import "./calendar/calendar.css";
+import "./calendar/month.css";
+import "./calendar/week.css";
+import "./calendar/agenda.css";
 
 interface QuickCreateState {
   dateKey: string;

@@ -51,6 +51,19 @@ export function useDialogFocus(
     const fallback = previousFocus?.closest<HTMLElement>(
       'section[tabindex="-1"]',
     );
+    const listTargets =
+      previousFocus?.hasAttribute("data-dialog-return-target") && fallback
+        ? Array.from(
+            fallback.querySelectorAll<HTMLElement>(
+              "[data-dialog-return-target]",
+            ),
+          )
+        : [];
+    const openerIndex = previousFocus ? listTargets.indexOf(previousFocus) : -1;
+    const priorities =
+      openerIndex < 0
+        ? []
+        : [listTargets[openerIndex + 1], listTargets[openerIndex - 1]];
     const background = backgroundSelector
       ? document.querySelector<HTMLElement>(backgroundSelector)
       : null;
@@ -88,9 +101,16 @@ export function useDialogFocus(
     return () => {
       container.removeEventListener("keydown", containFocus);
       if (background) background.inert = wasInert;
-      if (previousFocus?.isConnected) previousFocus.focus();
-      else if (fallback?.isConnected) fallback.focus();
-      else if (background) document.getElementById("main-content")?.focus();
+      if (previousFocus?.isConnected) {
+        previousFocus.focus();
+      } else {
+        const adjacent = priorities.find((target) => target?.isConnected);
+        if (adjacent) adjacent.focus();
+        else if (fallback?.isConnected) {
+          fallback.focus({ preventScroll: true });
+          fallback.scrollIntoView?.({ block: "start" });
+        } else if (background) document.getElementById("main-content")?.focus();
+      }
     };
   }, [backgroundSelector, containerRef, focusKey, initialFocusRef, open]);
 }

@@ -69,6 +69,10 @@
   margin: 0 0 13px;
 }
 
+.inspector-repeat-field {
+  grid-column: 1 / -1;
+}
+
 .inspector-plan-fields dt {
   color: var(--secondary);
   font-size: 0.8125rem;
@@ -158,4 +162,17 @@
   .inspector-deadline-comparison dt:not(:first-child) {
     margin-top: 6px;
   }
+}
+
+.inspector > .toast--inline {
+  border-radius: 0;
+  box-shadow: none;
+  flex: 0 0 auto;
+  inset: auto;
+  justify-content: space-between;
+  margin: 0;
+  max-width: none;
+  padding-block-end: max(8px, env(safe-area-inset-bottom));
+  position: static;
+  transform: none;
 }

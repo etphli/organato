@@ -63,7 +63,7 @@ describe("Calendar", () => {
     expect(screen.queryByRole("dialog", { name: "New to-do" })).toBeNull();
     expect(
       screen.getAllByRole("button", {
-        name: /Draft outline, All day, no subject, To-do, pending/,
+        name: /Draft outline, No set time, no subject, To-do, pending/,
       }),
     ).not.toHaveLength(0);
   }, 30_000);
@@ -147,7 +147,7 @@ describe("calendar model", () => {
     expect(entries[1]).toMatchObject({
       dateKey: "2026-07-30",
       isAllDay: true,
-      timeLabel: "All day",
+      timeLabel: "No set time",
     });
     expect(
       rescheduleEntry(entries[1]!, "2026-08-02", "Australia/Sydney"),

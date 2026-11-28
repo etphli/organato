@@ -6,7 +6,7 @@ import {
   TOAST_UNDO_DISMISS_MS,
 } from "../lib/timing";
 
-export function Toast() {
+export function Toast({ inline = false }: { inline?: boolean }) {
   const { toast, toastSeq, undo } = useOrganatoUi();
   const { dispatch } = useOrganatoActions();
   const [held, setHeld] = useState(false);
@@ -27,7 +27,7 @@ export function Toast() {
   }, [dispatch, held, toast, toastSeq, undo]);
   return toast ? (
     <div
-      className="toast"
+      className={`toast${inline ? " toast--inline" : ""}`}
       role="status"
       aria-live="polite"
       aria-atomic="true"

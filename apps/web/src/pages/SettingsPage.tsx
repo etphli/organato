@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { POST_RESTORE_RELOAD_DELAY_MS } from "../lib/timing";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigationType } from "react-router-dom";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 import {
   itemTypeLabel,
   visibleStatus,
@@ -421,9 +421,10 @@ export default function SettingsPage() {
     }
   }, [key, navigationType, settingsTarget]);
   const isSettingsIndex = pathname.replace(/\/$/, "") === "/settings";
-  const active =
-    settingsCategories.find(([id]) => pathname.endsWith(`/${id}`))?.[0] ??
-    "account";
+  const selectedCategory = settingsCategories.find(([id]) =>
+    pathname.endsWith(`/${id}`),
+  );
+  const active = selectedCategory?.[0] ?? "account";
   const { items, subjects, settings, integrations, views, archivedReady } =
     useOrganatoData();
   const { dispatch, loadItemDetails, refresh } = useOrganatoActions();
@@ -1030,7 +1031,10 @@ export default function SettingsPage() {
     <div
       className={`page settings-page${isSettingsIndex ? " settings-index" : ""}`}
     >
-      <PageHeader title="Settings" showSync={false} />
+      <PageHeader
+        title={selectedCategory?.[1] ?? "Settings"}
+        showSync={false}
+      />
       <div className="settings-layout">
         <SettingsNavigation
           active={active}
@@ -1042,9 +1046,7 @@ export default function SettingsPage() {
           id="setting-section"
           tabIndex={-1}
         >
-          {active !== "canvas" ? (
-            <h2>{settingsCategories.find(([id]) => id === active)?.[1]}</h2>
-          ) : null}
+          {isSettingsIndex ? <h2>Account & access</h2> : null}
           {active === "account" ? <AccountAccessSection /> : null}
           {active === "api" ? <ApiKeysSection /> : null}
           {active === "appearance" ? (
@@ -1119,6 +1121,16 @@ export default function SettingsPage() {
                 />
               </label>
             </div>
+          ) : null}
+          {active === "accessibility" ? (
+            <Link
+              className="settings-font-shortcut"
+              to="/settings/appearance"
+              state={{ settingsTarget: "font-scale" }}
+            >
+              <strong>Font size</strong>
+              <span>{Math.round(settings.fontScale * 100)}%</span>
+            </Link>
           ) : null}
           {genericOptions[active] ? <ToggleRows category={active} /> : null}
           {active === "work" ? (

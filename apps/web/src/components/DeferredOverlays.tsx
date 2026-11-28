@@ -1,5 +1,6 @@
 import { useOrganatoUi } from "../state/OrganatoProvider";
 import { Suspense, useEffect } from "react";
+import { Toast } from "./Toast";
 import { prefetchablePage } from "../lib/prefetchablePage";
 
 const inspector = prefetchablePage<{ covered: boolean }>(() =>
@@ -38,7 +39,9 @@ export function DeferredOverlays() {
     >
       {selectedItem ? (
         <inspector.Page covered={commandOpen || searchOpen} />
-      ) : null}
+      ) : (
+        <Toast />
+      )}
       {commandOpen ? <commands.Page /> : null}
       {searchOpen ? <search.Page /> : null}
     </Suspense>

@@ -200,23 +200,23 @@ export function AgendaView({
               No items match your search.
             </p>
           ) : dayEntries.length ? (
-            [
-              ...groupCalendarEntriesByTime(visible, dayEntries.length >= 4),
-            ].map(([time, group]) => (
-              <div className="oc-day-group" key={time}>
-                {time ? <h3>{time}</h3> : null}
-                {group.map((entry) => (
-                  <CalendarEvent
-                    key={entry.item.id}
-                    entry={entry}
-                    variant="agenda"
-                    showContext
-                    hideTime={Boolean(time)}
-                    onOpen={() => onOpenEntry(entry)}
-                  />
-                ))}
-              </div>
-            ))
+            groupCalendarEntriesByTime(visible, dayEntries.length >= 4).map(
+              ({ minutes, label, entries: group }) => (
+                <div className="oc-day-group" key={minutes ?? "date-only"}>
+                  {label ? <h3>{label}</h3> : null}
+                  {group.map((entry) => (
+                    <CalendarEvent
+                      key={entry.item.id}
+                      entry={entry}
+                      variant="agenda"
+                      showContext
+                      hideTime={Boolean(label)}
+                      onOpen={() => onOpenEntry(entry)}
+                    />
+                  ))}
+                </div>
+              ),
+            )
           ) : (
             <div className="oc-inline-empty">
               <p>

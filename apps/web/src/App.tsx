@@ -14,7 +14,6 @@ import { DeferredOverlays } from "./components/DeferredOverlays";
 import { InspectorNavigation } from "./components/InspectorNavigation";
 import { NetworkStatus } from "./components/NetworkStatus";
 import { PwaUpdateNotice } from "./components/PwaUpdateNotice";
-import { Toast } from "./components/Toast";
 import {
   useOrganatoActions,
   useOrganatoItems,
@@ -220,7 +219,6 @@ export function App() {
       </AppShell>
       <InspectorNavigation />
       <DeferredOverlays />
-      <Toast />
       <PwaUpdateNotice />
     </>
   );

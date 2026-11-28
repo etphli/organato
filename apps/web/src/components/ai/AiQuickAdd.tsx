@@ -172,12 +172,16 @@ export function AiQuickAdd({
             type="submit"
             className={isQuickTodo ? "ai-date-preview" : undefined}
             aria-label={
-              destination === "work" ? "Preview assignment" : "Preview to-do"
+              isQuickTodo
+                ? "Review details"
+                : destination === "work"
+                  ? "Preview assignment"
+                  : "Preview to-do"
             }
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
           >
-            {isQuickTodo ? "Review to-do" : "Preview"}
+            {isQuickTodo ? "Review details" : "Preview"}
           </button>
         </form>
       ) : value.trim() ? (

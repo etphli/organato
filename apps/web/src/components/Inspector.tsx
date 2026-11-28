@@ -27,6 +27,7 @@ import {
   OrganatoTimeField,
 } from "./OrganatoControls";
 import { InspectorTitle } from "./InspectorTitle";
+import { Toast } from "./Toast";
 import { InspectorPlanFields } from "./InspectorPlanFields";
 import "./inspector-detail.css";
 import { InspectorNotes } from "./InspectorNotes";
@@ -1220,6 +1221,7 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
             <LinksSection item={item} />
           </details>
         </div>
+        <Toast inline />
       </aside>
     </div>
   );

@@ -1,7 +1,15 @@
 import { History, Search, Settings2 } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
-import { visibleStatus } from "@organato/domain/core";
+import { visibleStatus, type OrganatoItem } from "@organato/domain/core";
+import { itemKindLabel } from "../lib/itemDisplay";
 import {
   useOrganatoActions,
   useOrganatoData,
@@ -99,52 +107,72 @@ export function SearchOverlay() {
       // Recent searches are a convenience; the search still works without them.
     }
   };
-  const matches = useMemo(() => {
-    if (!searchOpen) return [];
-    const needle = deferredQuery.trim().toLowerCase();
-    if (!needle) return items.filter((item) => !item.archivedAt).slice(0, 6);
-    const tokens = needle.split(/\s+/);
-    // Collect top hits with early exit instead of scanning everything.
-    const collected: typeof items = [];
-    for (const item of items) {
-      if (collected.length >= 12) break;
-      const subject = item.subjectId
-        ? subjectsById.get(item.subjectId)?.displayName
-        : "";
-      const text = `${item.displayName} ${subject} ${
-        settings.searchNotes ? item.notesMarkdown : ""
-      } ${visibleStatus(item)}`.toLowerCase();
-      const hit = tokens.every((token) => {
-        if (token.startsWith("subject:"))
-          return subject?.toLowerCase().includes(token.slice(8));
-        if (token.startsWith("priority:"))
-          return item.priority === token.slice(9);
-        if (token.startsWith("status:"))
-          return visibleStatus(item) === token.slice(7);
-        return (
-          text.includes(token) ||
-          (settings.fuzzySearch && fuzzyIncludes(text, token))
-        );
-      });
-      if (hit) collected.push(item);
-    }
-    return collected;
-  }, [
-    deferredQuery,
-    items,
-    searchOpen,
-    settings.fuzzySearch,
-    settings.searchNotes,
-    subjectsById,
-  ]);
+  const findItems = useCallback(
+    (input: string) => {
+      const needle = input.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!needle) return items.filter((item) => !item.archivedAt).slice(0, 6);
+      const tokens = needle.split(" ");
+      const words = tokens.filter(
+        (token) => !/^(subject|priority|status):/.test(token),
+      );
+      const phrase = words.join(" ");
+      const ranked: Array<OrganatoItem[]> = [[], [], [], [], []];
+      for (const item of items) {
+        const subject = item.subjectId
+          ? (subjectsById.get(item.subjectId)?.displayName ?? "").toLowerCase()
+          : "";
+        const status = visibleStatus(item);
+        if (
+          tokens.some((token) => {
+            if (token.startsWith("subject:"))
+              return !subject.includes(token.slice(8));
+            if (token.startsWith("priority:"))
+              return item.priority !== token.slice(9);
+            if (token.startsWith("status:")) return status !== token.slice(7);
+            return false;
+          })
+        )
+          continue;
+        const title = item.displayName
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, " ");
+        const text = `${title} ${subject} ${settings.searchNotes ? item.notesMarkdown.toLowerCase() : ""} ${status}`;
+        const rank =
+          phrase && title === phrase
+            ? 0
+            : phrase && title.includes(phrase)
+              ? 1
+              : phrase && words.every((word) => title.includes(word))
+                ? 2
+                : words.every((word) => text.includes(word))
+                  ? 3
+                  : settings.fuzzySearch &&
+                      words.every((word) => fuzzyIncludes(text, word))
+                    ? 4
+                    : null;
+        if (rank !== null && ranked[rank]!.length < 12)
+          ranked[rank]!.push(item);
+      }
+      return ranked.flat().slice(0, 12);
+    },
+    [items, settings.fuzzySearch, settings.searchNotes, subjectsById],
+  );
+  const matches = useMemo(
+    () => (searchOpen ? findItems(deferredQuery) : []),
+    [deferredQuery, findItems, searchOpen],
+  );
   if (!searchOpen) return null;
   const allResults = [...matches, ...historyHits];
+  const openItem = (item: OrganatoItem) => {
+    rememberSearch();
+    dispatch({ type: "select", id: item.id });
+    dispatch({ type: "search", open: false });
+  };
   const openResult = (index: number) => {
     const item = matches[index];
     if (item) {
-      rememberSearch();
-      dispatch({ type: "select", id: item.id });
-      dispatch({ type: "search", open: false });
+      openItem(item);
       return;
     }
     const history = historyHits[index - matches.length];
@@ -197,9 +225,14 @@ export function SearchOverlay() {
               } else if (event.key === "ArrowUp") {
                 event.preventDefault();
                 setActiveIndex((current) => Math.max(current - 1, 0));
-              } else if (event.key === "Enter" && allResults.length) {
+              } else if (event.key === "Enter") {
                 event.preventDefault();
-                openResult(Math.min(activeIndex, allResults.length - 1));
+                if (query !== deferredQuery) {
+                  const first = findItems(query)[0];
+                  if (first) openItem(first);
+                } else if (allResults.length) {
+                  openResult(Math.min(activeIndex, allResults.length - 1));
+                }
               }
             }}
             placeholder="Search assignments, to-dos, subjects, and notes…"
@@ -235,17 +268,13 @@ export function SearchOverlay() {
                   : ""
               }
               onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => {
-                rememberSearch();
-                dispatch({ type: "select", id: item.id });
-                dispatch({ type: "search", open: false });
-              }}
+              onClick={() => openItem(item)}
             >
               <SubjectDot subjectId={item.subjectId} />
               <span>
                 <strong>{item.displayName}</strong>
                 <small>
-                  {item.kind === "todo" ? "To-do" : "Assignment"} ·{" "}
+                  {itemKindLabel(item)} ·{" "}
                   {visibleStatus(item).replaceAll("_", " ")}
                 </small>
               </span>

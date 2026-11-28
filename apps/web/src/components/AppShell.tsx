@@ -83,9 +83,28 @@ export function getShellSyncStatus(
 
 export function AppShell({ children }: { children: ReactNode }) {
   useEffect(warmSidebarRoutes, []);
-  const { pathname, key } = useLocation();
+  const { pathname, key, search, state } = useLocation();
   const navigationType = useNavigationType();
   const destination = pathname.split("/")[1] ?? "";
+  const lastLists = useRef<Record<string, { search: string; state: object }>>(
+    {},
+  );
+  useLayoutEffect(() => {
+    if (pathname === "/assignments") {
+      const view = new URLSearchParams(search).get("view");
+      lastLists.current[pathname] = {
+        search: view ? `?${new URLSearchParams({ view })}` : "",
+        state: { assignmentList: state?.assignmentList },
+      };
+    } else if (pathname === "/todo") {
+      lastLists.current[pathname] = {
+        search: "",
+        state: { todoGroup: state?.todoGroup },
+      };
+    }
+  }, [pathname, search, state]);
+  const listDestination = (to: string) =>
+    to === pathname ? undefined : lastLists.current[to];
   const main = useRef<HTMLElement>(null);
   const mobilePositions = useRef(new Map<string, number>());
   const previous = useRef({ destination, key });
@@ -150,7 +169,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           {navigation.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
-              to={to}
+              to={`${to}${listDestination(to)?.search ?? ""}`}
+              state={listDestination(to)?.state}
               end={to === "/"}
               aria-label={label}
               onClick={closeInspector}
@@ -226,7 +246,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {navigation.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
-            to={to}
+            to={`${to}${listDestination(to)?.search ?? ""}`}
+            state={listDestination(to)?.state}
             end={to === "/"}
             aria-label={label}
             onClick={closeInspector}

@@ -86,3 +86,19 @@
     width: 100%;
   }
 }
+
+.settings-font-shortcut {
+  align-items: center;
+  border-block-end: 1px solid var(--border);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 5px 0;
+  text-underline-offset: 3px;
+}
+
+.settings-font-shortcut span {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}

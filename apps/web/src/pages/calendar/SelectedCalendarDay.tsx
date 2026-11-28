@@ -12,7 +12,7 @@ import {
 
 export interface CalendarTimeJump {
   dateKey: string;
-  time: string;
+  minutes: number | null;
 }
 
 export function SelectedCalendarDay({
@@ -20,6 +20,7 @@ export function SelectedCalendarDay({
   dateKey,
   entries,
   timeJump,
+  onReturnToWeek,
   searchReset = 0,
   filtersActive,
   rangeHasEntries,
@@ -33,6 +34,7 @@ export function SelectedCalendarDay({
   dateKey: string;
   entries: CalendarEntry[];
   timeJump?: CalendarTimeJump | null;
+  onReturnToWeek?(): void;
   searchReset?: number;
   filtersActive: boolean;
   rangeHasEntries: boolean;
@@ -130,15 +132,30 @@ export function SelectedCalendarDay({
               No items match your search.
             </p>
           ) : null}
-          {[...byTime].map(([label, group]) => (
-            <div className="oc-day-group" key={label}>
+          {byTime.map(({ label, minutes, entries: group }) => (
+            <div className="oc-day-group" key={minutes ?? "date-only"}>
               {label ? (
-                <h3
-                  ref={timeJump?.time === label ? focusedTime : undefined}
-                  tabIndex={-1}
-                >
-                  {label}
-                </h3>
+                <div className="oc-time-group-heading">
+                  <h3
+                    ref={
+                      timeJump?.minutes === minutes ? focusedTime : undefined
+                    }
+                    tabIndex={-1}
+                  >
+                    {label}
+                  </h3>
+                  {onReturnToWeek &&
+                  timeJump?.dateKey === dateKey &&
+                  timeJump.minutes === minutes ? (
+                    <button
+                      type="button"
+                      className="oc-back-to-week"
+                      onClick={onReturnToWeek}
+                    >
+                      Week controls
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
               {group.map((entry) => (
                 <CalendarEvent

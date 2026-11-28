@@ -114,12 +114,13 @@ export function WeekView({
     ({ startMinutes }) => startMinutes !== null,
   );
 
+  const weekGrid = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const dayListRef = useRef<HTMLElement>(null);
   const [timeJump, setTimeJump] = useState<CalendarTimeJump | null>(null);
-  const jumpToTime = (dateKey: string, time: string) => {
+  const jumpToTime = (dateKey: string, minutes: number | null) => {
     onSelectDate(dateKey);
-    setTimeJump({ dateKey, time });
+    setTimeJump({ dateKey, minutes });
   };
   const positioned = useRef<{ dateKey: string; todayJump: number } | null>(
     null,
@@ -171,7 +172,10 @@ export function WeekView({
       className={`oc-week${visibleEntries.length ? "" : " is-empty"}`}
       aria-label="Week calendar"
     >
-      <div className={`oc-week-grid${showTimeBands ? " has-time-bands" : ""}`}>
+      <div
+        ref={weekGrid}
+        className={`oc-week-grid${showTimeBands ? " has-time-bands" : ""}`}
+      >
         <div className="oc-week__header">
           <span aria-hidden="true" />
           {dates.map((date) => {
@@ -212,7 +216,7 @@ export function WeekView({
           />
         ) : null}
         <div className="oc-week__all-day">
-          <span>All day</span>
+          <span>No set time</span>
           {dates.map((date) => {
             const dateKey = dateKeyFromDate(date);
             const allDayEntries = (entries.get(dateKey) ?? []).filter(
@@ -262,7 +266,7 @@ export function WeekView({
                       event.stopPropagation();
                       onSelectDate(dateKey);
                       dayListRef.current?.focus();
-                      setTimeJump({ dateKey, time: "All day" });
+                      setTimeJump({ dateKey, minutes: null });
                     }}
                   >
                     +{moreAllDay} more
@@ -393,18 +397,30 @@ export function WeekView({
                               type="button"
                               className="oc-week-group-trigger"
                               title={`${timeLabel}, ${group.length} items${overdueCount ? `, ${overdueCount} overdue` : ""}`}
+                              aria-label={`${timeLabel}, ${group.length} items${overdueCount ? `, ${overdueCount} overdue` : ""}`}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                jumpToTime(dateKey, entry.timeLabel);
+                                jumpToTime(dateKey, entry.startMinutes);
                               }}
                             >
-                              <span>{timeLabel}</span>
-                              <strong>{group.length} items</strong>
-                              {overdueCount ? (
-                                <small className="oc-overdue-count">
-                                  {overdueCount} overdue
-                                </small>
+                              <span>{firstTime}</span>
+                              {lastTime && lastTime !== firstTime ? (
+                                <span className="oc-week-group-end">
+                                  to {lastTime}
+                                </span>
                               ) : null}
+                              <strong>
+                                {overdueCount && overdueCount < group.length
+                                  ? `${group.length} · `
+                                  : null}
+                                {overdueCount ? (
+                                  <span className="oc-overdue-count">
+                                    {overdueCount} overdue
+                                  </span>
+                                ) : (
+                                  `${group.length} items`
+                                )}
+                              </strong>
                             </button>
                           )}
                         </div>
@@ -421,6 +437,16 @@ export function WeekView({
         key={selectedDateKey}
         ref={dayListRef}
         timeJump={timeJump}
+        onReturnToWeek={() => {
+          const grid = weekGrid.current;
+          grid
+            ?.closest(".calendar-page")
+            ?.querySelector(".oc-toolbar")
+            ?.scrollIntoView({ block: "start" });
+          grid
+            ?.querySelector<HTMLElement>(".oc-week__header .is-selected")
+            ?.focus({ preventScroll: true });
+        }}
         searchReset={searchReset}
         dragEnabled={dragEnabled}
         dateKey={selectedDateKey}

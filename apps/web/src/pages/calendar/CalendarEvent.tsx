@@ -56,8 +56,7 @@ export function CalendarEvent({
 }) {
   const isDeadline = entry.item.kind === "work";
   const typeLabel = itemKindLabel(entry.item);
-  const timeLabel =
-    entry.isAllDay && isDeadline ? "No set time" : entry.timeLabel;
+  const timeLabel = entry.timeLabel;
   const syncState =
     !entry.item.calendarEnabled || entry.item.calendarSyncState === "suppressed"
       ? "not in Google Calendar"

@@ -16,7 +16,7 @@ export function WeekTimeBands({
   dates: Date[];
   entries: Map<string, CalendarEntry[]>;
   selectedDateKey: string;
-  onJump(dateKey: string, time: string): void;
+  onJump(dateKey: string, minutes: number | null): void;
 }) {
   const days = dates.map((date) => ({ date, key: dateKeyFromDate(date) }));
   return (
@@ -66,7 +66,7 @@ export function WeekTimeBands({
                     <button
                       type="button"
                       aria-label={`${format(date, "EEEE d MMMM")}, ${label.toLowerCase()}, ${group.length} ${group.length === 1 ? "item" : "items"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
-                      onClick={() => onJump(key, first.timeLabel)}
+                      onClick={() => onJump(key, first.startMinutes)}
                     >
                       {group.length}
                       {overdueCount ? (

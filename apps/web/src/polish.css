@@ -1027,18 +1027,11 @@ textarea::placeholder {
   border-radius: 6px;
   display: inline-flex;
   font-size: 0.75rem;
-  height: 28px;
+  height: 44px;
+  min-width: 44px;
   justify-content: center;
   padding: 0;
-  position: relative;
-  width: 28px;
-}
-
-/* 44px touch target without changing the visible 28px buttons. */
-.mini-calendar header button::after {
-  content: "";
-  inset: -8px;
-  position: absolute;
+  width: 44px;
 }
 
 .mini-calendar header button:has(.mini-today-label) {
