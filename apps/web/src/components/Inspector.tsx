@@ -3,7 +3,6 @@ import {
   ExternalLink,
   Link2,
   MoreHorizontal,
-  Pencil,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -27,7 +26,7 @@ import {
   OrganatoSelect,
   OrganatoTimeField,
 } from "./OrganatoControls";
-import { SubjectDot } from "./SubjectDot";
+import { InspectorTitle } from "./InspectorTitle";
 import { AiBreakdown } from "./ai/AiBreakdown";
 import { useDialogFocus } from "./useDialogFocus";
 import {
@@ -680,12 +679,9 @@ export function Inspector() {
   if (selectedItem) retainedItemRef.current = selectedItem;
   const item = selectedItem ?? retainedItemRef.current;
   const inspectorRef = useRef<HTMLElement>(null);
-  const nameInputRef = useRef<HTMLTextAreaElement>(null);
-  const cancellingName = useRef(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const draftItemRef = useRef<OrganatoItem | null>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
-  const [nameDraft, setNameDraft] = useState("");
   const [addingLink, setAddingLink] = useState(false);
   const [linkLabel, setLinkLabel] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
@@ -832,12 +828,6 @@ export function Inspector() {
   useEffect(() => {
     if (selectedItem) {
       const previous = draftItemRef.current;
-      const editingName =
-        previous !== null &&
-        previous.id === selectedItem.id &&
-        document.activeElement === nameInputRef.current &&
-        nameInputRef.current?.value !== previous.displayName;
-      if (!editingName) setNameDraft(selectedItem.displayName);
       const notes = notesRef.current;
       const editingNotes =
         previous !== null &&
@@ -1102,75 +1092,32 @@ export function Inspector() {
           </form>
         ) : null}
         <div className="inspector-scroll">
-          <div className="inspector-title">
-            <SubjectDot subjectId={item.subjectId} />
-            <textarea
-              key={item.id}
-              ref={nameInputRef}
-              rows={2}
-              value={nameDraft}
-              onChange={(event) =>
-                setNameDraft(event.target.value.replaceAll(/\s*\n\s*/g, " "))
+          <InspectorTitle key={`title-${item.id}`} item={item} />
+          <div className="inspector-status">
+            <span>Status</span>
+            <OrganatoSelect
+              className={`plain-select status-${status}`}
+              ariaLabel="Status"
+              options={statusOptions
+                .filter(
+                  (value) => item.kind !== "todo" || value !== "submitted",
+                )
+                .map((value) => ({
+                  value,
+                  label: value.replaceAll("_", " "),
+                }))}
+              value={item.workingStatus}
+              onChange={(value) =>
+                dispatch({
+                  type: "patchItem",
+                  id: item.id,
+                  patch: {
+                    workingStatus: value as typeof item.workingStatus,
+                  },
+                })
               }
-              onBlur={(event) => {
-                if (cancellingName.current) {
-                  cancellingName.current = false;
-                  return;
-                }
-                const displayName = event.target.value.trim();
-                if (displayName && displayName !== item.displayName) {
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: { displayName },
-                  });
-                } else if (!displayName) {
-                  setNameDraft(item.displayName);
-                }
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  event.currentTarget.blur();
-                } else if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  cancellingName.current = true;
-                  setNameDraft(item.displayName);
-                  closeButtonRef.current?.focus();
-                }
-              }}
-              aria-label="Item name"
             />
-            <button
-              type="button"
-              className="inspector-rename"
-              aria-label="Edit item name"
-              onClick={() => nameInputRef.current?.focus()}
-            >
-              <Pencil size={15} aria-hidden="true" />
-            </button>
           </div>
-          <OrganatoSelect
-            className={`plain-select status-${status}`}
-            ariaLabel="Status"
-            options={statusOptions
-              .filter((value) => item.kind !== "todo" || value !== "submitted")
-              .map((value) => ({
-                value,
-                label: value.replaceAll("_", " "),
-              }))}
-            value={item.workingStatus}
-            onChange={(value) =>
-              dispatch({
-                type: "patchItem",
-                id: item.id,
-                patch: {
-                  workingStatus: value as typeof item.workingStatus,
-                },
-              })
-            }
-          />
           <InspectorDeadline
             key={item.id}
             item={item}
@@ -1217,6 +1164,7 @@ export function Inspector() {
               </small>
             </div>
           ) : null}
+          <SubtaskSection item={item} />
           <section className="inspector-section">
             <h2>Notes</h2>
             <textarea
@@ -1329,7 +1277,6 @@ export function Inspector() {
               </div>
             ) : null}
           </dl>
-          <SubtaskSection item={item} />
           <section className="inspector-section">
             <h2>Attachments</h2>
             {item.attachments.length ? (
@@ -1431,14 +1378,14 @@ export function Inspector() {
                     setAddingLink(true);
                   }}
                 >
-                  + Add a secure link
+                  Add link
                 </button>
                 <button
                   className="text-button"
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  {uploading ? "Uploading…" : "+ Upload PDF / Word"}
+                  {uploading ? "Uploading…" : "Upload file"}
                 </button>
                 <input
                   ref={fileInputRef}
@@ -1454,43 +1401,6 @@ export function Inspector() {
                 />
               </div>
             )}
-          </section>
-          <section className="toggle-lines" aria-label="Automation">
-            <label>
-              <span>
-                <CalendarDays size={15} /> Google Calendar
-              </span>
-              <input
-                type="checkbox"
-                checked={item.calendarEnabled}
-                onChange={(event) =>
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: {
-                      calendarEnabled: event.target.checked,
-                      calendarSyncState: event.target.checked
-                        ? "pending"
-                        : "suppressed",
-                    },
-                  })
-                }
-              />
-            </label>
-            <label>
-              <span>✉ Email reminders</span>
-              <input
-                type="checkbox"
-                checked={item.remindersEnabled}
-                onChange={(event) =>
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: { remindersEnabled: event.target.checked },
-                  })
-                }
-              />
-            </label>
           </section>
           <details className="inspector-section activity">
             <summary>
@@ -1509,11 +1419,50 @@ export function Inspector() {
               </div>
             ))}
           </details>
-          <LinksSection item={item} />
-          <section className="inspector-section" aria-label="Planning">
-            <h2>Planning</h2>
+          <details className="inspector-section activity inspector-planning">
+            <summary>
+              <h2>Planning and reminders</h2>
+            </summary>
             <EffortInput item={item} />
-          </section>
+            <section className="toggle-lines" aria-label="Automation">
+              <label>
+                <span>
+                  <CalendarDays size={15} /> Google Calendar
+                </span>
+                <input
+                  type="checkbox"
+                  checked={item.calendarEnabled}
+                  onChange={(event) =>
+                    dispatch({
+                      type: "patchItem",
+                      id: item.id,
+                      patch: {
+                        calendarEnabled: event.target.checked,
+                        calendarSyncState: event.target.checked
+                          ? "pending"
+                          : "suppressed",
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label>
+                <span>✉ Email reminders</span>
+                <input
+                  type="checkbox"
+                  checked={item.remindersEnabled}
+                  onChange={(event) =>
+                    dispatch({
+                      type: "patchItem",
+                      id: item.id,
+                      patch: { remindersEnabled: event.target.checked },
+                    })
+                  }
+                />
+              </label>
+            </section>
+            <LinksSection item={item} />
+          </details>
         </div>
       </aside>
     </div>

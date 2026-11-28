@@ -1,5 +1,5 @@
 import { prefetchRoute, warmSidebarRoutes } from "../lib/routeModules";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   CalendarDays,
   CheckSquare2,
@@ -9,7 +9,12 @@ import {
   Settings,
 } from "lucide-react";
 import type { IntegrationHealth } from "@organato/domain";
-import { NavLink, type NavLinkRenderProps } from "react-router-dom";
+import {
+  NavLink,
+  useLocation,
+  useNavigationType,
+  type NavLinkRenderProps,
+} from "react-router-dom";
 import {
   useOrganatoActions,
   useOrganatoUi,
@@ -78,6 +83,19 @@ export function getShellSyncStatus(
 
 export function AppShell({ children }: { children: ReactNode }) {
   useEffect(warmSidebarRoutes, []);
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const destination = pathname.split("/")[1] ?? "";
+  const previousDestination = useRef(destination);
+  useLayoutEffect(() => {
+    if (
+      previousDestination.current !== destination &&
+      navigationType !== "POP"
+    ) {
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    }
+    previousDestination.current = destination;
+  }, [destination, navigationType]);
   const owner = useAuthOwner();
   const { integrations } = useOrganatoWorkspace();
   const { syncing, revalidating } = useOrganatoUi();

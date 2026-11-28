@@ -66,6 +66,8 @@ export function describeDeadline(
   const due = itemDeadline(item, settings.timezone);
   if (!due) return null;
   const { timezone } = settings;
+  const dateKey = localDateKey(due, timezone);
+  const currentKey = localDateKey(now, timezone);
   const overdue = visibleStatus(item, now, timezone) === "overdue";
   const relative =
     item.workingStatus === "completed" || item.workingStatus === "submitted"
@@ -81,10 +83,8 @@ export function describeDeadline(
   return {
     iso: due.toISOString(),
     date: calendarDate(true),
-    shortDate: calendarDate(
-      localDateKey(due, timezone).slice(0, 4) !==
-        localDateKey(now, timezone).slice(0, 4),
-    ),
+    shortDate: calendarDate(dateKey.slice(0, 4) !== currentKey.slice(0, 4)),
+    isToday: dateKey === currentKey,
     time: item.dueHasExplicitTime ? deadlineTime(due, settings) : null,
     relative,
     overdue,

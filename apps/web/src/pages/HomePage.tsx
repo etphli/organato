@@ -490,7 +490,7 @@ function HomeTodoList({
           {items.some(
             (item) => item.kind === "todo" && attentionIds.has(item.id),
           )
-            ? "Upcoming and undated to-dos"
+            ? "Other to-dos"
             : "To-dos"}
         </h2>
         <Link to="/todo">All to-dos</Link>
@@ -569,8 +569,7 @@ function UpcomingList({
           ? [{ item, due }]
           : [];
       })
-      .sort((a, b) => a.due.getTime() - b.due.getTime())
-      .slice(0, limit);
+      .sort((a, b) => a.due.getTime() - b.due.getTime());
     const byDay = new Map<string, typeof upcoming>();
     for (const entry of upcoming) {
       const key = localDateKey(entry.due, settings.timezone);
@@ -579,10 +578,11 @@ function UpcomingList({
       else byDay.set(key, [entry]);
     }
     return [...byDay];
-  }, [items, limit, settings.timezone, today]);
+  }, [items, settings.timezone, today]);
 
-  const preview = groups.slice(0, 3);
-  const visibleGroups = expanded ? groups : preview;
+  const previewDays = Math.min(3, limit);
+  const itemsPerDay = Math.max(1, Math.floor(limit / Math.max(1, previewDays)));
+  const visibleGroups = groups.slice(0, expanded ? limit : previewDays);
   return (
     <section className="upcoming-list" aria-labelledby="home-upcoming-title">
       <header>
@@ -597,40 +597,55 @@ function UpcomingList({
                 {format(dateFromKey(key), "EEE d MMM")}
               </time>
               <ul>
-                {entries.map(({ item, due }, entryIndex) => (
-                  <li
-                    className={
-                      emphasizeNext && groupIndex === 0 && entryIndex === 0
-                        ? "next-assignment"
-                        : undefined
-                    }
-                    key={item.id}
-                  >
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={() => dispatch({ type: "select", id: item.id })}
+                {entries
+                  .slice(0, itemsPerDay)
+                  .map(({ item, due }, entryIndex) => (
+                    <li
+                      className={
+                        emphasizeNext && groupIndex === 0 && entryIndex === 0
+                          ? "next-assignment"
+                          : undefined
+                      }
+                      key={item.id}
                     >
-                      <SubjectDot subjectId={item.subjectId} />
-                      <span>
-                        {item.displayName}
-                        <small>
-                          {subjectsById.get(item.subjectId ?? "")?.displayName}
-                        </small>
-                        {risks.has(item.id) ? (
-                          <small className="deadline-note">
-                            {risks.get(item.id)}
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() =>
+                          dispatch({ type: "select", id: item.id })
+                        }
+                      >
+                        <SubjectDot subjectId={item.subjectId} />
+                        <span>
+                          {item.displayName}
+                          <small>
+                            {
+                              subjectsById.get(item.subjectId ?? "")
+                                ?.displayName
+                            }
                           </small>
-                        ) : null}
-                      </span>
-                      <time dateTime={due.toISOString()}>
-                        {item.dueHasExplicitTime
-                          ? deadlineTime(due, settings)
-                          : "All day"}
-                      </time>
-                    </button>
+                          {risks.has(item.id) ? (
+                            <small className="deadline-note">
+                              {risks.get(item.id)}
+                            </small>
+                          ) : null}
+                        </span>
+                        <time dateTime={due.toISOString()}>
+                          {item.dueHasExplicitTime
+                            ? deadlineTime(due, settings)
+                            : "All day"}
+                        </time>
+                      </button>
+                    </li>
+                  ))}
+                {entries.length > itemsPerDay ? (
+                  <li className="upcoming-overflow">
+                    <Link to={`/calendar?date=${key}`}>
+                      {entries.length - itemsPerDay} more on{" "}
+                      {format(dateFromKey(key), "d MMM")}
+                    </Link>
                   </li>
-                ))}
+                ) : null}
               </ul>
             </li>
           ))}
@@ -641,7 +656,7 @@ function UpcomingList({
           <Link to="/assignments?new=1">Add an assignment</Link>
         </p>
       )}
-      {groups.length > preview.length ? (
+      {Math.min(groups.length, limit) > previewDays ? (
         <button
           className="text-button"
           aria-controls="home-upcoming-days"

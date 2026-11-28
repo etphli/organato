@@ -93,9 +93,6 @@ export function CalendarEvent({
       ) : (
         <span className="oc-event__copy">
           <span className="oc-event__primary">
-            {variant !== "agenda" && !isDeadline && !entry.isAllDay ? (
-              <time>{entry.timeLabel}</time>
-            ) : null}
             <strong>{entry.item.displayName}</strong>
           </span>
           {variant === "agenda" ? (
@@ -109,9 +106,13 @@ export function CalendarEvent({
                 .filter(Boolean)
                 .join(" · ")}
             </small>
-          ) : isDeadline ? (
+          ) : isDeadline || !entry.isAllDay ? (
             <small>
-              {entry.isAllDay ? "All day" : `Due ${entry.timeLabel}`}
+              {entry.visibleStatus === "submitted"
+                ? "Submitted"
+                : isDeadline && !entry.isAllDay
+                  ? `Due ${entry.timeLabel}`
+                  : entry.timeLabel}
             </small>
           ) : null}
         </span>

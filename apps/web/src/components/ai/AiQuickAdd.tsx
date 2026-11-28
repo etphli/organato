@@ -35,7 +35,7 @@ export function AiQuickAdd({
   variant?: "toolbar" | "embedded" | "palette";
   destination?: AiDestination;
   externalText?: string;
-  onSaved?: () => void;
+  onSaved?: (draft: AiTask) => void;
   ref?: Ref<AiQuickAddHandle>;
 }) {
   const { subjects, settings } = useOrganatoData();
@@ -253,7 +253,7 @@ export function AiQuickAdd({
                 clear();
                 setSaveError(null);
                 setExpanded(false);
-                onSaved?.();
+                onSaved?.(draft);
               }}
             >
               <div className="ai-review-heading">

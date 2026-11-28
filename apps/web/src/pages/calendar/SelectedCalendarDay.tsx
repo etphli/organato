@@ -62,7 +62,7 @@ export function SelectedCalendarDay({
     target.scrollIntoView?.({ block: "nearest" });
     target.focus({ preventScroll: true });
   }, [dateKey, timeJump]);
-  const showGroups = entries.length >= 4;
+  const showGroups = entries.length >= 4 || timeJump?.dateKey === dateKey;
   const visible = query.trim()
     ? entries.filter((entry) =>
         `${entry.item.displayName} ${entry.subject?.displayName ?? ""}`

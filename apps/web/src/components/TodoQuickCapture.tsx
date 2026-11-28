@@ -3,12 +3,19 @@ import { useOrganatoActions } from "../state/OrganatoProvider";
 import { AiQuickAdd } from "./ai/AiQuickAdd";
 import { useAiAvailable } from "./ai/useAiSuggestion";
 
-export function TodoQuickCapture() {
+export function TodoQuickCapture({
+  onCapture,
+}: {
+  onCapture?: (name: string) => void;
+}) {
   const { dispatch } = useOrganatoActions();
   const [name, setName] = useState("");
   const inputId = useId();
   const aiAvailable = useAiAvailable();
-  if (aiAvailable) return <AiQuickAdd variant="toolbar" />;
+  if (aiAvailable)
+    return (
+      <AiQuickAdd variant="toolbar" onSaved={({ name }) => onCapture?.(name)} />
+    );
   return (
     <section
       className="ai-creation ai-creation--toolbar"
@@ -22,6 +29,7 @@ export function TodoQuickCapture() {
         onSubmit={(event) => {
           event.preventDefault();
           if (!name.trim()) return;
+          onCapture?.(name.trim());
           dispatch({ type: "addTodo", name: name.trim() });
           setName("");
         }}

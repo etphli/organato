@@ -1315,6 +1315,7 @@
   }
 
   .oc-toolbar__right {
+    flex-wrap: wrap;
     gap: 4px;
     justify-content: end;
     min-width: 0;
@@ -1624,4 +1625,12 @@
   font-size: 0.8125rem;
   margin: 8px 0 2px;
   padding-top: 8px;
+}
+
+@media (max-width: 360px) {
+  .oc-toolbar__right {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin-inline-start: 0;
+  }
 }

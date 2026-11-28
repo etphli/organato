@@ -72,13 +72,31 @@ export default function CalendarPage() {
   const [todayJump, setTodayJump] = useState(0);
   const [searchReset, resetDaySearch] = useState(0);
   const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
-  const [newTodoHidden, setNewTodoHidden] = useState(false);
+  const [recentTodo, setRecentTodo] = useState<{
+    dateKey: string;
+    dueAt: string | null;
+  } | null>(null);
   const [pendingMove, setPendingMove] = useState<{
     entry: CalendarEntry;
     patch: ReturnType<typeof rescheduleEntry>;
   } | null>(null);
   const now = usePlannerClock();
   const todayDateKey = todayKey(settings.timezone, now);
+  const filters = preferences.filters;
+  const recentTodoStatus =
+    recentTodo &&
+    (recentTodo.dueAt
+      ? Date.parse(recentTodo.dueAt) < now.getTime()
+      : recentTodo.dateKey < todayDateKey)
+      ? "overdue"
+      : "active";
+  const newTodoHidden =
+    recentTodo?.dateKey === preferences.selectedDateKey &&
+    (filters.type === "assignment" ||
+      filters.subjectIds.length > 0 ||
+      filters.priorities.length > 0 ||
+      (filters.statuses.length > 0 &&
+        !filters.statuses.includes(recentTodoStatus)));
   const entries = useMemo(
     () =>
       buildCalendarEntries(
@@ -176,7 +194,6 @@ export default function CalendarPage() {
     [dispatch, settings.timezone],
   );
   const clearFilters = useCallback(() => {
-    setNewTodoHidden(false);
     setPreferences((current) => ({
       ...current,
       filters: defaultCalendarFilters,
@@ -326,17 +343,7 @@ export default function CalendarPage() {
             const dueAt = time
               ? localDateTimeToIso(dateKey, time, settings.timezone)
               : null;
-            const overdue = dueAt
-              ? Date.parse(dueAt) < Date.now()
-              : dateKey < todayDateKey;
-            const filters = preferences.filters;
-            setNewTodoHidden(
-              filters.type === "assignment" ||
-                filters.subjectIds.length > 0 ||
-                filters.priorities.length > 0 ||
-                (filters.statuses.length > 0 &&
-                  !filters.statuses.includes(overdue ? "overdue" : "active")),
-            );
+            setRecentTodo({ dateKey, dueAt });
             dispatch(
               time
                 ? {

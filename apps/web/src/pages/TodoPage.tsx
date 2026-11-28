@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Flag, Repeat2 } from "lucide-react";
+import { Check, ChevronRight, Flag, Pin, Repeat2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -39,29 +39,48 @@ function loadShowCompletedPreference(): boolean {
   }
 }
 
-const todoGroups = [
-  "Due today",
-  "Overdue",
-  "Upcoming",
-  "No due date",
-  "Completed",
-] as const;
+const todoGroups = {
+  today: "Due today",
+  overdue: "Overdue",
+  upcoming: "Upcoming",
+  undated: "No due date",
+  completed: "Completed",
+} as const;
 
-function todoGroup(todo: OrganatoItem, now: Date, timezone: string) {
-  if (todo.workingStatus === "completed") return 4;
-  if (visibleStatus(todo, now, timezone) === "overdue") return 1;
+type TodoGroup = keyof typeof todoGroups;
+const todoGroupOrder = Object.keys(todoGroups) as TodoGroup[];
+
+function todoGroup(todo: OrganatoItem, now: Date, timezone: string): TodoGroup {
+  if (todo.workingStatus === "completed") return "completed";
+  if (visibleStatus(todo, now, timezone) === "overdue") return "overdue";
   const due = itemDeadline(todo, timezone);
-  if (!due) return 3;
-  return localDateKey(due, timezone) === localDateKey(now, timezone) ? 0 : 2;
+  if (!due) return "undated";
+  return localDateKey(due, timezone) === localDateKey(now, timezone)
+    ? "today"
+    : "upcoming";
 }
 
 export default function TodoPage() {
   const { items, subjects, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const [pageIndex, setPageIndex] = useState(0);
-  const [selectedGroup, setSelectedGroup] = useState<number | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<TodoGroup | null>(null);
   const now = usePlannerClock();
   const listRef = useRef<HTMLElement>(null);
+  const pendingCapture = useRef<{
+    name: string;
+    existingIds: Set<string>;
+  } | null>(null);
+  const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const watchCapture = useCallback(
+    (name: string) => {
+      pendingCapture.current = {
+        name,
+        existingIds: new Set(items.map(({ id }) => id)),
+      };
+    },
+    [items],
+  );
   const [showCompleted, setShowCompleted] = useState(
     loadShowCompletedPreference,
   );
@@ -80,7 +99,10 @@ export default function TodoPage() {
       .map((todo) => ({ todo, group: todoGroup(todo, now, settings.timezone) }))
       .toSorted(
         (first, second) =>
-          first.group - second.group || compare(first.todo, second.todo),
+          todoGroupOrder.indexOf(first.group) -
+            todoGroupOrder.indexOf(second.group) ||
+          Number(second.todo.pinned) - Number(first.todo.pinned) ||
+          compare(first.todo, second.todo),
       );
   }, [items, now, settings.timezone, showCompleted]);
   const activeCount = useMemo(
@@ -100,16 +122,45 @@ export default function TodoPage() {
       item.workingStatus === "completed",
   ).length;
   const hasTodos = activeCount + completedCount > 0;
-  const groups = todoGroups
-    .map((label, index) => ({
-      label,
-      index,
-      count: todos.filter(({ group }) => group === index).length,
+  const groups = todoGroupOrder
+    .map((key) => ({
+      label: todoGroups[key],
+      key,
+      count: todos.filter(({ group }) => group === key).length,
     }))
     .filter(({ count }) => count > 0);
-  const activeGroup = groups.some(({ index }) => index === selectedGroup)
+  const activeGroup = groups.some(({ key }) => key === selectedGroup)
     ? selectedGroup
     : null;
+  useEffect(() => {
+    const capture = pendingCapture.current;
+    if (!capture) return;
+    const created = todos.find(
+      ({ todo }) =>
+        todo.displayName === capture.name && !capture.existingIds.has(todo.id),
+    );
+    if (!created) return;
+    pendingCapture.current = null;
+    const nextGroup = activeGroup === null ? null : created.group;
+    const nextList =
+      nextGroup === null
+        ? todos
+        : todos.filter(({ group }) => group === nextGroup);
+    const position = nextList.findIndex(
+      ({ todo }) => todo.id === created.todo.id,
+    );
+    setSelectedGroup(nextGroup);
+    setPageIndex(Math.floor(position / todoPageSize));
+    setFocusTaskId(created.todo.id);
+  }, [activeGroup, todos]);
+  useEffect(() => {
+    if (!focusTaskId) return;
+    const target = document.getElementById(`todo-title-${focusTaskId}`);
+    if (!target) return;
+    setFocusTaskId(null);
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: "nearest" });
+  }, [focusTaskId, pageIndex]);
   const filteredTodos =
     activeGroup === null
       ? todos
@@ -135,6 +186,7 @@ export default function TodoPage() {
   };
   const createFromDialog = useCallback(
     (item: NewTodoItem) => {
+      watchCapture(item.name);
       dispatch({
         type: "addTodo",
         name: item.name,
@@ -149,13 +201,18 @@ export default function TodoPage() {
       });
       setPageIndex(0);
     },
-    [dispatch],
+    [dispatch, watchCapture],
   );
+  const movePage = (page: number) => {
+    setPageIndex(page);
+    listRef.current?.focus({ preventScroll: true });
+    listRef.current?.scrollIntoView?.({ block: "start" });
+  };
   return (
     <div className="page todo-page">
       <PageHeader
         title="To-do"
-        creation={<TodoQuickCapture />}
+        creation={<TodoQuickCapture onCapture={watchCapture} />}
         meta={`${activeCount} active${showCompleted && completedCount ? ` · ${completedCount} completed` : ""}`}
         actions={
           <CreateTodoControl
@@ -202,13 +259,13 @@ export default function TodoPage() {
             >
               All
             </button>
-            {groups.map(({ label, index, count }) => (
+            {groups.map(({ label, key, count }) => (
               <button
                 type="button"
-                key={index}
-                aria-pressed={activeGroup === index}
+                key={key}
+                aria-pressed={activeGroup === key}
                 onClick={() => {
-                  setSelectedGroup(index);
+                  setSelectedGroup(key);
                   setPageIndex(0);
                 }}
               >
@@ -220,7 +277,7 @@ export default function TodoPage() {
         {showCompleted && !completedCount && activeCount ? (
           <p className="empty-line">No completed to-dos yet.</p>
         ) : null}
-        {groups.map(({ label, index: group, count }) => {
+        {groups.map(({ label, key: group, count }) => {
           const rows = visibleTodos.filter((record) => record.group === group);
           if (!rows.length) return null;
           return (
@@ -278,10 +335,14 @@ export default function TodoPage() {
                       <div className="todo-task">
                         <button
                           className="todo-name"
+                          id={`todo-title-${todo.id}`}
                           type="button"
                           aria-haspopup="dialog"
                           onClick={() => openItem(todo.id)}
                         >
+                          {todo.pinned ? (
+                            <Pin size={14} aria-label="Pinned" />
+                          ) : null}
                           <span>{todo.displayName}</span>
                           <ChevronRight size={14} aria-hidden="true" />
                         </button>
@@ -393,16 +454,14 @@ export default function TodoPage() {
           <button
             type="button"
             disabled={pageIndex === 0}
-            onClick={() => setPageIndex((current) => Math.max(0, current - 1))}
+            onClick={() => movePage(pageIndex - 1)}
           >
             Previous
           </button>
           <button
             type="button"
             disabled={pageIndex >= pageCount - 1}
-            onClick={() =>
-              setPageIndex((current) => Math.min(pageCount - 1, current + 1))
-            }
+            onClick={() => movePage(pageIndex + 1)}
           >
             Next
           </button>

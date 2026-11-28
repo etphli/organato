@@ -1051,159 +1051,6 @@ input[type="checkbox"]:disabled {
   padding: 0 9px;
 }
 
-.database-table-wrap {
-  overflow-x: auto;
-}
-
-.database-table {
-  border-collapse: collapse;
-  table-layout: fixed;
-  width: 100%;
-}
-
-.database-table th {
-  border-bottom: 1px solid var(--border-strong);
-  color: var(--secondary);
-  font-size: 0.67rem;
-  font-weight: 450;
-  height: 43px;
-  padding: 0 10px;
-  position: relative;
-  text-align: left;
-}
-
-.database-table th:hover {
-  color: var(--text);
-}
-
-.database-table td {
-  border-bottom: 1px solid var(--border);
-  color: var(--secondary);
-  font-size: 0.76rem;
-  height: 51px;
-  overflow: hidden;
-  padding: 0 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.database-table tbody tr {
-  position: relative;
-  transition: background var(--motion);
-}
-
-.database-table tbody tr:hover {
-  background: color-mix(in srgb, var(--surface-hover) 54%, transparent);
-}
-
-.database-table tbody tr:has(.row-menu:focus-visible) {
-  background: var(--surface-active);
-  box-shadow: inset 2px 0 var(--focus-ring);
-}
-
-.database-table tbody tr:focus-visible {
-  background: var(--surface-active);
-  box-shadow: inset 2px 0 var(--focus-ring);
-  outline: 0;
-}
-
-.database-table .column-name {
-  width: 30%;
-}
-
-.database-table .column-select {
-  padding-left: 6px;
-  padding-right: 0;
-  width: 34px;
-}
-
-.database-table .column-due {
-  width: 15%;
-}
-
-.database-table .column-days {
-  width: 13%;
-}
-
-.database-table .column-subject {
-  width: 12%;
-}
-
-.database-table .column-priority,
-.database-table .column-status {
-  width: 13%;
-}
-
-.database-table .column-actions {
-  padding: 0;
-  width: 32px;
-}
-
-.database-table.sticky-name .column-name {
-  background: var(--bg);
-  left: 0;
-  position: sticky;
-  z-index: 2;
-}
-
-.column-resizer {
-  bottom: 8px;
-  cursor: col-resize;
-  position: absolute;
-  right: 0;
-  top: 8px;
-  width: 4px;
-}
-
-.column-resizer:hover,
-.column-resizer.active {
-  background: var(--focus);
-  opacity: 0.55;
-}
-
-.work-name {
-  align-items: center;
-  color: var(--text);
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-}
-
-.work-name strong {
-  font-weight: 480;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.work-name small {
-  color: var(--muted);
-}
-
-.work-source-link {
-  color: var(--muted);
-  display: inline-flex;
-  flex-shrink: 0;
-  padding: 4px;
-}
-
-.work-source-link:hover {
-  color: var(--text);
-}
-
-.date-cell {
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  font-variant-numeric: tabular-nums;
-}
-
-.date-cell small {
-  color: var(--secondary);
-  font-size: 0.65rem;
-  margin-top: 2px;
-}
-
 .inline-select,
 .property-list select,
 .property-list input,
@@ -1886,17 +1733,25 @@ kbd {
   min-width: 0;
 }
 
+.inspector-title h2,
 .inspector-title textarea {
-  background: transparent;
-  border: 0;
+  flex: 1;
   font-family: ui-serif, Georgia, serif;
   font-size: 1.5rem;
   font-weight: 620;
   line-height: 1.2;
+  margin: 0;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspector-title textarea {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
   field-sizing: content;
   min-height: 2.25em;
-  padding: 6px 0;
+  padding: 6px;
   resize: none;
   width: 100%;
 }
@@ -1912,6 +1767,19 @@ kbd {
 
 .inspector-title textarea:is(:hover, :focus) {
   background: var(--surface-hover);
+}
+
+.inspector-status {
+  align-items: center;
+  color: var(--secondary);
+  display: flex;
+  font-size: 0.875rem;
+  gap: 8px;
+  margin: 0 0 7px;
+}
+
+.inspector-status .plain-select {
+  margin: 0;
 }
 
 .inspector-scroll {
@@ -2365,20 +2233,8 @@ details.inspector-section > summary::marker {
   display: none;
 }
 
-[data-density="compact"] .database-table th,
-[data-density="compact"] .database-table td {
-  padding-bottom: 7px;
-  padding-top: 7px;
-}
-
 [data-density="compact"] .page-header {
   margin-bottom: 12px;
-}
-
-[data-density="comfortable"] .database-table th,
-[data-density="comfortable"] .database-table td {
-  padding-bottom: 12px;
-  padding-top: 12px;
 }
 
 .page-loading {
@@ -2453,10 +2309,6 @@ details.inspector-section > summary::marker {
   .account-link {
     display: flex;
     justify-content: center;
-  }
-
-  .database-table {
-    min-width: 900px;
   }
 }
 
@@ -2624,10 +2476,6 @@ details.inspector-section > summary::marker {
 
   .inspector {
     width: 100vw;
-  }
-
-  .inspector-title textarea {
-    width: calc(100vw - 95px);
   }
 
   .overlay {

@@ -80,6 +80,9 @@ describe("Inspector planning sections", () => {
         </OrganatoProvider>
       </MemoryRouter>,
     );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit item name" }),
+    );
     const name = await screen.findByRole("textbox", { name: "Item name" });
     act(() => name.focus());
     act(() => update?.());
@@ -89,6 +92,10 @@ describe("Inspector planning sections", () => {
     expect(name).toHaveValue("My unsaved name");
     expect(name).toHaveFocus();
     act(() => selectNext?.());
+    expect(
+      screen.getByRole("heading", { name: next.displayName }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Edit item name" }));
     expect(screen.getByRole("textbox", { name: "Item name" })).toHaveValue(
       next.displayName,
     );

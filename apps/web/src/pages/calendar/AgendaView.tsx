@@ -32,12 +32,28 @@ export function AgendaView({
 }) {
   const selectedHeading = useRef<HTMLButtonElement>(null);
   const previousTodayJump = useRef(todayJump);
+  const entered = useRef(false);
   useLayoutEffect(() => {
-    if (previousTodayJump.current === todayJump) return;
+    const opening = !entered.current;
+    entered.current = true;
+    const todayRequested = previousTodayJump.current !== todayJump;
     previousTodayJump.current = todayJump;
-    selectedHeading.current?.focus({ preventScroll: true });
-    selectedHeading.current?.scrollIntoView?.({ block: "nearest" });
-  }, [todayJump, selectedDateKey]);
+    const heading = selectedHeading.current;
+    if (
+      !heading ||
+      (!todayRequested && !(opening && selectedDateKey !== todayDateKey))
+    )
+      return;
+    const bounds = heading.getBoundingClientRect();
+    if (
+      bounds.top >= 0 &&
+      bounds.bottom <= window.innerHeight &&
+      !todayRequested
+    )
+      return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView?.({ block: "nearest" });
+  }, [todayJump, selectedDateKey, todayDateKey]);
   const monthKey = anchorKey.slice(0, 7);
   const monthEntries = entries.filter((entry) =>
     entry.dateKey.startsWith(monthKey),
@@ -134,7 +150,12 @@ export function AgendaView({
           className="oc-agenda-earlier"
           open={selectedDateKey < todayDateKey || undefined}
         >
-          <summary>Earlier this month</summary>
+          <summary>
+            Earlier this month{" "}
+            <small>
+              {earlier.length} {earlier.length === 1 ? "day" : "days"}
+            </small>
+          </summary>
           {earlier.map(renderDay)}
         </details>
       ) : null}

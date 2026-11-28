@@ -1,0 +1,563 @@
+.view-picker {
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  max-width: 132px;
+  min-height: var(--control-height);
+  padding-left: 9px;
+}
+
+.view-picker:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.work-deadline-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.work-deadline-views button {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  display: inline-flex;
+  font-size: 0.875rem;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+.work-deadline-views button:hover,
+.work-deadline-views button[aria-pressed="true"] {
+  background: var(--surface-active);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.work-deadline-views strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.work-deadline-views .danger-text {
+  color: var(--danger);
+}
+
+.work-due-today {
+  color: var(--focus);
+  font-weight: 600;
+}
+
+.work-view-controls {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding-bottom: 8px;
+}
+
+.work-view-controls .view-picker {
+  border-color: var(--border-strong);
+  min-width: min(10em, 100%);
+}
+
+.work-view-options {
+  position: relative;
+}
+
+.work-view-options > summary {
+  align-items: center;
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  cursor: pointer;
+  display: flex;
+  font-size: 0.875rem;
+  gap: 6px;
+  list-style: none;
+  min-height: var(--control-height);
+  padding: 0 9px;
+}
+
+.work-view-options > summary::-webkit-details-marker {
+  display: none;
+}
+
+.work-view-options > summary:hover,
+.work-view-options[open] > summary {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.work-options-panel {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+  display: grid;
+  min-width: 190px;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: var(--z-popover);
+}
+
+.work-options-panel > button {
+  align-items: center;
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  display: flex;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 9px;
+  text-align: left;
+}
+
+.work-options-panel > button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+@media (max-width: 760px) {
+  .work-view-controls {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .work-view-controls > .organato-select {
+    min-width: 0;
+  }
+
+  .work-view-controls .organato-select__trigger.view-picker {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .work-view-controls > button,
+  .work-view-options {
+    flex-shrink: 0;
+  }
+
+  .work-view-options {
+    margin-left: auto;
+  }
+
+  .work-view-options > summary {
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .work-options-label {
+    display: none;
+  }
+
+  .work-options-panel {
+    right: 0;
+  }
+}
+
+.work-filter-button[aria-expanded="true"],
+.work-filter-button:hover {
+  background: var(--surface-hover);
+}
+
+.work-empty {
+  color: var(--secondary);
+  padding: 24px 0;
+}
+
+.work-empty p {
+  margin: 0 0 8px;
+}
+
+.work-empty .text-button {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.work-select-mode,
+.work-options-panel > .work-start-selecting {
+  display: none;
+}
+
+.database-table-wrap {
+  overflow-x: auto;
+}
+
+.database-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.database-table th {
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  height: 44px;
+  padding: 0 10px;
+  position: relative;
+  text-align: left;
+}
+
+.database-table th:hover {
+  color: var(--text);
+}
+
+.database-table td {
+  border-bottom: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: 0.875rem;
+  height: 50px;
+  overflow: hidden;
+  padding: 0 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.database-table tbody tr {
+  position: relative;
+  transition: background var(--motion);
+}
+
+.database-table tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-hover) 54%, transparent);
+}
+
+.database-table tbody tr:has(.row-menu:focus-visible) {
+  background: var(--surface-active);
+  box-shadow: inset 2px 0 var(--focus-ring);
+}
+
+.database-table tbody tr:focus-visible {
+  background: var(--surface-active);
+  box-shadow: inset 2px 0 var(--focus-ring);
+  outline: 0;
+}
+
+.database-table .column-name {
+  width: 30%;
+}
+
+.database-table .column-select {
+  padding-left: 6px;
+  padding-right: 0;
+  width: 34px;
+}
+
+.database-table .column-due {
+  width: 15%;
+}
+
+.database-table .column-days {
+  width: 13%;
+}
+
+.database-table .column-subject {
+  width: 12%;
+}
+
+.database-table .column-priority,
+.database-table .column-status {
+  width: 13%;
+}
+
+.database-table .column-actions {
+  padding: 0;
+  width: 32px;
+}
+
+.database-table.sticky-name .column-name {
+  background: var(--bg);
+  left: 0;
+  position: sticky;
+  z-index: 2;
+}
+
+.column-resizer {
+  bottom: 8px;
+  cursor: col-resize;
+  position: absolute;
+  right: 0;
+  top: 8px;
+  width: 4px;
+}
+
+.column-resizer:hover,
+.column-resizer.active {
+  background: var(--focus);
+  opacity: 0.55;
+}
+
+.work-name {
+  align-items: center;
+  color: var(--text);
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.work-source-link {
+  color: var(--muted);
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.work-source-link:hover {
+  color: var(--text);
+}
+
+.date-cell {
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-cell small {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  margin-top: 2px;
+}
+
+.column-sort-button {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  gap: 3px;
+  min-height: 30px;
+  padding: 0 4px;
+  text-align: left;
+}
+
+.column-sort-button:hover {
+  color: var(--text);
+}
+
+.database-table .work-compact {
+  display: none;
+}
+
+.database-table .inline-select {
+  background: transparent;
+  border-color: transparent;
+  color: inherit;
+}
+
+.database-table .inline-select:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.work-name .work-title {
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.work-name .work-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.work-name small {
+  color: var(--muted);
+  align-items: center;
+  display: inline-flex;
+}
+
+.database-table .row-menu {
+  opacity: 0.7;
+}
+
+.database-table tr:hover .row-menu,
+.database-table tr:focus-within .row-menu {
+  opacity: 1;
+}
+
+/* Let each deadline and assignment title keep its full meaning in the table. */
+.work-page .column-days > span,
+.work-page .date-cell {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.work-page > .list-pagination {
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+[data-density="compact"] .database-table th,
+[data-density="compact"] .database-table td {
+  padding-bottom: 7px;
+  padding-top: 7px;
+}
+
+[data-density="comfortable"] .database-table th,
+[data-density="comfortable"] .database-table td {
+  padding-bottom: 12px;
+  padding-top: 12px;
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  .database-table {
+    min-width: 790px;
+  }
+}
+
+@media (max-width: 900px) {
+  .database-table-wrap {
+    overflow: visible;
+  }
+
+  .database-table,
+  .database-table tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .database-table thead,
+  .database-table
+    :is(
+      .column-due,
+      .column-days,
+      .column-subject,
+      .column-priority,
+      .column-status
+    ) {
+    display: none;
+  }
+
+  .database-table tr {
+    align-items: start;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    gap: 3px 8px;
+    grid-template-columns: 22px minmax(0, 1fr) 44px;
+    padding: 8px 3px;
+  }
+
+  :root[data-density] .database-table td,
+  .database-table td {
+    border: 0;
+    font-size: 0.875rem;
+    height: auto;
+    margin: 0;
+    min-width: 0;
+    overflow: visible;
+    padding: 0;
+    white-space: normal;
+    width: auto;
+  }
+
+  .database-table .column-select {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 8px;
+  }
+
+  .database-table .column-name,
+  .database-table.sticky-name .column-name {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    position: static;
+  }
+
+  .work-select-mode:not([hidden]) {
+    display: inline-flex;
+  }
+
+  .work-options-panel > .work-start-selecting {
+    display: flex;
+  }
+
+  .work-view-controls:has(.work-select-mode:not([hidden])) .work-sort-button {
+    display: none;
+  }
+
+  .database-table:not(.is-selecting) .column-select {
+    display: none;
+  }
+
+  .database-table:not(.is-selecting) .column-name {
+    grid-column: 1 / 3;
+  }
+
+  .database-table:not(.is-selecting) .work-compact {
+    grid-column: 1 / -1;
+    padding-left: 16px;
+  }
+
+  .database-table .column-actions {
+    grid-column: 3;
+    grid-row: 1;
+    position: static;
+  }
+
+  .database-table .row-menu {
+    min-height: 44px;
+    min-width: 44px;
+    opacity: 1;
+  }
+
+  .database-table .work-source-link {
+    display: none;
+  }
+
+  .database-table .work-compact {
+    color: var(--secondary);
+    display: block;
+    grid-column: 2 / -1;
+    grid-row: 2;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+
+  .work-compact > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 9px;
+  }
+
+  .work-compact > div:empty {
+    display: none;
+  }
+
+  .work-compact-deadline {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .work-compact-context {
+    margin-top: 4px;
+  }
+
+  .work-compact-context > span + span::before {
+    color: var(--muted);
+    content: "·";
+    margin-inline-end: 8px;
+  }
+}

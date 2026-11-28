@@ -1,5 +1,4 @@
 import {
-  createColumnHelper,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
@@ -9,26 +8,20 @@ import {
   type PaginationState,
   type RowSelectionState,
   type SortingState,
+  type VisibilityState,
 } from "@tanstack/react-table";
 import {
-  Archive,
   Columns3,
   Eye,
   EyeOff,
-  ExternalLink,
   Filter,
-  GitCompareArrows,
   Link2,
   MoreHorizontal,
   Pin,
-  Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  itemDeadline,
-  localDateKey,
-  visibleStatus,
   type OrganatoItem,
   type SavedView,
   type WorkspaceSettings,
@@ -36,30 +29,26 @@ import {
 import { describeDeadline } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
-import {
-  OrganatoActionMenu,
-  OrganatoSelect,
-} from "../components/OrganatoControls";
-import { SubjectDot } from "../components/SubjectDot";
+import { OrganatoSelect } from "../components/OrganatoControls";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { CreateWorkControl, type NewWorkItem } from "./CreateWorkForm";
 import { DeleteWorkDialog } from "./DeleteWorkDialog";
+import {
+  assignmentScopeFilters,
+  assignmentViewOptions,
+  buildAssignmentView,
+} from "./assignmentViews";
 
-const columnHelper = createColumnHelper<OrganatoItem>();
+import {
+  deadlineEmphasis,
+  priorityOptions,
+  statusOptions,
+} from "./assignmentPresentation";
+import { useAssignmentColumns } from "./useAssignmentColumns";
+
+import "./assignments.css";
+
 const defaultPageSize = 50;
-const priorityOptions = [
-  { value: "", label: "—" },
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-  { value: "urgent", label: "Urgent" },
-];
-const statusOptions = [
-  { value: "not_started", label: "Not started" },
-  { value: "in_progress", label: "In progress" },
-  { value: "submitted", label: "Submitted" },
-  { value: "completed", label: "Completed" },
-];
 const assignmentsShowCompletedKey = "organato-assignments-show-completed-v1";
 function loadShowCompletedPreference(): boolean {
   try {
@@ -111,7 +100,7 @@ function CompactAssignmentDetails({
   )?.label;
   return (
     <td className="work-compact">
-      <div>
+      <div className="work-compact-deadline">
         {visibleColumns.has("due") ? (
           <span>
             {deadline ? (
@@ -125,12 +114,12 @@ function CompactAssignmentDetails({
           </span>
         ) : null}
         {visibleColumns.has("days") && deadline?.relative ? (
-          <span className={deadline.overdue ? "danger-text" : undefined}>
+          <span className={deadlineEmphasis(deadline)}>
             {deadline.relative}
           </span>
         ) : null}
       </div>
-      <div>
+      <div className="work-compact-context">
         {visibleColumns.has("subject") && subject ? (
           <span>{subject}</span>
         ) : null}
@@ -145,53 +134,6 @@ function CompactAssignmentDetails({
       </div>
     </td>
   );
-}
-
-function matchesSavedAssignment(
-  item: OrganatoItem,
-  filters: SavedView["filters"] | undefined,
-  status: ReturnType<typeof visibleStatus>,
-  now: Date,
-  timezone: string,
-) {
-  if (!filters) return true;
-  if (filters.statuses?.length && !filters.statuses.includes(status))
-    return false;
-  if (filters.kinds?.length && !filters.kinds.includes(item.kind)) return false;
-  if (
-    filters.classifications?.length &&
-    !filters.classifications.includes(item.classification)
-  )
-    return false;
-  if (filters.sources?.length && !filters.sources.includes(item.sourceType))
-    return false;
-  if (
-    filters.subjectIds?.length &&
-    (!item.subjectId || !filters.subjectIds.includes(item.subjectId))
-  )
-    return false;
-  const deadline = itemDeadline(item, timezone);
-  switch (filters.due) {
-    case "overdue":
-      return status === "overdue";
-    case "unscheduled":
-      return deadline === null;
-    case "today":
-      return (
-        deadline !== null &&
-        localDateKey(deadline, timezone) === localDateKey(now, timezone)
-      );
-    case "this_week":
-      return (
-        (Boolean(filters.statuses?.length) ||
-          (status !== "submitted" && status !== "completed")) &&
-        deadline !== null &&
-        deadline.getTime() >= now.getTime() &&
-        deadline.getTime() <= now.getTime() + 7 * 86_400_000
-      );
-    default:
-      return true;
-  }
 }
 
 export default function WorkPage() {
@@ -212,6 +154,7 @@ export default function WorkPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [showColumns, setShowColumns] = useState(false);
   const [showSort, setShowSort] = useState(false);
+  const [showSaveView, setShowSaveView] = useState(false);
   const [showCompleted, setShowCompleted] = useState(() =>
     loadShowCompletedPreference(),
   );
@@ -226,6 +169,21 @@ export default function WorkPage() {
   );
   const viewOptionsRef = useRef<HTMLDetailsElement>(null);
   const listControlsRef = useRef<HTMLDivElement>(null);
+  const builtInColumns = useRef<VisibilityState>({});
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      const options = viewOptionsRef.current;
+      if (
+        options?.open &&
+        event.target instanceof Node &&
+        !options.contains(event.target)
+      ) {
+        options.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
   const itemNoun = "assignment";
   const now = usePlannerClock();
   // Filtering to a smaller set must not strand the table on an empty page.
@@ -246,6 +204,7 @@ export default function WorkPage() {
       ),
     [views],
   );
+  const pinnedViews = pageViews.filter((view) => view.isDefault);
   const createWork = useCallback(
     (item: NewWorkItem) => {
       dispatch({ type: "addWork", ...item });
@@ -262,275 +221,40 @@ export default function WorkPage() {
   );
   const viewOptions = useMemo(
     () => [
-      { value: "active", label: "Active assignments", triggerLabel: "Active" },
-      {
-        value: "all",
-        label: "All assignments",
-        triggerLabel: "All",
-      },
-      ...views
-        .filter(
-          (view) => view.page === "assignments" || view.page === "checkpoints",
-        )
+      ...assignmentViewOptions,
+      ...pageViews
+        .toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault))
         .map((view) => ({ value: view.id, label: view.name })),
     ],
-    [views],
+    [pageViews],
   );
   const activeSavedView = pageViews.find(({ id }) => id === activeView);
-  const data = useMemo(
+  const assignments = useMemo(
+    () => items.filter((item) => item.kind === "work" && !item.archivedAt),
+    [items],
+  );
+  const scope = useMemo(
     () =>
-      items.filter((item) => {
-        if (item.kind !== "work" || item.archivedAt) return false;
-        if (priorityFilter && item.priority !== priorityFilter) return false;
-        const status = visibleStatus(item, now, settings.timezone);
-        if (activeView !== "all" && !activeSavedView) {
-          if (status === "completed" && !showCompleted) return false;
-          if (status === "submitted" && !settings.showSubmittedActive)
-            return false;
-        }
-        return matchesSavedAssignment(
-          item,
-          activeSavedView?.filters,
-          status,
-          now,
-          settings.timezone,
-        );
-      }),
-    [
-      activeView,
-      activeSavedView,
-      items,
-      now,
-      priorityFilter,
-      settings.showSubmittedActive,
-      settings.timezone,
-      showCompleted,
-    ],
-  );
-  const columns = useMemo(
-    () => [
-      columnHelper.display({
-        id: "select",
-        size: 34,
-        header: ({ table }) => (
-          <input
-            aria-label="Select all visible items"
-            aria-checked={
-              table.getIsSomePageRowsSelected()
-                ? "mixed"
-                : table.getIsAllPageRowsSelected()
-                  ? "true"
-                  : "false"
-            }
-            type="checkbox"
-            checked={table.getIsAllPageRowsSelected()}
-            ref={(element) => {
-              if (element)
-                element.indeterminate = table.getIsSomePageRowsSelected();
-            }}
-            onChange={table.getToggleAllPageRowsSelectedHandler()}
-            onClick={(event) => event.stopPropagation()}
-          />
-        ),
-        cell: ({ row }) => (
-          <input
-            aria-label={`Select ${row.original.displayName}`}
-            type="checkbox"
-            checked={row.getIsSelected()}
-            onChange={row.getToggleSelectedHandler()}
-            onClick={(event) => event.stopPropagation()}
-          />
-        ),
-      }),
-      columnHelper.accessor("displayName", {
-        id: "name",
-        size: 280,
-        enableHiding: false,
-        header: "Name",
-        cell: ({ row }) => (
-          <span className="work-name">
-            <SubjectDot subjectId={row.original.subjectId} />
-            <button
-              className="work-title"
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => dispatch({ type: "select", id: row.original.id })}
-            >
-              {row.original.displayName}
-            </button>
-            {settings.showSourceIcons &&
-            row.original.sourceType === "canvas" ? (
-              row.original.canvasHtmlUrl ? (
-                <a
-                  className="work-source-link"
-                  href={row.original.canvasHtmlUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  title="Open Canvas assignment"
-                  aria-label={`Open Canvas assignment for ${row.original.displayName}`}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <ExternalLink size={12} />
-                </a>
-              ) : (
-                <small title="Canvas source" aria-label="Canvas source">
-                  <ExternalLink size={12} />
-                </small>
-              )
-            ) : null}
-            {settings.showSourceIcons && row.original.overrides.length ? (
-              <small title="Manual override" aria-label="Manual override">
-                <GitCompareArrows size={12} />
-              </small>
-            ) : null}
-          </span>
-        ),
-      }),
-      columnHelper.accessor(
-        (item) => itemDeadline(item, settings.timezone)?.toISOString(),
-        {
-          id: "due",
-          size: 150,
-          header: "Due",
-          sortingFn: "datetime",
-          sortUndefined: "last",
-          cell: ({ row, table }) => {
-            const deadline = describeDeadline(row.original, now, {
-              timezone: settings.timezone,
-              timeFormat: settings.timeFormat,
-            });
-            if (!deadline)
-              return <span className="muted-text">No due date</span>;
-            return (
-              <span className="date-cell">
-                <time dateTime={deadline.iso}>
-                  {deadline.date} · {deadline.time ?? "All day"}
-                </time>
-                {table.getColumn("days")?.getIsVisible() &&
-                deadline.relative ? (
-                  <small
-                    className={deadline.overdue ? "danger-text" : undefined}
-                  >
-                    {deadline.relative}
-                  </small>
-                ) : null}
-              </span>
-            );
-          },
-        },
+      activeSavedView?.filters ??
+      assignmentScopeFilters(
+        activeView,
+        showCompleted,
+        settings.showSubmittedActive,
       ),
-      columnHelper.display({
-        id: "days",
-        size: 125,
-        header: "Due status",
-        cell: ({ row }) => {
-          const deadline = describeDeadline(row.original, now, {
-            timezone: settings.timezone,
-            timeFormat: settings.timeFormat,
-          });
-          return (
-            <span className={deadline?.overdue ? "danger-text" : undefined}>
-              {deadline?.relative ?? "—"}
-            </span>
-          );
-        },
-      }),
-      columnHelper.accessor("subjectId", {
-        id: "subject",
-        size: 115,
-        header: "Subject",
-        cell: ({ getValue }) =>
-          subjectsById.get(getValue() ?? "")?.displayName ?? "—",
-      }),
-      columnHelper.accessor("priority", {
-        size: 95,
-        header: "Priority",
-        cell: ({ row, getValue }) => (
-          <OrganatoSelect
-            ariaLabel={`Priority for ${row.original.displayName}`}
-            className={`inline-select priority-${getValue() ?? "blank"}`}
-            disabled={!settings.inlineEditing}
-            options={priorityOptions}
-            value={getValue() ?? ""}
-            onChange={(value) =>
-              dispatch({
-                type: "patchItem",
-                id: row.original.id,
-                patch: {
-                  priority: (value || null) as OrganatoItem["priority"],
-                },
-              })
-            }
-          />
-        ),
-      }),
-      columnHelper.accessor("workingStatus", {
-        id: "status",
-        size: 130,
-        header: "Status",
-        cell: ({ row }) => {
-          const status = visibleStatus(row.original, now, settings.timezone);
-          return (
-            <OrganatoSelect
-              ariaLabel={`Status for ${row.original.displayName}`}
-              className={`inline-select status-${status}`}
-              disabled={!settings.inlineEditing}
-              options={statusOptions}
-              value={row.original.workingStatus}
-              onChange={(value) =>
-                dispatch({
-                  type: "patchItem",
-                  id: row.original.id,
-                  patch: {
-                    workingStatus: value as OrganatoItem["workingStatus"],
-                  },
-                })
-              }
-            />
-          );
-        },
-      }),
-      columnHelper.display({
-        id: "actions",
-        size: 32,
-        cell: ({ row }) => (
-          <OrganatoActionMenu
-            ariaLabel={`Actions for ${row.original.displayName}`}
-            items={[
-              {
-                label: "Open details",
-                onSelect: () =>
-                  dispatch({ type: "select", id: row.original.id }),
-              },
-              {
-                label: `Archive ${itemNoun}`,
-                icon: <Archive size={14} aria-hidden="true" />,
-                onSelect: () =>
-                  dispatch({ type: "archive", id: row.original.id }),
-              },
-              {
-                label: `Delete ${itemNoun}`,
-                icon: <Trash2 size={14} aria-hidden="true" />,
-                danger: true,
-                onSelect: () => setDeleteCandidate(row.original),
-              },
-            ]}
-          />
-        ),
-      }),
-    ],
-    [
-      dispatch,
-      now,
-      settings.inlineEditing,
-      settings.showSourceIcons,
-      itemNoun,
-      settings.timezone,
-      settings.timeFormat,
-      subjectsById,
-      setDeleteCandidate,
-    ],
+    [activeSavedView, activeView, showCompleted, settings.showSubmittedActive],
   );
+  const {
+    result: data,
+    activeCount,
+    completedCount,
+    todayCount,
+    overdueCount,
+  } = useMemo(
+    () =>
+      buildAssignmentView(assignments, scope, priorityFilter, now, settings),
+    [assignments, scope, priorityFilter, now, settings],
+  );
+  const columns = useAssignmentColumns(now, setDeleteCandidate);
   const tableState = useMemo(
     () => ({ sorting, globalFilter: query, rowSelection, pagination }),
     [sorting, query, rowSelection, pagination],
@@ -576,8 +300,12 @@ export default function WorkPage() {
     (pagination.pageIndex + 1) * pagination.pageSize,
   );
   const applySavedView = (id: string) => {
-    if (id === "active" || id === "all") {
+    if (assignmentViewOptions.some((option) => option.value === activeView)) {
+      builtInColumns.current = table.getState().columnVisibility;
+    }
+    if (assignmentViewOptions.some((option) => option.value === id)) {
       setActiveView(id);
+      table.setColumnVisibility(builtInColumns.current);
       setSearchParams(
         (current) => {
           if (id === "active") current.delete("view");
@@ -611,13 +339,23 @@ export default function WorkPage() {
         })),
       );
     }
-    if (selected?.columns.length) {
-      table.getAllLeafColumns().forEach((column) => {
-        if (column.getCanHide() && !["select", "actions"].includes(column.id)) {
-          column.toggleVisibility(selected.columns.includes(column.id));
-        }
-      });
-    }
+    table.setColumnVisibility(
+      selected.columns.length
+        ? Object.fromEntries(
+            table
+              .getAllLeafColumns()
+              .filter(
+                (column) =>
+                  column.getCanHide() &&
+                  !["select", "actions"].includes(column.id),
+              )
+              .map((column) => [
+                column.id,
+                selected.columns.includes(column.id),
+              ]),
+          )
+        : builtInColumns.current,
+    );
   };
   // Apply a shared ?view= link on load once saved views arrive.
   const appliedSharedView = useRef(false);
@@ -625,7 +363,11 @@ export default function WorkPage() {
     if (appliedSharedView.current) return;
     const shared = pageViews.find((view) => view.id === activeView);
     if (!shared) {
-      if (ready && activeView !== "active" && activeView !== "all") {
+      if (ready) appliedSharedView.current = true;
+      if (
+        ready &&
+        !assignmentViewOptions.some((option) => option.value === activeView)
+      ) {
         setActiveView("active");
         setSearchParams(
           (current) => {
@@ -647,17 +389,6 @@ export default function WorkPage() {
     setRowSelection({});
     saveShowCompletedPreference(next);
   };
-  const assignments = items.filter(
-    (item) => item.kind === "work" && !item.archivedAt,
-  );
-  const activeCount = assignments.filter(
-    ({ workingStatus }) =>
-      workingStatus !== "completed" &&
-      (workingStatus !== "submitted" || settings.showSubmittedActive),
-  ).length;
-  const completedCount = assignments.filter(
-    ({ workingStatus }) => workingStatus === "completed",
-  ).length;
   const hasAssignments = assignments.length > 0;
   const resultNoun =
     query || priorityFilter
@@ -672,9 +403,11 @@ export default function WorkPage() {
   );
   const activeFilterCount =
     Number(Boolean(query)) + Number(Boolean(priorityFilter));
-  const openListPanel = (panel: "sort" | "columns") => {
+  const openListPanel = (panel: "sort" | "columns" | "filter" | "save") => {
     setShowSort(panel === "sort" && !showSort);
     setShowColumns(panel === "columns" && !showColumns);
+    setShowFilters(panel === "filter" && !showFilters);
+    setShowSaveView(panel === "save" && !showSaveView);
     closeViewOptions();
   };
   return (
@@ -686,9 +419,13 @@ export default function WorkPage() {
             ? `${assignments.length} ${assignments.length === 1 ? "assignment" : "assignments"}`
             : activeSavedView
               ? ""
-              : showCompleted && completedCount
-                ? `${activeCount} active · ${completedCount} completed`
-                : `${activeCount} active`
+              : activeView === "due-today"
+                ? `${todayCount} due today`
+                : activeView === "past-due"
+                  ? `${overdueCount} overdue`
+                  : showCompleted && completedCount
+                    ? `${activeCount} active · ${completedCount} completed`
+                    : `${activeCount} active`
         }
         actions={
           <CreateWorkControl
@@ -699,6 +436,50 @@ export default function WorkPage() {
           />
         }
       />
+      {hasAssignments ? (
+        <div
+          className="work-deadline-views"
+          role="group"
+          aria-label="Assignment deadline views"
+        >
+          <button
+            type="button"
+            aria-pressed={activeView === "due-today"}
+            onClick={() =>
+              applySavedView(
+                activeView === "due-today" ? "active" : "due-today",
+              )
+            }
+          >
+            <span>Due today</span>
+            <strong>{todayCount}</strong>
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeView === "past-due"}
+            onClick={() =>
+              applySavedView(activeView === "past-due" ? "active" : "past-due")
+            }
+          >
+            <span>Overdue</span>
+            <strong className={overdueCount ? "danger-text" : undefined}>
+              {overdueCount}
+            </strong>
+          </button>
+          {pinnedViews.map((view) => (
+            <button
+              type="button"
+              key={view.id}
+              aria-pressed={activeView === view.id}
+              onClick={() =>
+                applySavedView(activeView === view.id ? "active" : view.id)
+              }
+            >
+              <Pin size={14} aria-hidden="true" /> <span>{view.name}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         ref={listControlsRef}
         className="work-view-controls"
@@ -715,7 +496,7 @@ export default function WorkPage() {
         <button
           className="text-button work-filter-button"
           aria-expanded={showFilters}
-          onClick={() => setShowFilters((value) => !value)}
+          onClick={() => openListPanel("filter")}
         >
           <Filter size={16} aria-hidden="true" />
           Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
@@ -769,6 +550,9 @@ export default function WorkPage() {
             <button type="button" onClick={() => openListPanel("columns")}>
               <Columns3 size={16} aria-hidden="true" /> Columns
             </button>
+            <button type="button" onClick={() => openListPanel("save")}>
+              Save current view
+            </button>
             {activeView === "active" ? (
               <button
                 type="button"
@@ -799,7 +583,9 @@ export default function WorkPage() {
                   }
                 >
                   <Pin size={16} aria-hidden="true" />
-                  {activeSavedView.isDefault ? "Unpin view" : "Pin view"}
+                  {activeSavedView.isDefault
+                    ? "Unpin saved view"
+                    : "Pin saved view"}
                 </button>
                 <button
                   type="button"
@@ -915,8 +701,17 @@ export default function WorkPage() {
               Clear
             </button>
           ) : null}
+        </div>
+      ) : null}
+      {showSaveView ? (
+        <div
+          className="filter-bar"
+          role="group"
+          aria-label="Save assignment view"
+        >
           <input
             aria-label="Saved view name"
+            autoFocus
             value={viewName}
             onChange={(event) => setViewName(event.target.value)}
             placeholder="View name"
@@ -932,7 +727,7 @@ export default function WorkPage() {
                 "subject",
                 "created",
               ]);
-              const filters = { ...activeSavedView?.filters };
+              const filters = { ...scope };
               if (query) filters.query = query;
               else delete filters.query;
               if (priorityFilter)
@@ -974,6 +769,8 @@ export default function WorkPage() {
                 { replace: true },
               );
               setViewName("");
+              setShowSaveView(false);
+              viewOptionsRef.current?.querySelector("summary")?.focus();
             }}
           >
             Save view
