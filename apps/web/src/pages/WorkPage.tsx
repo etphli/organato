@@ -33,7 +33,7 @@ import {
   type SavedView,
   type WorkspaceSettings,
 } from "@organato/domain/core";
-import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
+import { describeDeadline } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import {
@@ -102,7 +102,7 @@ function CompactAssignmentDetails({
   settings: WorkspaceSettings;
   visibleColumns: Set<string>;
 }) {
-  const deadline = assignmentDeadline(item, now, settings);
+  const deadline = describeDeadline(item, now, settings);
   const priority = item.priority
     ? priorityOptions.find(({ value }) => value === item.priority)?.label
     : null;
@@ -117,7 +117,7 @@ function CompactAssignmentDetails({
             {deadline ? (
               <time dateTime={deadline.iso}>
                 {deadline.shortDate}
-                {deadline.time ? ` at ${deadline.time}` : ""}
+                {deadline.time ? ` · ${deadline.time}` : ""}
               </time>
             ) : (
               "No due date"
@@ -145,39 +145,6 @@ function CompactAssignmentDetails({
       </div>
     </td>
   );
-}
-
-function assignmentDeadline(
-  item: OrganatoItem,
-  now: Date,
-  settings: Pick<WorkspaceSettings, "timezone" | "timeFormat">,
-) {
-  const due = itemDeadline(item, settings.timezone);
-  if (!due) return null;
-  const { timezone } = settings;
-  const overdue = visibleStatus(item, now, timezone) === "overdue";
-  const relative =
-    item.workingStatus === "completed" || item.workingStatus === "submitted"
-      ? null
-      : deadlineStatusLabel(item, now, settings);
-  const calendarDate = (includeYear: boolean) =>
-    due.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      timeZone: timezone,
-      ...(includeYear ? { year: "numeric" } : {}),
-    });
-  return {
-    iso: due.toISOString(),
-    date: calendarDate(true),
-    shortDate: calendarDate(
-      localDateKey(due, timezone).slice(0, 4) !==
-        localDateKey(now, timezone).slice(0, 4),
-    ),
-    time: item.dueHasExplicitTime ? deadlineTime(due, settings) : null,
-    relative,
-    overdue,
-  };
 }
 
 function matchesSavedAssignment(
@@ -428,7 +395,7 @@ export default function WorkPage() {
           sortingFn: "datetime",
           sortUndefined: "last",
           cell: ({ row, table }) => {
-            const deadline = assignmentDeadline(row.original, now, {
+            const deadline = describeDeadline(row.original, now, {
               timezone: settings.timezone,
               timeFormat: settings.timeFormat,
             });
@@ -457,7 +424,7 @@ export default function WorkPage() {
         size: 125,
         header: "Due status",
         cell: ({ row }) => {
-          const deadline = assignmentDeadline(row.original, now, {
+          const deadline = describeDeadline(row.original, now, {
             timezone: settings.timezone,
             timeFormat: settings.timeFormat,
           });

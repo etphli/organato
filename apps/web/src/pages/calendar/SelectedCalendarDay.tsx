@@ -1,12 +1,23 @@
-import { useState, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
-import { dateFromKey, type CalendarEntry } from "./model";
+import {
+  dateFromKey,
+  groupCalendarEntriesByTime,
+  type CalendarEntry,
+} from "./model";
+
+export interface CalendarTimeJump {
+  dateKey: string;
+  time: string;
+}
 
 export function SelectedCalendarDay({
   ref,
   dateKey,
   entries,
+  timeJump,
+  searchReset = 0,
   filtersActive,
   rangeHasEntries,
   rangeName,
@@ -18,6 +29,8 @@ export function SelectedCalendarDay({
   ref?: Ref<HTMLElement>;
   dateKey: string;
   entries: CalendarEntry[];
+  timeJump?: CalendarTimeJump | null;
+  searchReset?: number;
   filtersActive: boolean;
   rangeHasEntries: boolean;
   rangeName: string;
@@ -29,8 +42,26 @@ export function SelectedCalendarDay({
   const [search, setSearch] = useState<{
     dateKey: string;
     value: string;
+    timeJump: CalendarTimeJump | null | undefined;
+    reset: number;
   } | null>(null);
-  const query = search?.dateKey === dateKey ? search.value : "";
+  const query =
+    search?.dateKey === dateKey &&
+    search.reset === searchReset &&
+    search.timeJump === timeJump
+      ? search.value
+      : "";
+  const dayList = useRef<HTMLDivElement>(null);
+  const focusedTime = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const list = dayList.current;
+    const target = focusedTime.current;
+    if (!list || !target || timeJump?.dateKey !== dateKey) return;
+    list.scrollTop +=
+      target.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    target.scrollIntoView?.({ block: "nearest" });
+    target.focus({ preventScroll: true });
+  }, [dateKey, timeJump]);
   const showGroups = entries.length >= 4;
   const visible = query.trim()
     ? entries.filter((entry) =>
@@ -39,17 +70,7 @@ export function SelectedCalendarDay({
           .includes(query.trim().toLocaleLowerCase()),
       )
     : entries;
-  const byTime = new Map<string, CalendarEntry[]>();
-  for (const entry of visible) {
-    const label = showGroups
-      ? entry.isAllDay
-        ? "No time set"
-        : entry.timeLabel
-      : "";
-    const group = byTime.get(label);
-    if (group) group.push(entry);
-    else byTime.set(label, [entry]);
-  }
+  const byTime = groupCalendarEntriesByTime(visible, showGroups);
   const emptyMessage = filtersActive
     ? rangeHasEntries
       ? "No matching items on this day."
@@ -78,20 +99,32 @@ export function SelectedCalendarDay({
           Add to-do
         </button>
       </header>
-      {entries.length ? (
-        <div className="oc-selected-day-list">
-          {entries.length >= 10 ? (
-            <input
-              type="search"
-              className="oc-day-search"
-              aria-label="Search this day"
-              placeholder="Search this day"
-              value={query}
-              onChange={(event) =>
-                setSearch({ dateKey, value: event.target.value })
-              }
-            />
+      {entries.length >= 10 || query ? (
+        <div className="oc-day-search-controls">
+          <input
+            type="search"
+            className="oc-day-search"
+            aria-label="Search this day"
+            placeholder="Search this day"
+            value={query}
+            onChange={(event) =>
+              setSearch({
+                dateKey,
+                value: event.target.value,
+                timeJump,
+                reset: searchReset,
+              })
+            }
+          />
+          {query.trim() ? (
+            <p role="status">
+              {visible.length} of {entries.length} items
+            </p>
           ) : null}
+        </div>
+      ) : null}
+      {entries.length ? (
+        <div className="oc-selected-day-list" ref={dayList}>
           {!visible.length ? (
             <p className="oc-inline-empty" role="status">
               No items match your search.
@@ -99,7 +132,14 @@ export function SelectedCalendarDay({
           ) : null}
           {[...byTime].map(([label, group]) => (
             <div className="oc-day-group" key={label}>
-              {label ? <h3>{label}</h3> : null}
+              {label ? (
+                <h3
+                  ref={timeJump?.time === label ? focusedTime : undefined}
+                  tabIndex={-1}
+                >
+                  {label}
+                </h3>
+              ) : null}
               {group.map((entry) => (
                 <CalendarEvent
                   key={entry.item.id}

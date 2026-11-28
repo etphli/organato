@@ -831,12 +831,14 @@ export function dueTimeOptions(
 export function OrganatoTimeField({
   value,
   timeFormat,
+  ariaLabel = "Due time",
   disabled,
   allowAllDay = true,
   onChange,
 }: {
   value: string;
   timeFormat: "12h" | "24h";
+  ariaLabel?: string;
   disabled?: boolean;
   allowAllDay?: boolean;
   onChange(value: string): void;
@@ -868,7 +870,7 @@ export function OrganatoTimeField({
   const options = dueTimeOptions(value, timeFormat);
   return (
     <OrganatoSelect
-      ariaLabel="Due time"
+      ariaLabel={ariaLabel}
       disabled={Boolean(disabled)}
       options={[
         ...(allowAllDay ? options : options.filter((option) => option.value)),

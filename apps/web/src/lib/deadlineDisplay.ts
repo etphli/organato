@@ -57,3 +57,36 @@ export function deadlineStatusLabel(
   if (label === "1 day") return "Due tomorrow";
   return /^\d+ days$/.test(label) ? `Due in ${label}` : label;
 }
+
+export function describeDeadline(
+  item: OrganatoItem,
+  now: Date,
+  settings: DatePreferences,
+) {
+  const due = itemDeadline(item, settings.timezone);
+  if (!due) return null;
+  const { timezone } = settings;
+  const overdue = visibleStatus(item, now, timezone) === "overdue";
+  const relative =
+    item.workingStatus === "completed" || item.workingStatus === "submitted"
+      ? null
+      : deadlineStatusLabel(item, now, settings);
+  const calendarDate = (includeYear: boolean) =>
+    due.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: timezone,
+      ...(includeYear ? { year: "numeric" } : {}),
+    });
+  return {
+    iso: due.toISOString(),
+    date: calendarDate(true),
+    shortDate: calendarDate(
+      localDateKey(due, timezone).slice(0, 4) !==
+        localDateKey(now, timezone).slice(0, 4),
+    ),
+    time: item.dueHasExplicitTime ? deadlineTime(due, settings) : null,
+    relative,
+    overdue,
+  };
+}

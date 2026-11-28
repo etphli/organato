@@ -645,7 +645,7 @@ export const CreateTodoControl = memo(function CreateTodoControl({
           setOpen(true);
         }}
       >
-        <Plus size={16} /> New
+        <Plus size={16} aria-hidden="true" /> New to-do
       </button>
       {open && mounted
         ? createPortal(

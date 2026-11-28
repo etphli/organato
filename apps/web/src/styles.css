@@ -1207,8 +1207,7 @@ input[type="checkbox"]:disabled {
 .inline-select,
 .property-list select,
 .property-list input,
-.plain-select,
-.todo-record select {
+.plain-select {
   appearance: none;
   background: transparent;
   border: 0;
@@ -1247,8 +1246,7 @@ input[type="checkbox"]:disabled {
   padding: 5px;
 }
 
-tr:hover .row-menu,
-.todo-record:hover .row-menu {
+tr:hover .row-menu {
   opacity: 1;
 }
 
@@ -1336,117 +1334,6 @@ kbd {
 
 .parse-preview button {
   color: var(--focus);
-}
-
-.todo-list-head,
-.todo-record {
-  align-items: center;
-  display: grid;
-  gap: 12px;
-  grid-template-columns:
-    44px minmax(240px, 1.8fr) minmax(110px, 0.75fr) minmax(110px, 0.75fr)
-    minmax(90px, 0.6fr) minmax(120px, 0.75fr);
-}
-
-.todo-list-head {
-  border-bottom: 1px solid var(--border-strong);
-  color: var(--muted);
-  font-size: 0.63rem;
-  min-height: 34px;
-  padding-left: 0;
-}
-
-.todo-list-head span:nth-child(1) {
-  grid-column: 1 / 3;
-}
-
-.todo-record {
-  border-bottom: 1px solid var(--border);
-  min-height: 51px;
-}
-
-.todo-check {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  color: var(--text);
-  cursor: pointer;
-  display: inline-flex;
-  height: 44px;
-  justify-content: center;
-  justify-self: center;
-  margin: 0;
-  padding: 0;
-  transition: background var(--motion);
-  position: relative;
-  width: 44px;
-}
-
-.todo-check::before {
-  border: 1px solid var(--secondary);
-  border-radius: 4px;
-  content: "";
-  height: 17px;
-  inset: 13px;
-  position: absolute;
-  width: 17px;
-}
-
-.todo-check:hover::before {
-  border-color: var(--text);
-}
-
-.todo-check:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.todo-record.completed .todo-check::before {
-  border-color: var(--focus);
-}
-
-.todo-name {
-  align-items: center;
-  display: flex;
-  font-size: 0.875rem;
-  gap: 4px;
-  justify-content: space-between;
-  min-height: 44px;
-  min-width: 0;
-  padding: 0;
-  text-align: left;
-}
-
-.todo-name > span {
-  overflow-wrap: anywhere;
-}
-
-.todo-name > svg {
-  color: var(--secondary);
-  flex: 0 0 auto;
-}
-
-.todo-record > span {
-  color: var(--secondary);
-  display: flex;
-  flex-direction: column;
-  font-size: 0.72rem;
-}
-
-.todo-record small {
-  color: var(--muted);
-  font-size: 0.75rem;
-  margin-top: 3px;
-}
-
-.todo-record .recurrence-label {
-  align-items: center;
-  flex-direction: row;
-  gap: 5px;
-}
-
-.todo-record .todo-subject-mobile {
-  display: none;
 }
 
 .settings-layout {
@@ -2715,10 +2602,6 @@ details.inspector-section > summary::marker {
 
   .calendar-page .agenda-list {
     display: block;
-  }
-
-  .todo-list-head {
-    display: none;
   }
 
   .stats-line {

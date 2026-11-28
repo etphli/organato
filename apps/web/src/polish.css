@@ -655,12 +655,6 @@ textarea::placeholder {
   display: none;
 }
 
-.todo-list-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  padding-bottom: 5px;
-}
-
 /* Home */
 
 .classification-band {
@@ -768,43 +762,26 @@ textarea::placeholder {
 }
 
 .home-overview {
+  align-items: start;
   display: grid;
+  gap: 24px clamp(24px, 4vw, 52px);
   grid-template-columns: minmax(0, 1fr) minmax(260px, 0.53fr);
-  gap: 36px clamp(24px, 4vw, 52px);
   margin: 0 0 36px;
 }
 
-.home-overview {
-  grid-template-areas: "upcoming todos" "upcoming tools";
-  align-items: start;
-}
-
-.home-overview:has(.home-priority) {
-  grid-template-areas: "overdue todos" "upcoming tools";
+.home-schedule,
+.home-support,
+.home-tools {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  min-width: 0;
 }
 
 .home-priority {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
   display: grid;
-  grid-area: overdue;
-  min-width: 0;
-}
-.home-overview .today-list {
-  grid-area: todos;
-}
-.home-overview .upcoming-list {
-  grid-area: upcoming;
-}
-
-.home-overview .today-list .ai-capture {
-  margin: 7px 0;
-}
-.home-tools {
-  grid-area: tools;
-  display: grid;
-  align-content: start;
-  gap: 24px;
   min-width: 0;
 }
 
@@ -1357,8 +1334,7 @@ textarea::placeholder {
 .inline-select,
 .property-list select,
 .property-list input,
-.plain-select,
-.todo-record select {
+.plain-select {
   border-radius: 6px;
   font-size: 0.75rem;
   min-height: 30px;
@@ -1377,20 +1353,6 @@ textarea::placeholder {
 
 .todo-quick input {
   font-size: 0.875rem;
-}
-
-.todo-list-head {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
-.todo-record {
-  min-height: 52px;
-}
-
-.todo-record,
-.todo-record select {
-  font-size: 0.8125rem;
 }
 
 /* Settings */
@@ -2186,15 +2148,6 @@ textarea::placeholder {
   .page-heading h1 {
     font-size: 1.6rem;
   }
-
-  .todo-list-head,
-  .todo-record {
-    gap: 8px;
-    grid-template-columns:
-      44px minmax(140px, 1.5fr) minmax(82px, 0.7fr)
-      minmax(82px, 0.7fr) minmax(70px, 0.55fr)
-      minmax(88px, 0.7fr);
-  }
 }
 
 /* Phone: full capability, compact controls, no tiny type. */
@@ -2283,18 +2236,8 @@ textarea::placeholder {
     min-height: 48px;
   }
 
-  .home-overview,
-  .home-overview:has(.home-priority) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
   .home-overview {
-    grid-template-areas: "upcoming" "todos" "tools";
-  }
-
-  .home-overview:has(.home-priority) {
-    grid-template-areas: "overdue" "upcoming" "todos" "tools";
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home-overview .home-deadlines {
@@ -2302,7 +2245,24 @@ textarea::placeholder {
   }
 
   .upcoming-days > li {
-    grid-template-columns: 4.75rem minmax(0, 1fr);
+    gap: 1px;
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 8px;
+  }
+
+  .upcoming-days > li > time {
+    padding: 9px 0 2px;
+  }
+
+  .upcoming-days button,
+  .upcoming-days .next-assignment button {
+    column-gap: 8px;
+    grid-template-columns: 8px minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .upcoming-days button > time {
+    grid-column: 2;
   }
 
   .classification-actions {
@@ -2460,56 +2420,6 @@ textarea::placeholder {
 
   .filter-bar button {
     flex: 0 0 auto;
-  }
-
-  .todo-record {
-    gap: 3px 8px;
-    grid-template-columns: 44px minmax(0, 1fr);
-    min-height: 68px;
-    padding: 6px 0 10px;
-  }
-
-  .todo-record > .organato-select,
-  .todo-record .recurrence-label {
-    display: none;
-  }
-
-  .todo-record .todo-check {
-    align-self: start;
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .todo-record .todo-name {
-    font-size: 0.9375rem;
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .todo-record .todo-subject-mobile,
-  .todo-record .todo-due {
-    align-items: baseline;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 3px 6px;
-    grid-column: 2;
-  }
-
-  .todo-record .todo-subject-mobile {
-    grid-row: 3;
-  }
-
-  .todo-record .todo-priority {
-    font-weight: 600;
-  }
-
-  .todo-record .todo-due {
-    grid-row: 2;
-  }
-
-  .todo-record .todo-due small {
-    margin: 0;
   }
 
   .settings-layout {
@@ -2741,18 +2651,6 @@ textarea::placeholder {
 
 .property-list .organato-select__trigger,
 .property-list .organato-date-picker__trigger {
-  width: 100%;
-}
-
-.todo-record > .organato-select {
-  min-width: 0;
-  width: 100%;
-}
-
-.todo-record > .organato-select .organato-select__trigger {
-  background: transparent;
-  border-color: transparent;
-  min-width: 0;
   width: 100%;
 }
 
@@ -3080,6 +2978,16 @@ textarea::placeholder {
     column-gap: 6px;
   }
 
+  .work-page .page-header {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .work-page .page-actions {
+    grid-column: 1;
+    justify-self: start;
+  }
+
   .page-heading h1 {
     font-size: 1.6rem;
   }
@@ -3115,13 +3023,6 @@ textarea::placeholder {
   font-size: 0.8125rem;
 }
 
-.todo-group-heading {
-  color: var(--secondary);
-  font-size: 0.8125rem;
-  font-weight: 650;
-  margin: 15px 0 4px;
-}
-
 .work-page > .list-pagination {
   background: var(--bg);
   position: sticky;
@@ -3129,16 +3030,14 @@ textarea::placeholder {
   z-index: 2;
 }
 
-.home-queue-filter,
-.home-quick-capture {
+.home-queue-filter {
   align-items: center;
   display: flex;
   gap: 8px;
   margin: 8px 0;
 }
 
-.home-queue-filter select,
-.home-quick-capture input {
+.home-queue-filter select {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
@@ -3147,37 +3046,10 @@ textarea::placeholder {
   padding: 0 8px;
 }
 
-.home-quick-capture input {
-  flex: 1;
-  min-width: 0;
-}
-
 .home-deadline-group h3 {
   border-top: 1px solid var(--border);
   color: var(--secondary);
   font-size: 0.875rem;
   margin: 9px 0 0;
   padding: 10px 0 4px;
-}
-
-.todo-group-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 2px 0 10px;
-}
-
-.todo-group-filters button {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  color: var(--secondary);
-  font-size: 0.8125rem;
-  min-height: 38px;
-  padding: 0 8px;
-}
-
-.todo-group-filters button[aria-pressed="true"] {
-  background: var(--surface-active);
-  border-color: var(--border-strong);
-  color: var(--text);
 }

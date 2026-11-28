@@ -115,6 +115,11 @@ export function AiQuickAdd({
         }
       }}
     >
+      {variant === "toolbar" ? (
+        <label className="ai-capture-label" htmlFor={id}>
+          Quick add
+        </label>
+      ) : null}
       {variant !== "palette" ? (
         <form
           className="ai-capture"
@@ -138,7 +143,7 @@ export function AiQuickAdd({
             placeholder={
               destination === "work"
                 ? "English essay next Friday at 5pm…"
-                : "Add a to-do, e.g. read English tomorrow…"
+                : "Read English tomorrow…"
             }
           />
           <button

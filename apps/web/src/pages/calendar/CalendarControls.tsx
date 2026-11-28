@@ -280,7 +280,7 @@ function integrationCopy(integration: IntegrationHealth | undefined): {
   };
 }
 
-function GoogleCalendarStatus({
+export function GoogleCalendarStatus({
   integration,
 }: {
   integration: IntegrationHealth | undefined;
@@ -320,7 +320,8 @@ export function CalendarToolbar({
   preferences,
   setPreferences,
   subjects,
-  integration,
+  periodLabel,
+  onViewChange,
   onPrevious,
   onToday,
   onNext,
@@ -328,13 +329,15 @@ export function CalendarToolbar({
   preferences: CalendarPreferences;
   setPreferences: Dispatch<SetStateAction<CalendarPreferences>>;
   subjects: Subject[];
-  integration: IntegrationHealth | undefined;
+  periodLabel: string;
+  onViewChange(view: CalendarView): void;
   onPrevious(): void;
   onToday(): void;
   onNext(): void;
 }) {
   return (
     <div className="oc-toolbar">
+      <h2 className="oc-period-title">{periodLabel}</h2>
       <div className="oc-period-controls" role="group" aria-label="Date range">
         <button type="button" onClick={onPrevious} aria-label="Previous period">
           <ChevronLeft size={16} aria-hidden="true" />
@@ -347,6 +350,11 @@ export function CalendarToolbar({
         </button>
       </div>
       <div className="oc-toolbar__right">
+        <CalendarViewSwitcher view={preferences.view} onChange={onViewChange} />
+        <MobileCalendarViewMenu
+          view={preferences.view}
+          onChange={onViewChange}
+        />
         <CalendarFilterMenu
           filters={preferences.filters}
           subjects={subjects}
@@ -354,7 +362,6 @@ export function CalendarToolbar({
             setPreferences((current) => ({ ...current, filters }))
           }
         />
-        <GoogleCalendarStatus integration={integration} />
       </div>
     </div>
   );

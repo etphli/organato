@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Command, RefreshCw, Search } from "lucide-react";
 import {
   useOrganatoActions,
@@ -8,12 +8,14 @@ import {
 
 export function PageHeader({
   title,
+  headingRef,
   meta,
   actions,
   creation,
   showSync = true,
 }: {
   title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   meta?: string;
   actions?: ReactNode;
   creation?: ReactNode;
@@ -29,7 +31,9 @@ export function PageHeader({
   return (
     <header className={`page-header${creation ? " has-creation" : ""}`}>
       <div className="page-heading">
-        <h1>{title}</h1>
+        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+          {title}
+        </h1>
         {meta ? <span>{meta}</span> : null}
       </div>
       {creation ? <div className="page-header-creation">{creation}</div> : null}

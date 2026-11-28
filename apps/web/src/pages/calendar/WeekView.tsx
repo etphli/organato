@@ -1,19 +1,24 @@
 import {
   useLayoutEffect,
   useRef,
+  useState,
   type CSSProperties,
   type DragEvent,
   type MouseEvent,
 } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
-import { SelectedCalendarDay } from "./SelectedCalendarDay";
+import {
+  SelectedCalendarDay,
+  type CalendarTimeJump,
+} from "./SelectedCalendarDay";
 import {
   dateKeyFromDate,
   minutesInTimezone,
   type CalendarEntry,
 } from "./model";
 
+const emptyEntries: CalendarEntry[] = [];
 const startHour = 0;
 const endHour = 24;
 const visibleMinutes = (endHour - startHour) * 60;
@@ -67,6 +72,8 @@ export function WeekView({
   timeFormat,
   dragEnabled,
   filtersActive,
+  todayJump,
+  searchReset,
   onSelectDate,
   onCreate,
   onOpenEntry,
@@ -82,6 +89,8 @@ export function WeekView({
   timeFormat: "12h" | "24h";
   dragEnabled: boolean;
   filtersActive: boolean;
+  todayJump: number;
+  searchReset: number;
   onSelectDate(dateKey: string): void;
   onCreate(dateKey: string, minutes: number | null): void;
   onOpenEntry(entry: CalendarEntry): void;
@@ -99,30 +108,50 @@ export function WeekView({
   const nowDateKey = todayDateKey;
   const currentMinutes = minutesInTimezone(now, timezone);
   const currentTop = ((currentMinutes - startHour * 60) / visibleMinutes) * 100;
-  const selectedEntries = entries.get(selectedDateKey) ?? [];
+  const selectedEntries = entries.get(selectedDateKey) ?? emptyEntries;
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const dayListRef = useRef<HTMLElement>(null);
-  const positionedDate = useRef<string | null>(null);
-  const firstScheduledMinute = selectedEntries.find(
-    (entry) => entry.startMinutes !== null,
-  )?.startMinutes;
-  const focusMinute =
-    selectedDateKey === todayDateKey
-      ? currentMinutes
-      : (firstScheduledMinute ?? 8.5 * 60);
+  const [timeJump, setTimeJump] = useState<CalendarTimeJump | null>(null);
+  const positioned = useRef<{ dateKey: string; todayJump: number } | null>(
+    null,
+  );
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
+    const previous = positioned.current;
     if (
       !scroll ||
-      focusMinute == null ||
-      positionedDate.current === selectedDateKey
+      (previous?.dateKey === selectedDateKey &&
+        previous.todayJump === todayJump)
     )
       return;
-    positionedDate.current = selectedDateKey;
+    const explicitToday = previous !== null && previous.todayJump !== todayJump;
+    const firstScheduled = selectedEntries.find(
+      (entry) => entry.startMinutes !== null,
+    )?.startMinutes;
+    const nextScheduled = selectedEntries.find(
+      (entry) => (entry.startMinutes ?? -1) >= currentMinutes,
+    )?.startMinutes;
+    const visibleSpan =
+      (scroll.clientHeight / scroll.scrollHeight) * visibleMinutes;
+    const focusMinute =
+      selectedDateKey === todayDateKey
+        ? explicitToday ||
+          nextScheduled == null ||
+          nextScheduled - currentMinutes < visibleSpan - 90
+          ? currentMinutes
+          : nextScheduled
+        : (firstScheduled ?? 8.5 * 60);
+    positioned.current = { dateKey: selectedDateKey, todayJump };
     const ratio = (focusMinute - startHour * 60 - 90) / visibleMinutes;
     scroll.scrollTop = Math.max(0, ratio * scroll.scrollHeight);
-  }, [selectedDateKey, focusMinute]);
+  }, [
+    selectedDateKey,
+    todayDateKey,
+    todayJump,
+    currentMinutes,
+    selectedEntries,
+  ]);
 
   const findDragged = (event: DragEvent<HTMLElement>) => {
     const itemId = event.dataTransfer.getData("application/x-organato-item");
@@ -149,13 +178,12 @@ export function WeekView({
                 onClick={() => onSelectDate(dateKey)}
                 aria-current={isToday ? "date" : undefined}
                 aria-pressed={isSelected}
+                aria-label={`${format(date, "EEEE d MMMM")}${itemCount ? `, ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""}`}
               >
                 <span>{format(date, "EEE")}</span>
                 <strong>{date.getDate()}</strong>
-                <span className="oc-week-day-count" aria-hidden={!itemCount}>
-                  {itemCount > 0
-                    ? `${itemCount} ${itemCount === 1 ? "item" : "items"}`
-                    : null}
+                <span className="oc-week-day-count" aria-hidden="true">
+                  {itemCount || null}
                 </span>
               </button>
             );
@@ -243,24 +271,6 @@ export function WeekView({
                 <div
                   className="oc-week-day-column"
                   key={dateKey}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Add timed to-do on ${format(date, "EEEE d MMMM")}`}
-                  onClick={(event) => {
-                    const minutes = minuteFromPointer(event);
-                    onSelectDate(dateKey);
-                    onCreate(dateKey, minutes);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      // Ignore Space/Enter from nested event buttons so
-                      // activating an event does not also create a todo.
-                      if (event.target !== event.currentTarget) return;
-                      event.preventDefault();
-                      onSelectDate(dateKey);
-                      onCreate(dateKey, 9 * 60);
-                    }
-                  }}
                   onDragOver={(event) => {
                     if (dragEnabled) event.preventDefault();
                   }}
@@ -273,6 +283,18 @@ export function WeekView({
                     }
                   }}
                 >
+                  <button
+                    type="button"
+                    className="oc-week-create-area"
+                    aria-label={`Add timed to-do on ${format(date, "EEEE d MMMM")}`}
+                    onClick={(event) => {
+                      onSelectDate(dateKey);
+                      onCreate(
+                        dateKey,
+                        event.detail ? minuteFromPointer(event) : 9 * 60,
+                      );
+                    }}
+                  />
                   {dateKey === nowDateKey &&
                   currentTop >= 0 &&
                   currentTop <= 100 ? (
@@ -287,10 +309,12 @@ export function WeekView({
                       const entry = group[0];
                       if (!entry) return null;
                       const lastTime = group.at(-1)?.timeLabel;
+                      const firstTime = entry.timeLabel;
+                      const meridiem = lastTime?.match(/ (am|pm)$/)?.[0];
                       const timeLabel =
-                        !lastTime || lastTime === entry.timeLabel
-                          ? entry.timeLabel
-                          : `${entry.timeLabel}–${lastTime}`;
+                        !lastTime || lastTime === firstTime
+                          ? firstTime
+                          : `${meridiem && firstTime.endsWith(meridiem) ? firstTime.slice(0, -meridiem.length) : firstTime}–${lastTime}`;
                       const top =
                         ((minutes - startHour * 60) / visibleMinutes) * 100;
                       const renderEvent = (item: CalendarEntry) => (
@@ -323,10 +347,12 @@ export function WeekView({
                             <button
                               type="button"
                               className="oc-week-group-trigger"
+                              title={`${timeLabel}, ${group.length} items`}
                               onClick={(event) => {
                                 event.stopPropagation();
                                 onSelectDate(dateKey);
                                 dayListRef.current?.focus();
+                                setTimeJump({ dateKey, time: entry.timeLabel });
                               }}
                             >
                               <span>{timeLabel}</span>
@@ -345,6 +371,8 @@ export function WeekView({
       </div>
       <SelectedCalendarDay
         ref={dayListRef}
+        timeJump={timeJump}
+        searchReset={searchReset}
         dragEnabled={dragEnabled}
         dateKey={selectedDateKey}
         entries={selectedEntries}

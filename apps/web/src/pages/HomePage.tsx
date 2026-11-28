@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
@@ -13,8 +13,7 @@ import {
 import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
-import { AiQuickAdd } from "../components/ai/AiQuickAdd";
-import { useAiAvailable } from "../components/ai/useAiSuggestion";
+import { TodoQuickCapture } from "../components/TodoQuickCapture";
 import { AiNextAction } from "../components/ai/AiNextAction";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
@@ -259,6 +258,11 @@ function DeadlineList({
             <option value="work">Assignments</option>
             <option value="todo">To-dos</option>
           </select>
+          {itemType !== "all" ? (
+            <span role="status">
+              {visible.length} of {deadlines.length} items
+            </span>
+          ) : null}
         </label>
       ) : null}
       {[...groups].map(([heading, group]) => (
@@ -318,7 +322,11 @@ function DeadlineList({
       {reviewLink &&
       previewSize !== undefined &&
       deadlines.length > previewSize ? (
-        <Link to={reviewLink} className="text-button">
+        <Link
+          id={`home-review-${kind}`}
+          to={reviewLink}
+          className="text-button"
+        >
           Review {deadlines.length}{" "}
           {kind === "overdue" ? "overdue items" : "items due today"}
         </Link>
@@ -453,34 +461,6 @@ function MiniCalendar({ today }: { today: Date }) {
         <Link to={`/calendar?date=${selectedKey}`}>Open calendar</Link>
       </div>
     </section>
-  );
-}
-
-function HomeQuickCapture() {
-  const { dispatch } = useOrganatoActions();
-  const [name, setName] = useState("");
-  const aiAvailable = useAiAvailable();
-  if (aiAvailable) return <AiQuickAdd variant="toolbar" />;
-  return (
-    <form
-      className="home-quick-capture"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!name.trim()) return;
-        dispatch({ type: "addTodo", name: name.trim() });
-        setName("");
-      }}
-    >
-      <input
-        aria-label="Quick add to-do"
-        placeholder="Add a to-do…"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <button type="submit" className="text-button" disabled={!name.trim()}>
-        Add
-      </button>
-    </form>
   );
 }
 
@@ -681,11 +661,19 @@ export default function HomePage() {
   const [searchParams] = useSearchParams();
   const queue = searchParams.get("deadlines");
   const isQueue = queue === "today" || queue === "overdue";
-  useEffect(() => {
-    if (isQueue)
-      document
-        .querySelector(".home-deadline-queue")
-        ?.scrollIntoView?.({ block: "start" });
+  const lastQueue = useRef<string | null>(null);
+  const homeHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (isQueue) {
+      homeHeading.current?.focus({ preventScroll: true });
+      homeHeading.current?.scrollIntoView?.({ block: "start" });
+    } else if (lastQueue.current) {
+      const reviewLink = document.getElementById(
+        `home-review-${lastQueue.current}`,
+      );
+      (reviewLink ?? homeHeading.current)?.focus();
+    }
+    lastQueue.current = isQueue ? queue : null;
   }, [isQueue, queue]);
   const deadlines = useMemo(
     () =>
@@ -722,6 +710,7 @@ export default function HomePage() {
       <div className="page home-page home-deadline-queue">
         <PageHeader
           title={title}
+          headingRef={homeHeading}
           meta={`${list.length} ${list.length === 1 ? "item" : "items"}`}
         />
         <Link to="/" className="text-button">
@@ -742,9 +731,10 @@ export default function HomePage() {
     <div className="page home-page">
       <PageHeader
         title="Home"
+        headingRef={homeHeading}
         meta={dateLabel}
         creation={
-          hasItems && settings.showQuickTodo ? <HomeQuickCapture /> : null
+          hasItems && settings.showQuickTodo ? <TodoQuickCapture /> : null
         }
       />
       {!hasItems ? (
@@ -760,35 +750,41 @@ export default function HomePage() {
         </section>
       ) : (
         <div className="home-overview">
-          {deadlines.overdue.length || deadlines.dueToday.length ? (
-            <div className="home-priority">
-              {deadlines.dueToday.length ? (
-                <DeadlineList
-                  kind="today"
-                  deadlines={deadlines.dueToday}
-                  previewSize={3}
-                  reviewLink="/?deadlines=today"
-                />
+          <div className="home-schedule">
+            {deadlines.overdue.length || deadlines.dueToday.length ? (
+              <div className="home-priority">
+                {deadlines.dueToday.length ? (
+                  <DeadlineList
+                    kind="today"
+                    deadlines={deadlines.dueToday}
+                    previewSize={3}
+                    reviewLink="/?deadlines=today"
+                  />
+                ) : null}
+                {deadlines.overdue.length ? (
+                  <DeadlineList
+                    kind="overdue"
+                    deadlines={deadlines.overdue}
+                    previewSize={3}
+                    reviewLink="/?deadlines=overdue"
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            <UpcomingList
+              today={today}
+              risks={risks}
+              emphasizeNext={!deadlines.dueToday.length}
+            />
+          </div>
+          <div className="home-support">
+            <HomeTodoList today={today} attentionIds={attentionIds} />
+            <div className="home-tools">
+              {settings.showMiniCalendar ? (
+                <MiniCalendar today={today} />
               ) : null}
-              {deadlines.overdue.length ? (
-                <DeadlineList
-                  kind="overdue"
-                  deadlines={deadlines.overdue}
-                  previewSize={3}
-                  reviewLink="/?deadlines=overdue"
-                />
-              ) : null}
+              <AiNextAction />
             </div>
-          ) : null}
-          <UpcomingList
-            today={today}
-            risks={risks}
-            emphasizeNext={!deadlines.dueToday.length}
-          />
-          <HomeTodoList today={today} attentionIds={attentionIds} />
-          <div className="home-tools">
-            {settings.showMiniCalendar ? <MiniCalendar today={today} /> : null}
-            <AiNextAction />
           </div>
         </div>
       )}

@@ -1,13 +1,18 @@
 import { useLayoutEffect, useRef } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
-import { dateFromKey, type CalendarEntry } from "./model";
+import {
+  dateFromKey,
+  groupCalendarEntriesByTime,
+  type CalendarEntry,
+} from "./model";
 
 export function AgendaView({
   anchorKey,
   entries,
   selectedDateKey,
   todayDateKey,
+  todayJump,
   filtersActive,
   onSelectDate,
   onCreate,
@@ -18,6 +23,7 @@ export function AgendaView({
   entries: CalendarEntry[];
   selectedDateKey: string;
   todayDateKey: string;
+  todayJump: number;
   filtersActive: boolean;
   onSelectDate(dateKey: string): void;
   onCreate(dateKey: string): void;
@@ -25,14 +31,13 @@ export function AgendaView({
   onClearFilters(): void;
 }) {
   const selectedHeading = useRef<HTMLButtonElement>(null);
-  const requestedDate = useRef<string | null>(null);
+  const previousTodayJump = useRef(todayJump);
   useLayoutEffect(() => {
-    if (requestedDate.current !== selectedDateKey || !selectedHeading.current)
-      return;
-    requestedDate.current = null;
-    selectedHeading.current.focus({ preventScroll: true });
-    selectedHeading.current.scrollIntoView?.({ block: "start" });
-  }, [selectedDateKey]);
+    if (previousTodayJump.current === todayJump) return;
+    previousTodayJump.current = todayJump;
+    selectedHeading.current?.focus({ preventScroll: true });
+    selectedHeading.current?.scrollIntoView?.({ block: "nearest" });
+  }, [todayJump, selectedDateKey]);
   const monthKey = anchorKey.slice(0, 7);
   const monthEntries = entries.filter((entry) =>
     entry.dateKey.startsWith(monthKey),
@@ -44,11 +49,17 @@ export function AgendaView({
     else grouped.set(entry.dateKey, [entry]);
   }
 
-  const days = [...grouped];
-  const earlier = days.filter(([dateKey]) => dateKey < selectedDateKey);
-  const upcoming = days.filter(([dateKey]) => dateKey >= selectedDateKey);
-  if (upcoming[0]?.[0] !== selectedDateKey)
-    upcoming.unshift([selectedDateKey, []]);
+  if (!grouped.has(selectedDateKey)) grouped.set(selectedDateKey, []);
+  const days = [...grouped].toSorted(([first], [second]) =>
+    first.localeCompare(second),
+  );
+  const currentMonth = monthKey === todayDateKey.slice(0, 7);
+  const earlier = currentMonth
+    ? days.filter(([dateKey]) => dateKey < todayDateKey)
+    : [];
+  const upcoming = currentMonth
+    ? days.filter(([dateKey]) => dateKey >= todayDateKey)
+    : days;
 
   function renderDay([dateKey, dayEntries]: [string, CalendarEntry[]]) {
     const date = dateFromKey(dateKey);
@@ -62,10 +73,7 @@ export function AgendaView({
           <button
             type="button"
             ref={dateKey === selectedDateKey ? selectedHeading : undefined}
-            onClick={() => {
-              if (dateKey !== selectedDateKey) requestedDate.current = dateKey;
-              onSelectDate(dateKey);
-            }}
+            onClick={() => onSelectDate(dateKey)}
             aria-current={isToday ? "date" : undefined}
           >
             <strong>{isToday ? "Today" : format(date, "EEEE")}</strong>
@@ -77,13 +85,22 @@ export function AgendaView({
         </header>
         <div>
           {dayEntries.length ? (
-            dayEntries.map((entry) => (
-              <CalendarEvent
-                key={entry.item.id}
-                entry={entry}
-                variant="agenda"
-                onOpen={() => onOpenEntry(entry)}
-              />
+            [
+              ...groupCalendarEntriesByTime(dayEntries, dayEntries.length >= 4),
+            ].map(([time, group]) => (
+              <div className="oc-day-group" key={time}>
+                {time ? <h3>{time}</h3> : null}
+                {group.map((entry) => (
+                  <CalendarEvent
+                    key={entry.item.id}
+                    entry={entry}
+                    variant="agenda"
+                    showContext
+                    hideTime={Boolean(time)}
+                    onOpen={() => onOpenEntry(entry)}
+                  />
+                ))}
+              </div>
             ))
           ) : (
             <div className="oc-inline-empty">
@@ -113,7 +130,10 @@ export function AgendaView({
     >
       {upcoming.map(renderDay)}
       {earlier.length ? (
-        <details className="oc-agenda-earlier">
+        <details
+          className="oc-agenda-earlier"
+          open={selectedDateKey < todayDateKey || undefined}
+        >
           <summary>Earlier this month</summary>
           {earlier.map(renderDay)}
         </details>

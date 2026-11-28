@@ -1,13 +1,6 @@
-import { Check, ChevronRight, Repeat2 } from "lucide-react";
+import { Check, ChevronRight, Flag, Repeat2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createItemComparator,
   itemDeadline,
@@ -16,14 +9,16 @@ import {
   visibleStatus,
   type Priority,
 } from "@organato/domain/core";
-import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
+import { describeDeadline } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
-import { AiQuickAdd } from "../components/ai/AiQuickAdd";
+import { TodoQuickCapture } from "../components/TodoQuickCapture";
 import { OrganatoSelect } from "../components/OrganatoControls";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { CreateTodoControl, type NewTodoItem } from "./CreateWorkForm";
+
+import "./todo.css";
 
 const todoPageSize = 50;
 const todoShowCompletedKey = "organato-todo-show-completed-v1";
@@ -61,7 +56,7 @@ function todoGroup(todo: OrganatoItem, now: Date, timezone: string) {
 }
 
 export default function TodoPage() {
-  const { items, subjects, subjectsById, settings } = useOrganatoData();
+  const { items, subjects, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedGroup, setSelectedGroup] = useState<number | null>(null);
@@ -120,10 +115,9 @@ export default function TodoPage() {
       ? todos
       : todos.filter(({ group }) => group === activeGroup);
   const pageCount = Math.max(1, Math.ceil(filteredTodos.length / todoPageSize));
-  const visibleTodos = filteredTodos.slice(
-    pageIndex * todoPageSize,
-    (pageIndex + 1) * todoPageSize,
-  );
+  const visibleTodos = filteredTodos
+    .slice(pageIndex * todoPageSize, (pageIndex + 1) * todoPageSize)
+    .map((record, index) => ({ ...record, index }));
   useEffect(() => {
     setPageIndex((current) => Math.min(current, pageCount - 1));
   }, [pageCount]);
@@ -161,7 +155,7 @@ export default function TodoPage() {
     <div className="page todo-page">
       <PageHeader
         title="To-do"
-        creation={<AiQuickAdd variant="toolbar" />}
+        creation={<TodoQuickCapture />}
         meta={`${activeCount} active${showCompleted && completedCount ? ` · ${completedCount} completed` : ""}`}
         actions={
           <CreateTodoControl
@@ -226,171 +220,158 @@ export default function TodoPage() {
         {showCompleted && !completedCount && activeCount ? (
           <p className="empty-line">No completed to-dos yet.</p>
         ) : null}
-        {visibleTodos.length > 0 ? (
-          <div className="todo-list-head">
-            <span>Task</span>
-            <span>Due</span>
-            <span>Subject</span>
-            <span>Priority</span>
-            <span>Recurrence</span>
-          </div>
-        ) : null}
-        {visibleTodos.map(({ todo, group }, index) => {
-          const status = visibleStatus(todo, now, settings.timezone);
-          const due = itemDeadline(todo, settings.timezone);
-          const priority = priorityOptions.find(
-            ({ value }) => value === todo.priority,
-          );
-          const dueLabel = due?.toLocaleDateString("en-GB", {
-            timeZone: settings.timezone,
-            day: "numeric",
-            month: "short",
-            ...(due &&
-            localDateKey(due, settings.timezone).slice(0, 4) !==
-              localDateKey(now, settings.timezone).slice(0, 4)
-              ? { year: "numeric" }
-              : {}),
-          });
-          const dueTime =
-            due && todo.dueHasExplicitTime ? deadlineTime(due, settings) : null;
+        {groups.map(({ label, index: group, count }) => {
+          const rows = visibleTodos.filter((record) => record.group === group);
+          if (!rows.length) return null;
           return (
-            <Fragment key={todo.id}>
-              {visibleTodos[index - 1]?.group === group ? null : (
-                <h2 className="todo-group-heading">{todoGroups[group]}</h2>
-              )}
-              <div
-                className={`todo-record${status === "completed" ? " completed" : ""}`}
-              >
-                <button
-                  className="todo-check"
-                  onClick={(event) => {
-                    if (
-                      !showCompleted &&
-                      event.currentTarget === document.activeElement
-                    ) {
-                      const controls =
-                        listRef.current?.querySelectorAll<HTMLButtonElement>(
-                          ".todo-check",
-                        );
-                      const next =
-                        controls?.[index + 1] ?? controls?.[index - 1];
-                      (next ?? listRef.current)?.focus();
-                    }
-                    dispatch({
-                      type: "patchItem",
-                      id: todo.id,
-                      patch: {
-                        workingStatus:
-                          status === "completed" ? "not_started" : "completed",
-                        completedAt:
-                          status === "completed"
-                            ? null
-                            : new Date().toISOString(),
-                      },
-                    });
-                  }}
-                  aria-label={
-                    status === "completed"
-                      ? `Reopen ${todo.displayName}`
-                      : `Complete ${todo.displayName}`
-                  }
-                >
-                  {status === "completed" ? <Check size={15} /> : null}
-                </button>
-                <button
-                  className="todo-name"
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => openItem(todo.id)}
-                >
-                  <span>{todo.displayName}</span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-                <span
-                  className={`todo-due${status === "overdue" ? " danger-text" : ""}`}
-                >
-                  {due ? (
-                    <>
-                      {status === "completed"
-                        ? dueLabel
-                        : deadlineStatusLabel(todo, now, settings)}
-                      {status !== "completed" || dueTime ? (
-                        <small>
-                          {status === "completed"
-                            ? dueTime
-                            : [dueLabel, dueTime].filter(Boolean).join(" · ")}
-                        </small>
-                      ) : null}
-                    </>
-                  ) : (
-                    "No due date"
-                  )}
-                </span>
-                <OrganatoSelect
-                  ariaLabel={`Subject for ${todo.displayName}`}
-                  options={[
-                    { value: "", label: "No subject" },
-                    ...subjects.map((subject) => ({
-                      value: subject.id,
-                      label: subject.displayName,
-                    })),
-                  ]}
-                  value={todo.subjectId ?? ""}
-                  onChange={(value) =>
-                    dispatch({
-                      type: "patchItem",
-                      id: todo.id,
-                      patch: { subjectId: value || null },
-                    })
-                  }
-                />
-                <span className="todo-subject-mobile">
-                  <SubjectDot subjectId={todo.subjectId} />
-                  {subjectsById.get(todo.subjectId ?? "")?.displayName ??
-                    "No subject"}
-                  {priority ? (
-                    <span
-                      className={`todo-priority priority-${priority.value}`}
+            <section className="todo-group" key={group}>
+              <h2 className="todo-group-heading">
+                {label} <span>{count}</span>
+              </h2>
+              <ul className="todo-group-rows">
+                {rows.map(({ todo, index }) => {
+                  const status = visibleStatus(todo, now, settings.timezone);
+                  const deadline = describeDeadline(todo, now, settings);
+                  return (
+                    <li
+                      key={todo.id}
+                      className={`todo-record${status === "completed" ? " completed" : ""}`}
                     >
-                      {priority.label}
-                    </span>
-                  ) : null}
-                  {todo.recurrenceRule ? (
-                    <span className="todo-recurring-mobile">
-                      Repeats {todo.recurrenceRule.frequency}
-                    </span>
-                  ) : null}
-                </span>
-                <OrganatoSelect
-                  ariaLabel={`Priority for ${todo.displayName}`}
-                  options={[{ value: "", label: "—" }, ...priorityOptions]}
-                  value={todo.priority ?? ""}
-                  onChange={(value) =>
-                    dispatch({
-                      type: "patchItem",
-                      id: todo.id,
-                      patch: {
-                        priority:
-                          priorityOptions.find(
-                            (option) => option.value === value,
-                          )?.value ?? null,
-                      },
-                    })
-                  }
-                />
-                <span className="recurrence-label">
-                  {todo.recurrenceRule ? (
-                    <>
-                      <Repeat2 size={14} /> {todo.recurrenceRule.frequency}
-                    </>
-                  ) : (
-                    <span className="muted-text" aria-label="Does not repeat">
-                      —
-                    </span>
-                  )}
-                </span>
-              </div>
-            </Fragment>
+                      <button
+                        className="todo-check"
+                        onClick={(event) => {
+                          if (
+                            !showCompleted &&
+                            event.currentTarget === document.activeElement
+                          ) {
+                            const controls =
+                              listRef.current?.querySelectorAll<HTMLButtonElement>(
+                                ".todo-check",
+                              );
+                            const next =
+                              controls?.[index + 1] ?? controls?.[index - 1];
+                            (next ?? listRef.current)?.focus();
+                          }
+                          dispatch({
+                            type: "patchItem",
+                            id: todo.id,
+                            patch: {
+                              workingStatus:
+                                status === "completed"
+                                  ? "not_started"
+                                  : "completed",
+                              completedAt:
+                                status === "completed"
+                                  ? null
+                                  : new Date().toISOString(),
+                            },
+                          });
+                        }}
+                        aria-label={
+                          status === "completed"
+                            ? `Reopen ${todo.displayName}`
+                            : `Complete ${todo.displayName}`
+                        }
+                      >
+                        {status === "completed" ? <Check size={15} /> : null}
+                      </button>
+                      <div className="todo-task">
+                        <button
+                          className="todo-name"
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => openItem(todo.id)}
+                        >
+                          <span>{todo.displayName}</span>
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </button>
+                        <div className="todo-properties">
+                          {todo.subjectId ? (
+                            <SubjectDot subjectId={todo.subjectId} />
+                          ) : null}
+                          <OrganatoSelect
+                            ariaLabel={`Subject for ${todo.displayName}`}
+                            options={[
+                              {
+                                value: "",
+                                label: "No subject",
+                                triggerLabel: "Add subject",
+                              },
+                              ...subjects.map((subject) => ({
+                                value: subject.id,
+                                label: subject.displayName,
+                              })),
+                            ]}
+                            value={todo.subjectId ?? ""}
+                            onChange={(value) =>
+                              dispatch({
+                                type: "patchItem",
+                                id: todo.id,
+                                patch: { subjectId: value || null },
+                              })
+                            }
+                          />
+                          {todo.recurrenceRule ? (
+                            <span className="todo-repeat">
+                              <Repeat2 size={14} aria-hidden="true" />
+                              Repeats {todo.recurrenceRule.frequency}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      {deadline ? (
+                        <span className="todo-due">
+                          {deadline.relative ? (
+                            <strong
+                              className={
+                                status === "overdue" ? "danger-text" : undefined
+                              }
+                            >
+                              {deadline.relative}
+                            </strong>
+                          ) : null}
+                          <time dateTime={deadline.iso}>
+                            {[deadline.shortDate, deadline.time]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </time>
+                        </span>
+                      ) : null}
+                      <div className="todo-priority-control">
+                        {!todo.priority ? (
+                          <Flag size={15} aria-hidden="true" />
+                        ) : null}
+                        <OrganatoSelect
+                          ariaLabel={`Priority for ${todo.displayName}`}
+                          className={`todo-priority${todo.priority ? ` priority-${todo.priority}` : ""}`}
+                          options={[
+                            {
+                              value: "",
+                              label: "No priority",
+                              triggerLabel: "",
+                            },
+                            ...priorityOptions,
+                          ]}
+                          value={todo.priority ?? ""}
+                          onChange={(value) =>
+                            dispatch({
+                              type: "patchItem",
+                              id: todo.id,
+                              patch: {
+                                priority:
+                                  priorityOptions.find(
+                                    (option) => option.value === value,
+                                  )?.value ?? null,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           );
         })}
         {!todos.length ? (

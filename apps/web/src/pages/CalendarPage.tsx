@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { itemDeadline } from "@organato/domain/core";
@@ -9,8 +10,7 @@ import { AgendaView } from "./calendar/AgendaView";
 import {
   CalendarLegend,
   CalendarToolbar,
-  CalendarViewSwitcher,
-  MobileCalendarViewMenu,
+  GoogleCalendarStatus,
 } from "./calendar/CalendarControls";
 import { MonthView } from "./calendar/MonthView";
 import {
@@ -69,6 +69,8 @@ export default function CalendarPage() {
     settings.timezone,
     requestedDateKey,
   );
+  const [todayJump, setTodayJump] = useState(0);
+  const [searchReset, resetDaySearch] = useState(0);
   const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
   const [newTodoHidden, setNewTodoHidden] = useState(false);
   const [pendingMove, setPendingMove] = useState<{
@@ -184,35 +186,36 @@ export default function CalendarPage() {
     const dateKey = moveAnchor(preferences.anchorKey, preferences.view, amount);
     selectDate(dateKey);
   };
-  const returnToToday = () => selectDate(todayDateKey);
+  const returnToToday = () => {
+    selectDate(todayDateKey);
+    setTodayJump((request) => request + 1);
+  };
 
   return (
     <div className="page calendar-page oc-calendar-page">
       <PageHeader
         title="Calendar"
-        meta={rangeTitle(
-          preferences.anchorKey,
-          preferences.view,
-          settings.firstDayOfWeek,
-        )}
         actions={
-          <>
-            <CalendarViewSwitcher
-              view={preferences.view}
-              onChange={changeView}
-            />
-            <MobileCalendarViewMenu
-              view={preferences.view}
-              onChange={changeView}
-            />
-          </>
+          <button
+            type="button"
+            className="new-button"
+            aria-label="Create a to-do for selected date"
+            onClick={() => openCreate(preferences.selectedDateKey, null)}
+          >
+            <Plus size={16} aria-hidden="true" /> Add to-do
+          </button>
         }
       />
       <CalendarToolbar
         preferences={preferences}
         setPreferences={setPreferences}
         subjects={subjects.filter((subject) => subject.active)}
-        integration={calendarIntegration}
+        periodLabel={rangeTitle(
+          preferences.anchorKey,
+          preferences.view,
+          settings.firstDayOfWeek,
+        )}
+        onViewChange={changeView}
         onPrevious={() => movePeriod(-1)}
         onToday={returnToToday}
         onNext={() => movePeriod(1)}
@@ -236,6 +239,7 @@ export default function CalendarPage() {
             weekStartsOn={settings.firstDayOfWeek}
             dragEnabled={settings.dragCalendarReschedule}
             filtersActive={filterCount > 0}
+            searchReset={searchReset}
             onSelectDate={selectDate}
             onCreate={(dateKey) => openCreate(dateKey, null)}
             onOpenEntry={openEntry}
@@ -256,6 +260,8 @@ export default function CalendarPage() {
             timeFormat={settings.timeFormat}
             dragEnabled={settings.dragCalendarReschedule}
             filtersActive={filterCount > 0}
+            todayJump={todayJump}
+            searchReset={searchReset}
             onSelectDate={selectDate}
             onCreate={openCreate}
             onOpenEntry={openEntry}
@@ -269,6 +275,7 @@ export default function CalendarPage() {
             entries={entries}
             selectedDateKey={preferences.selectedDateKey}
             todayDateKey={todayDateKey}
+            todayJump={todayJump}
             filtersActive={filterCount > 0}
             onSelectDate={selectDate}
             onCreate={(dateKey) => openCreate(dateKey, null)}
@@ -280,6 +287,7 @@ export default function CalendarPage() {
       {preferences.view === "month" ? (
         <CalendarLegend subjects={visibleSubjects} />
       ) : null}
+      <GoogleCalendarStatus integration={calendarIntegration} />
       {pendingMove ? (
         <CalendarRescheduleDialog
           title={pendingMove.entry.item.displayName}
@@ -314,6 +322,7 @@ export default function CalendarPage() {
           timeFormat={settings.timeFormat}
           onCancel={() => setQuickCreate(null)}
           onSave={({ name, dateKey, time }) => {
+            resetDaySearch((version) => version + 1);
             const dueAt = time
               ? localDateTimeToIso(dateKey, time, settings.timezone)
               : null;

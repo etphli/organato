@@ -165,6 +165,20 @@ function statusMatches(
   return selected.includes("active");
 }
 
+export function groupCalendarEntriesByTime(
+  entries: CalendarEntry[],
+  showTimeGroups: boolean,
+): Map<string, CalendarEntry[]> {
+  const groups = new Map<string, CalendarEntry[]>();
+  for (const entry of entries) {
+    const label = showTimeGroups ? entry.timeLabel : "";
+    const previous = groups.get(label);
+    if (previous) previous.push(entry);
+    else groups.set(label, [entry]);
+  }
+  return groups;
+}
+
 export function buildCalendarEntries(
   items: OrganatoItem[],
   subjectsById: Map<string, Subject>,
@@ -175,7 +189,11 @@ export function buildCalendarEntries(
   const entries: CalendarEntry[] = [];
   for (const item of items) {
     if (item.archivedAt || (!item.dueAt && !item.dueDateLocal)) continue;
-    if (!completedItemIsVisible(item, settings, now)) continue;
+    if (
+      !filters.statuses.includes("completed") &&
+      !completedItemIsVisible(item, settings, now)
+    )
+      continue;
     const type = entryType(item);
     if (filters.type !== "all" && filters.type !== type) continue;
     if (

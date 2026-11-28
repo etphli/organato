@@ -25,7 +25,7 @@ import {
 import {
   OrganatoDatePicker,
   OrganatoSelect,
-  dueTimeOptions,
+  OrganatoTimeField,
 } from "./OrganatoControls";
 import { SubjectDot } from "./SubjectDot";
 import { AiBreakdown } from "./ai/AiBreakdown";
@@ -592,9 +592,9 @@ function InspectorDeadline({
               placeholder="No due date"
             />
             {dueInput.date ? (
-              <OrganatoSelect
+              <OrganatoTimeField
                 ariaLabel="Due time (optional)"
-                options={dueTimeOptions(dueInput.time, settings.timeFormat)}
+                timeFormat={settings.timeFormat}
                 value={dueInput.time}
                 onChange={(time) =>
                   dispatch({

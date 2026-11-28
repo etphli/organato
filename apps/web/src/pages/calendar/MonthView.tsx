@@ -18,6 +18,7 @@ export function MonthView({
   weekStartsOn,
   dragEnabled,
   filtersActive,
+  searchReset,
   onSelectDate,
   onCreate,
   onOpenEntry,
@@ -32,6 +33,7 @@ export function MonthView({
   weekStartsOn: 0 | 1;
   dragEnabled: boolean;
   filtersActive: boolean;
+  searchReset: number;
   onSelectDate(dateKey: string): void;
   onCreate(dateKey: string): void;
   onOpenEntry(entry: CalendarEntry): void;
@@ -203,6 +205,7 @@ export function MonthView({
         ))}
       </div>
       <SelectedCalendarDay
+        searchReset={searchReset}
         ref={selectedDayRef}
         dateKey={selectedDateKey}
         entries={selectedEntries}
