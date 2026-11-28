@@ -9,13 +9,12 @@ import {
 type InspectorLocationState = { inspectorItem?: string };
 
 export function InspectorNavigation() {
-  const { selectedItem } = useOrganatoUi();
+  const { selectedItemId: itemId } = useOrganatoUi();
   const { ready } = useOrganatoWorkspace();
   const { dispatch } = useOrganatoActions();
   const location = useLocation();
   const navigate = useNavigate();
   const lastLocation = useRef<typeof location | null>(null);
-  const itemId = selectedItem?.id ?? null;
   const entryItemId =
     (location.state as InspectorLocationState | null)?.inspectorItem ?? null;
 

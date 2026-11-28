@@ -27,6 +27,7 @@ import {
   OrganatoTimeField,
 } from "./OrganatoControls";
 import { InspectorTitle } from "./InspectorTitle";
+import { InspectorNotes } from "./InspectorNotes";
 import { itemKindLabel } from "../lib/itemDisplay";
 import { InspectorAttachments } from "./InspectorAttachments";
 import { AiBreakdown } from "./ai/AiBreakdown";
@@ -701,21 +702,9 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
     }
     wasCovered.current = covered;
   }, [covered]);
-  const draftItemRef = useRef<OrganatoItem | null>(null);
-  const notesRef = useRef<HTMLTextAreaElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const close = () => {
-    // Flush unsaved notes before closing: an un-blurred textarea would
-    // otherwise silently drop the edit.
-    const draft = notesRef.current?.value;
-    if (item && draft !== undefined && draft !== item.notesMarkdown) {
-      dispatch({
-        type: "patchItem",
-        id: item.id,
-        patch: { notesMarkdown: draft },
-      });
-    }
     dispatch({ type: "select", id: null });
   };
   const [menuOpen, setMenuOpen] = useState(false);
@@ -807,25 +796,6 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
     item?.id ?? "inspector-closed",
     ".app-shell",
   );
-  useEffect(() => {
-    if (selectedItem) {
-      const previous = draftItemRef.current;
-      const notes = notesRef.current;
-      const editingNotes =
-        previous !== null &&
-        previous.id === selectedItem.id &&
-        document.activeElement === notes &&
-        notes?.value !== previous.notesMarkdown;
-      if (
-        notes &&
-        !editingNotes &&
-        notes.value !== selectedItem.notesMarkdown
-      ) {
-        notes.value = selectedItem.notesMarkdown;
-      }
-    }
-    draftItemRef.current = selectedItem;
-  }, [selectedItem]);
   useEffect(() => {
     if (selectedItem) return;
     setConfirmingDelete(false);
@@ -1129,6 +1099,24 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
             overdue={status === "overdue"}
             now={now}
           />
+          {item.sourceType === "canvas" ? (
+            <div className="inspector-source">
+              {item.canvasHtmlUrl ? (
+                <a
+                  className="inspector-source-link"
+                  href={item.canvasHtmlUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open in Canvas <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              ) : null}
+              <small>
+                {subjectsById.get(item.subjectId ?? "")?.sourceName ??
+                  "Canvas course"}
+              </small>
+            </div>
+          ) : null}
           {sourceDifferences.length ? (
             <details className="inspector-checklist-tools">
               <summary>
@@ -1162,44 +1150,8 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
               ))}
             </details>
           ) : null}
-          {item.sourceType === "canvas" ? (
-            <div className="inspector-source">
-              {item.canvasHtmlUrl ? (
-                <a
-                  className="inspector-source-link"
-                  href={item.canvasHtmlUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Open in Canvas <ExternalLink size={14} aria-hidden="true" />
-                </a>
-              ) : null}
-              <small>
-                {subjectsById.get(item.subjectId ?? "")?.sourceName ??
-                  "Canvas course"}
-              </small>
-            </div>
-          ) : null}
+          <InspectorNotes key={`notes-${item.id}`} item={item} />
           <SubtaskSection item={item} />
-          <section className="inspector-section">
-            <h2>Notes</h2>
-            <textarea
-              key={item.id}
-              aria-label="Notes"
-              ref={notesRef}
-              defaultValue={item.notesMarkdown}
-              onBlur={(event) => {
-                if (event.target.value !== item.notesMarkdown) {
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: { notesMarkdown: event.target.value },
-                  });
-                }
-              }}
-              placeholder="Add notes…"
-            />
-          </section>
           {selectedItem ? (
             <InspectorAttachments key={`attachments-${item.id}`} item={item} />
           ) : null}

@@ -124,3 +124,40 @@ export function buildAssignmentView(
   }
   return { result, activeCount, completedCount, todayCount, overdueCount };
 }
+
+export function assignmentsInDeadlineOrder(
+  items: OrganatoItem[],
+  now: Date,
+  timezone: string,
+) {
+  const today = localDateKey(now, timezone);
+  return items
+    .map((item) => {
+      const deadline = itemDeadline(item, timezone);
+      const status = visibleStatus(item, now, timezone);
+      const finished = status === "completed" || status === "submitted";
+      const order = finished
+        ? 4
+        : !deadline
+          ? 3
+          : status === "overdue"
+            ? 1
+            : localDateKey(deadline, timezone) === today
+              ? 0
+              : 2;
+      return {
+        item,
+        order,
+        deadline: deadline?.getTime() ?? Number.POSITIVE_INFINITY,
+      };
+    })
+    .sort(
+      (first, second) =>
+        first.order - second.order ||
+        (first.order === 1
+          ? second.deadline - first.deadline
+          : first.deadline - second.deadline) ||
+        first.item.displayName.localeCompare(second.item.displayName),
+    )
+    .map(({ item }) => item);
+}

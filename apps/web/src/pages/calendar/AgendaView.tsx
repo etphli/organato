@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { OrganatoSelect } from "../../components/OrganatoControls";
 import { CalendarEvent } from "./CalendarEvent";
 import { CalendarDaySearch } from "./CalendarDaySearch";
+import { CalendarDeadlineShortcut } from "./CalendarDeadlineShortcut";
 import {
   dateFromKey,
   groupCalendarEntriesByTime,
@@ -171,6 +172,12 @@ export function AgendaView({
               onChange={(value) =>
                 setSearch({ dateKey, reset: searchReset, value })
               }
+            />
+          ) : null}
+          {selected && !query.trim() ? (
+            <CalendarDeadlineShortcut
+              entries={visible}
+              onOpenEntry={onOpenEntry}
             />
           ) : null}
           {dayEntries.length && !visible.length ? (

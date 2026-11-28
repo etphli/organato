@@ -227,8 +227,23 @@
 }
 
 @media (max-width: 360px) {
-  .work-deadline-views .work-pinned-view {
-    display: none;
+  .work-deadline-views {
+    gap: 4px;
+  }
+
+  .work-deadline-views button {
+    font-size: 0.75rem;
+    gap: 5px;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+
+  .work-view-controls:has(.work-select-mode:not([hidden])) {
+    flex-wrap: wrap;
+  }
+
+  .work-view-controls:has(.work-select-mode:not([hidden])) > .organato-select {
+    flex-shrink: 0;
   }
 }
 
@@ -653,4 +668,41 @@
 .database-table th[aria-sort="descending"] .column-sort-button {
   color: var(--focus);
   font-weight: 650;
+}
+
+.work-sort-label {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 760px) {
+  .work-sort-label {
+    display: none;
+  }
+}
+
+@media (min-width: 901px) {
+  .work-tools {
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 9;
+  }
+
+  .database-table-wrap[data-sticky-columns] {
+    overflow: visible;
+  }
+
+  .database-table-wrap[data-sticky-columns] .database-table th {
+    background: var(--bg);
+    position: sticky;
+    top: var(--work-tools-height, 0px);
+    z-index: 4;
+  }
+
+  .database-table-wrap[data-sticky-columns]
+    .database-table.sticky-name
+    th.column-name {
+    z-index: 5;
+  }
 }

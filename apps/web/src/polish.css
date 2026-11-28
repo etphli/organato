@@ -621,6 +621,21 @@ textarea::placeholder {
   margin: 0 0 36px;
 }
 
+.home-page .page-context-actions > .home-add-todo {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 8px;
+  text-decoration: none;
+}
+
+.home-quick-capture {
+  max-width: 460px;
+}
+
 .home-schedule,
 .home-support,
 .home-tools {
@@ -824,8 +839,23 @@ textarea::placeholder {
   }
 }
 
-.home-deadlines > .text-button {
-  margin: 0;
+@media (max-width: 360px) {
+  .home-deadlines--featured .home-deadline-copy strong {
+    display: -webkit-box;
+    font-size: 1.125rem;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
+.home-deadlines header > a {
+  align-items: center;
+  color: var(--focus);
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  min-height: 44px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }

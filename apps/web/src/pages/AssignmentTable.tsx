@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { flexRender, type Table } from "@tanstack/react-table";
 import type { OrganatoItem, WorkspaceSettings } from "@organato/domain/core";
 import { describeDeadline } from "../lib/deadlineDisplay";
@@ -87,9 +88,31 @@ export function AssignmentTable({
     table.getVisibleLeafColumns().map(({ id }) => id),
   );
   const showSeparateDueStatus = !visibleColumns.has("due");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const { columnSizing, columnVisibility } = table.getState();
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const element = tableRef.current;
+    if (!wrap || !element || hidden) return;
+    const measure = () =>
+      wrap.toggleAttribute(
+        "data-sticky-columns",
+        wrap.scrollWidth <= wrap.clientWidth + 1,
+      );
+    measure();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(measure);
+    observer?.observe(wrap);
+    observer?.observe(element);
+    return () => observer?.disconnect();
+  }, [columnSizing, columnVisibility, hidden]);
   return (
-    <div className="database-table-wrap" hidden={hidden}>
+    <div className="database-table-wrap" ref={wrapRef} hidden={hidden}>
       <table
+        ref={tableRef}
         className={`database-table${settings.stickyNameColumn ? " sticky-name" : ""}${selecting ? " is-selecting" : ""}`}
       >
         <thead>

@@ -1,5 +1,5 @@
 import { Check, ChevronRight, Flag, Pin, Repeat2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createItemComparator,
@@ -71,7 +71,24 @@ export default function TodoPage() {
   const { items, subjects, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const [pageIndex, setPageIndex] = useState(0);
-  const [selectedGroup, setSelectedGroup] = useState<TodoGroup | null>(null);
+  const { pathname, search, hash, state } = useLocation();
+  const navigate = useNavigate();
+  const selectedGroup =
+    (state as { todoGroup?: TodoGroup } | null)?.todoGroup ?? null;
+  const setSelectedGroup = useCallback(
+    (group: TodoGroup | null) => {
+      if (selectedGroup === group) return;
+      void navigate(
+        { pathname, search, hash },
+        {
+          replace: true,
+          preventScrollReset: true,
+          state: { ...state, todoGroup: group },
+        },
+      );
+    },
+    [hash, navigate, pathname, search, selectedGroup, state],
+  );
   const now = usePlannerClock();
   const listRef = useRef<HTMLElement>(null);
   const [createdTodoId, setCreatedTodoId] = useState<string | null>(null);
@@ -158,7 +175,7 @@ export default function TodoPage() {
     setSelectedGroup(nextGroup);
     setPageIndex(Math.floor(position / todoPageSize));
     setFocusTaskId(created.todo.id);
-  }, [activeGroup, createdTodoId, dispatch, items, todos]);
+  }, [activeGroup, createdTodoId, dispatch, items, setSelectedGroup, todos]);
   useEffect(() => {
     if (!focusTaskId) return;
     const target = document.getElementById(`todo-title-${focusTaskId}`);
@@ -166,7 +183,7 @@ export default function TodoPage() {
     setFocusTaskId(null);
     target.focus({ preventScroll: true });
     target.closest(".todo-record")?.scrollIntoView?.({ block: "center" });
-  }, [focusTaskId, pageIndex]);
+  }, [activeGroup, focusTaskId, pageIndex]);
   const filteredTodos =
     activeGroup === null
       ? todos
@@ -188,7 +205,7 @@ export default function TodoPage() {
       }
       return next;
     });
-    setSelectedGroup((current) => (current === "completed" ? null : current));
+    if (activeGroup === "completed") setSelectedGroup(null);
     setPageIndex(0);
   };
   const createFromDialog = useCallback(

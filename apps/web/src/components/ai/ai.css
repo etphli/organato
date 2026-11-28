@@ -573,3 +573,19 @@
 .ai-preview-date .organato-date-picker__trigger {
   width: 100%;
 }
+
+@media (max-width: 420px) {
+  .ai-capture:has(.ai-date-preview) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ai-capture:has(.ai-date-preview) > input {
+    grid-column: 1 / -1;
+    min-height: 32px;
+  }
+
+  .ai-fields .ai-preview-date {
+    grid-column: 1 / -1;
+  }
+}

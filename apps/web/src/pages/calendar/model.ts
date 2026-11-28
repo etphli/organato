@@ -405,3 +405,13 @@ export function matchingDayEntries(entries: CalendarEntry[], query: string) {
       .includes(term),
   );
 }
+
+export function nextTimedCalendarEntry(entries: CalendarEntry[]) {
+  return entries.find(
+    ({ startMinutes, visibleStatus }) =>
+      startMinutes !== null &&
+      visibleStatus !== "completed" &&
+      visibleStatus !== "submitted" &&
+      visibleStatus !== "overdue",
+  );
+}

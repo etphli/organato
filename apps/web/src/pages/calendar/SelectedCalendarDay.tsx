@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
 import { CalendarDaySearch } from "./CalendarDaySearch";
+import { CalendarDeadlineShortcut } from "./CalendarDeadlineShortcut";
 import {
   dateFromKey,
   groupCalendarEntriesByTime,
@@ -106,6 +107,9 @@ export function SelectedCalendarDay({
           setSearch({ dateKey, value, timeJump, reset: searchReset })
         }
       />
+      {!query.trim() ? (
+        <CalendarDeadlineShortcut entries={visible} onOpenEntry={onOpenEntry} />
+      ) : null}
       {entries.length ? (
         <div className="oc-selected-day-list" ref={dayList}>
           {!visible.length ? (

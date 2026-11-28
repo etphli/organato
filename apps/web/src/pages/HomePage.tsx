@@ -1,26 +1,14 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router-dom";
+import { Plus } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
   createItemComparator,
   itemDeadline,
   localDateKey,
-  visibleStatus,
   type OrganatoItem,
-  type WorkspaceSettings,
 } from "@organato/domain/core";
-import {
-  deadlineStatusLabel,
-  deadlineTime,
-  describeDeadline,
-} from "../lib/deadlineDisplay";
-import { itemKindLabel } from "../lib/itemDisplay";
+import { deadlineTime, describeDeadline } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import { TodoQuickCapture } from "../components/TodoQuickCapture";
@@ -28,24 +16,11 @@ import { AiNextAction } from "../components/ai/AiNextAction";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 
-import {
-  dateFromKey,
-  dateKeyFromDate,
-  monthDates,
-  moveAnchor,
-  weekdayLabels,
-} from "./calendar/model";
+import { dateFromKey, dateKeyFromDate } from "./calendar/model";
 
-function movedCloserByCanvas(item: OrganatoItem, now: Date): boolean {
-  const weekAgo = now.getTime() - 7 * 86_400_000;
-  return (item.history ?? []).some((entry) => {
-    if (entry.action !== "canvas_source_updated") return false;
-    if (Date.parse(entry.createdAt) < weekAgo) return false;
-    const before = Date.parse(String(entry.before?.dueAt ?? ""));
-    const after = Date.parse(String(entry.after?.dueAt ?? ""));
-    return Number.isFinite(before) && Number.isFinite(after) && after < before;
-  });
-}
+import { buildHomeDeadlines } from "./homeDeadlines";
+import { HomeDeadlineList } from "./HomeDeadlineList";
+import { HomeCalendarPreview } from "./HomeCalendarPreview";
 
 function effortMinutes(item: OrganatoItem): number {
   if (item.estimatedMinutes) return item.estimatedMinutes;
@@ -133,431 +108,6 @@ function formatEstimate(minutes: number): string {
   const remainder = minutes % 60;
   if (!hours) return `${remainder} min`;
   return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
-}
-
-function attentionItems(
-  items: OrganatoItem[],
-  today: Date,
-  settings: Pick<WorkspaceSettings, "timezone" | "timeFormat">,
-) {
-  const { timezone } = settings;
-  const soon = today.getTime() + 2 * 86_400_000;
-  const stale = today.getTime() - 2 * 86_400_000;
-  const compare = createItemComparator(today, timezone);
-  const overdue: Array<{
-    item: OrganatoItem;
-    label: string;
-    overdue: boolean;
-    dateLabel?: string;
-  }> = [];
-  const missedToday: typeof overdue = [];
-  const approaching: typeof overdue = [];
-  const dueToday: typeof overdue = [];
-  const todayKey = localDateKey(today, timezone);
-  let next: { item: OrganatoItem; due: Date } | undefined;
-  for (const item of items.toSorted(compare)) {
-    if (
-      item.archivedAt ||
-      ["completed", "submitted"].includes(item.workingStatus)
-    )
-      continue;
-    const due = itemDeadline(item, timezone);
-    if (!due) continue;
-    const isDueToday = localDateKey(due, timezone) === todayKey;
-    if (!isDueToday && due > today && (!next || due < next.due)) {
-      next = { item, due };
-    }
-    if (visibleStatus(item, today, timezone) === "overdue") {
-      const missed = isDueToday ? missedToday : overdue;
-      missed.push({
-        item,
-        label: deadlineStatusLabel(item, today, settings),
-        overdue: true,
-      });
-    } else if (isDueToday) {
-      dueToday.push({
-        item,
-        label: item.dueHasExplicitTime
-          ? deadlineTime(due, settings)
-          : "All day",
-        overdue: false,
-      });
-    } else if (
-      due.getTime() <= soon &&
-      item.workingStatus === "not_started" &&
-      Date.parse(item.createdAt) < stale
-    ) {
-      approaching.push({
-        item,
-        label: "Due soon, not started",
-        overdue: false,
-      });
-    } else if (movedCloserByCanvas(item, today)) {
-      approaching.push({
-        item,
-        label: "Canvas moved the deadline earlier",
-        overdue: false,
-      });
-    }
-  }
-  const nextDue = next
-    ? {
-        item: next.item,
-        label: next.item.dueHasExplicitTime
-          ? deadlineTime(next.due, settings)
-          : "No set time",
-        dateLabel: format(
-          dateFromKey(localDateKey(next.due, timezone)),
-          "EEE d MMM",
-        ),
-        overdue: false,
-      }
-    : null;
-  return {
-    overdue: [...missedToday, ...overdue],
-    approaching,
-    dueToday,
-    nextDue,
-  };
-}
-
-function DeadlineList({
-  deadlines,
-  kind,
-  previewSize,
-  reviewLink,
-  note,
-  showHeading = true,
-}: {
-  deadlines: ReturnType<typeof attentionItems>["overdue"];
-  kind: "today" | "overdue" | "next";
-  previewSize?: number;
-  reviewLink?: string;
-  note?: string | undefined;
-  showHeading?: boolean;
-}) {
-  const { settings, subjectsById } = useOrganatoData();
-  const { dispatch } = useOrganatoActions();
-  const [itemType, setItemType] = useState<"all" | OrganatoItem["kind"]>("all");
-  const headingId = useId();
-  const fullList = previewSize === undefined;
-  const title =
-    kind === "today" ? "Due today" : kind === "next" ? "Next due" : "Overdue";
-  const showExactTime = kind !== "overdue" && !fullList;
-  const section = useRef<HTMLElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const showType =
-    kind === "next" ||
-    fullList ||
-    (deadlines.some(({ item }) => item.kind === "todo") &&
-      deadlines.some(({ item }) => item.kind === "work"));
-  const visible = fullList
-    ? deadlines.filter(
-        ({ item }) => itemType === "all" || item.kind === itemType,
-      )
-    : deadlines.slice(0, previewSize);
-  const groups = new Map<string, typeof visible>();
-  for (const deadline of visible) {
-    const due = itemDeadline(deadline.item, settings.timezone);
-    const groupLabel =
-      !fullList || !due
-        ? ""
-        : kind === "today"
-          ? deadline.label
-          : format(
-              dateFromKey(localDateKey(due, settings.timezone)),
-              "EEE d MMM yyyy",
-            );
-    const group = groups.get(groupLabel);
-    if (group) group.push(deadline);
-    else groups.set(groupLabel, [deadline]);
-  }
-
-  return (
-    <section
-      className={`home-deadlines${showExactTime ? " home-deadlines--featured" : ""}`}
-      ref={section}
-      tabIndex={-1}
-      aria-labelledby={showHeading ? headingId : undefined}
-      aria-label={showHeading ? undefined : title}
-    >
-      {showHeading ? (
-        <header>
-          <h2 id={headingId} ref={headingRef} tabIndex={-1}>
-            {title}
-          </h2>
-          {kind !== "next" ? (
-            <span className={kind === "overdue" ? "danger-text" : undefined}>
-              {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
-            </span>
-          ) : null}
-        </header>
-      ) : null}
-      {fullList &&
-      deadlines.some(({ item }) => item.kind === "work") &&
-      deadlines.some(({ item }) => item.kind === "todo") ? (
-        <label className="home-queue-filter">
-          <span>Show</span>
-          <select
-            value={itemType}
-            onChange={(event) =>
-              setItemType(event.target.value as typeof itemType)
-            }
-          >
-            <option value="all">All items</option>
-            <option value="work">Assignments</option>
-            <option value="todo">To-dos</option>
-          </select>
-          {itemType !== "all" ? (
-            <span role="status">
-              {visible.length} of {deadlines.length} items
-            </span>
-          ) : null}
-        </label>
-      ) : null}
-      {[...groups].map(([heading, group]) => (
-        <div className="home-deadline-group" key={heading}>
-          {heading ? <h3>{heading}</h3> : null}
-          <ul>
-            {group.map(({ item, label, overdue, dateLabel }) => {
-              const itemLabel = itemKindLabel(item);
-              const subject = subjectsById.get(
-                item.subjectId ?? "",
-              )?.displayName;
-              return (
-                <li key={item.id} className="home-deadline-row">
-                  {item.kind === "todo" ? (
-                    <button
-                      className="home-deadline-complete"
-                      type="button"
-                      aria-label={`Complete ${item.displayName}`}
-                      onClick={(event) => {
-                        const row = event.currentTarget.parentElement;
-                        const next =
-                          row?.nextElementSibling ??
-                          row?.previousElementSibling;
-                        const details = next?.querySelector<HTMLButtonElement>(
-                          ".home-deadline-open",
-                        );
-                        (
-                          details ??
-                          (deadlines.length > 1 || fullList
-                            ? (headingRef.current ?? section.current)
-                            : document.querySelector<HTMLElement>(
-                                ".home-page h1",
-                              ))
-                        )?.focus();
-                        dispatch({
-                          type: "patchItem",
-                          id: item.id,
-                          patch: {
-                            workingStatus: "completed",
-                            completedAt: new Date().toISOString(),
-                          },
-                        });
-                      }}
-                    >
-                      <span aria-hidden="true" />
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="home-deadline-open"
-                    aria-haspopup="dialog"
-                    onClick={() => dispatch({ type: "select", id: item.id })}
-                  >
-                    <SubjectDot subjectId={item.subjectId} />
-                    <span className="home-deadline-copy">
-                      <strong>{item.displayName}</strong>
-                      <small>
-                        {dateLabel ? <span>{dateLabel} ·</span> : null}
-                        <span>
-                          {subject
-                            ? showType
-                              ? `${subject} · ${itemLabel}`
-                              : subject
-                            : itemLabel}
-                        </span>
-                        {(!fullList && !showExactTime) || overdue ? (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className={overdue ? "danger-text" : undefined}
-                            >
-                              {label}
-                            </span>
-                          </>
-                        ) : null}
-                        {note ? (
-                          <span className="deadline-note">{note}</span>
-                        ) : null}
-                      </small>
-                    </span>
-                    {showExactTime ? (
-                      <span className="home-deadline-time">{label}</span>
-                    ) : null}
-                    <ChevronRight
-                      className="home-deadline-arrow"
-                      size={15}
-                      aria-hidden="true"
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-      {!visible.length ? (
-        <p className="home-empty-state">No items match this view.</p>
-      ) : null}
-      {reviewLink &&
-      previewSize !== undefined &&
-      deadlines.length > previewSize ? (
-        <Link
-          id={`home-review-${kind}`}
-          to={reviewLink}
-          className="text-button"
-        >
-          Review {deadlines.length}{" "}
-          {kind === "overdue" ? "overdue items" : "items due today"}
-        </Link>
-      ) : null}
-    </section>
-  );
-}
-
-function MiniCalendar({ today }: { today: Date }) {
-  const { items, settings, subjectsById } = useOrganatoData();
-  const { dispatch } = useOrganatoActions();
-  const currentDateKey = localDateKey(today, settings.timezone);
-  const { pathname, search, hash, state } = useLocation();
-  const navigate = useNavigate();
-  const pickedKey = (state as { homeCalendarDate?: string } | null)
-    ?.homeCalendarDate;
-  const selectedKey = pickedKey ?? currentDateKey;
-  const setSelectedKey = (date: string | null) =>
-    void navigate(
-      { pathname, search, hash },
-      {
-        replace: true,
-        preventScrollReset: true,
-        state: { ...state, homeCalendarDate: date },
-      },
-    );
-  const monthKey = selectedKey.slice(0, 7);
-  const calendarDays = monthDates(selectedKey, settings.firstDayOfWeek);
-  const itemsByDate = useMemo(() => {
-    const grouped = new Map<string, OrganatoItem[]>();
-    const compare = createItemComparator(today, settings.timezone);
-    for (const item of items.toSorted(compare)) {
-      if (item.archivedAt) continue;
-      const due = itemDeadline(item, settings.timezone);
-      if (!due) continue;
-      const key = item.dueDateLocal ?? localDateKey(due, settings.timezone);
-      const existing = grouped.get(key);
-      if (existing) existing.push(item);
-      else grouped.set(key, [item]);
-    }
-    return grouped;
-  }, [items, settings.timezone, today]);
-  const selectedItems = (itemsByDate.get(selectedKey) ?? []).slice(0, 3);
-  return (
-    <section className="mini-calendar" aria-label="Upcoming calendar">
-      <header>
-        <h2>{format(dateFromKey(selectedKey), "MMMM yyyy")}</h2>
-        <div>
-          <button
-            aria-label="Previous month"
-            onClick={() => setSelectedKey(moveAnchor(selectedKey, "month", -1))}
-          >
-            <ChevronLeft size={15} />
-          </button>
-          <button aria-label="Today" onClick={() => setSelectedKey(null)}>
-            <span className="mini-today-label">Today</span>
-          </button>
-          <button
-            aria-label="Next month"
-            onClick={() => setSelectedKey(moveAnchor(selectedKey, "month", 1))}
-          >
-            <ChevronRight size={15} />
-          </button>
-        </div>
-      </header>
-      <div className="calendar-weekdays">
-        {weekdayLabels(settings.firstDayOfWeek).map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-      <div className="mini-calendar-grid" role="grid" aria-label="Month picker">
-        {calendarDays.map((day) => {
-          const key = dateKeyFromDate(day);
-          const count = itemsByDate.get(key)?.length ?? 0;
-          return (
-            <button
-              className={`${key === currentDateKey ? "today" : ""}${
-                key === selectedKey ? " selected" : ""
-              }${!key.startsWith(monthKey) ? " muted" : ""}`}
-              key={key}
-              role="gridcell"
-              data-date-key={key}
-              tabIndex={key === selectedKey ? 0 : -1}
-              onKeyDown={(event) => {
-                const offsets: Record<string, number> = {
-                  ArrowLeft: -1,
-                  ArrowRight: 1,
-                  ArrowUp: -7,
-                  ArrowDown: 7,
-                };
-                const offset = offsets[event.key];
-                if (!offset) return;
-                event.preventDefault();
-                const targetKey = dateKeyFromDate(addDays(day, offset));
-                const target = event.currentTarget
-                  .closest(".mini-calendar-grid")
-                  ?.querySelector<HTMLButtonElement>(
-                    `[data-date-key="${targetKey}"]`,
-                  );
-                if (target) {
-                  setSelectedKey(targetKey);
-                  target.focus();
-                }
-              }}
-              onClick={() => setSelectedKey(key)}
-              aria-label={`${format(day, "EEEE d MMMM")}${
-                count ? `, ${count} scheduled` : ""
-              }`}
-              aria-selected={key === selectedKey}
-            >
-              {day.getDate()}
-              {count ? <span className="mini-event-count">{count}</span> : null}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mini-calendar-selection">
-        <strong>{format(dateFromKey(selectedKey), "EEEE, d MMMM")}</strong>
-        {selectedItems.length ? (
-          selectedItems.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => dispatch({ type: "select", id: item.id })}
-            >
-              <SubjectDot subjectId={item.subjectId} />
-              <span>{item.displayName}</span>
-              <small>
-                {subjectsById.get(item.subjectId ?? "")?.displayName ??
-                  itemKindLabel(item)}
-              </small>
-            </button>
-          ))
-        ) : (
-          <span>Nothing due.</span>
-        )}
-        <Link to={`/calendar?date=${selectedKey}`}>Open calendar</Link>
-      </div>
-    </section>
-  );
 }
 
 function HomeTodoList({
@@ -809,7 +359,7 @@ export default function HomePage() {
   }, [isQueue, queue]);
   const deadlines = useMemo(
     () =>
-      attentionItems(items, today, {
+      buildHomeDeadlines(items, today, {
         timezone: settings.timezone,
         timeFormat: settings.timeFormat,
       }),
@@ -852,7 +402,7 @@ export default function HomePage() {
           Back to Home
         </Link>
         {list.length > 0 ? (
-          <DeadlineList kind={queue} deadlines={list} showHeading={false} />
+          <HomeDeadlineList kind={queue} deadlines={list} showHeading={false} />
         ) : (
           <p className="home-empty-state">
             No {queue === "today" ? "items due today" : "overdue items"}.
@@ -868,8 +418,12 @@ export default function HomePage() {
         title="Home"
         headingRef={homeHeading}
         meta={dateLabel}
-        creation={
-          hasItems && settings.showQuickTodo ? <TodoQuickCapture /> : null
+        actions={
+          hasItems && settings.showQuickTodo ? (
+            <Link className="home-add-todo" to="/todo?new=1">
+              <Plus size={15} aria-hidden="true" /> Add to-do
+            </Link>
+          ) : null
         }
       />
       {!hasItems ? (
@@ -891,7 +445,7 @@ export default function HomePage() {
             featured ? (
               <div className="home-priority">
                 {featured ? (
-                  <DeadlineList
+                  <HomeDeadlineList
                     kind="next"
                     deadlines={[featured]}
                     note={risks.get(featured.item.id)}
@@ -899,7 +453,7 @@ export default function HomePage() {
                   />
                 ) : null}
                 {deadlines.dueToday.length ? (
-                  <DeadlineList
+                  <HomeDeadlineList
                     kind="today"
                     deadlines={deadlines.dueToday}
                     previewSize={3}
@@ -907,13 +461,18 @@ export default function HomePage() {
                   />
                 ) : null}
                 {deadlines.overdue.length ? (
-                  <DeadlineList
+                  <HomeDeadlineList
                     kind="overdue"
                     deadlines={deadlines.overdue}
                     previewSize={3}
                     reviewLink="/?deadlines=overdue"
                   />
                 ) : null}
+              </div>
+            ) : null}
+            {settings.showQuickTodo ? (
+              <div className="home-quick-capture">
+                <TodoQuickCapture />
               </div>
             ) : null}
             <UpcomingList
@@ -928,7 +487,7 @@ export default function HomePage() {
             <HomeTodoList today={today} attentionIds={attentionIds} />
             <div className="home-tools">
               {settings.showMiniCalendar ? (
-                <MiniCalendar today={today} />
+                <HomeCalendarPreview today={today} />
               ) : null}
               <AiNextAction />
             </div>

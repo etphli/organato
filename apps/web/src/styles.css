@@ -1755,6 +1755,13 @@ kbd {
   width: 100%;
 }
 
+@media (max-width: 480px) {
+  .inspector-title h2,
+  .inspector-title textarea {
+    font-size: 1.375rem;
+  }
+}
+
 .inspector-rename {
   align-items: center;
   color: var(--secondary);
@@ -2036,9 +2043,8 @@ details.inspector-section > summary::marker {
 .subtask-row > span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .subtask-form {

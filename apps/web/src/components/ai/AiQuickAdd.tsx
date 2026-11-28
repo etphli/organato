@@ -129,15 +129,7 @@ export function AiQuickAdd({
           className="ai-capture"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!isQuickTodo) {
-              preview();
-              return;
-            }
-            if (!canAddTitle) return;
-            dispatch({ type: "addTodo", name: value.trim(), onCreated });
-            setText("");
-            clear();
-            setExpanded(false);
+            preview();
           }}
         >
           <input
@@ -162,17 +154,23 @@ export function AiQuickAdd({
           />
           {isQuickTodo ? (
             <button
-              type="submit"
+              type="button"
               aria-label="Add an undated to-do"
               disabled={!canAddTitle}
+              onClick={() => {
+                if (!canAddTitle) return;
+                dispatch({ type: "addTodo", name: value.trim(), onCreated });
+                setText("");
+                clear();
+                setExpanded(false);
+              }}
             >
-              Add
+              Add without date
             </button>
           ) : null}
           <button
-            type={isQuickTodo ? "button" : "submit"}
+            type="submit"
             className={isQuickTodo ? "ai-date-preview" : undefined}
-            onClick={isQuickTodo ? preview : undefined}
             aria-label={
               destination === "work" ? "Preview assignment" : "Preview to-do"
             }

@@ -23,9 +23,7 @@ type AssignmentHistoryState = {
   assignmentList?: AssignmentListState;
 };
 
-export const defaultAssignmentSorting: SortingState = [
-  { id: "due", desc: false },
-];
+export const defaultAssignmentSorting: SortingState = [];
 export const defaultAssignmentPageSize = 50;
 const defaultPagination = { pageIndex: 0, pageSize: defaultAssignmentPageSize };
 

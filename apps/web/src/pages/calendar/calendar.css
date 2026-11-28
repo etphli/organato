@@ -1565,13 +1565,9 @@
   }
 
   .oc-week-time-bands td .has-items {
-    background: var(--surface-active);
-    border-radius: 4px;
     color: var(--text);
-    display: inline-block;
     font-variant-numeric: tabular-nums;
-    min-width: 1.5em;
-    padding: 0 3px;
+    font-weight: 650;
   }
 
   .oc-week__all-day,
@@ -1727,6 +1723,38 @@
   margin: 2px 0 0;
 }
 
+.oc-deadline-shortcut {
+  background: var(--surface-active);
+  border-radius: var(--radius-control);
+  margin-block: 4px 10px;
+  padding: 8px 10px 2px;
+}
+
+.oc-deadline-shortcut > span {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
+.oc-deadline-shortcut > button {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto minmax(0, 1fr) 15px;
+  min-height: 44px;
+  text-align: left;
+  width: 100%;
+}
+
+.oc-deadline-shortcut > button strong {
+  color: var(--focus);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.oc-deadline-shortcut > button span {
+  overflow-wrap: anywhere;
+}
+
 .oc-day-search-controls {
   margin-bottom: 8px;
 }
@@ -1778,5 +1806,19 @@
     grid-column: 1 / -1;
     justify-content: flex-start;
     margin-inline-start: 0;
+  }
+}
+
+.oc-week__header .oc-week-day-label-short {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .has-time-bands .oc-week__header .oc-week-day-label {
+    display: none;
+  }
+
+  .has-time-bands .oc-week__header .oc-week-day-label-short {
+    display: block;
   }
 }

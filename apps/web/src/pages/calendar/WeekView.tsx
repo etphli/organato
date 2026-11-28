@@ -184,7 +184,10 @@ export function WeekView({
                 aria-pressed={isSelected}
                 aria-label={`${format(date, "EEEE d MMMM")}${itemCount ? `, ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""}`}
               >
-                <span>{format(date, "EEE")}</span>
+                <span className="oc-week-day-label">{format(date, "EEE")}</span>
+                <span className="oc-week-day-label-short" aria-hidden="true">
+                  {format(date, "EEE").slice(0, 2)}
+                </span>
                 <strong>{date.getDate()}</strong>
                 <span className="oc-week-day-count" aria-hidden="true">
                   {itemCount || null}

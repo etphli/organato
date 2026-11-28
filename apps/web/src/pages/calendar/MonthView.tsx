@@ -5,6 +5,7 @@ import { SelectedCalendarDay } from "./SelectedCalendarDay";
 import {
   dateFromKey,
   dateKeyFromDate,
+  nextTimedCalendarEntry,
   weekdayLabels,
   type CalendarEntry,
 } from "./model";
@@ -113,8 +114,13 @@ export function MonthView({
               const outside = !dateKey.startsWith(monthKey);
               const isToday = dateKey === todayDateKey;
               const isSelected = dateKey === selectedDateKey;
+              const preview = nextTimedCalendarEntry(dayEntries);
               const previews =
-                dayEntries.length > 2 ? dayEntries.slice(0, 1) : dayEntries;
+                dayEntries.length > 2
+                  ? preview
+                    ? [preview]
+                    : dayEntries.slice(0, 1)
+                  : dayEntries;
               const hiddenCount = dayEntries.length - previews.length;
               const hasAssignments = dayEntries.some(
                 (entry) => entry.type === "assignment",

@@ -165,9 +165,19 @@ export function useAssignmentColumns(
         cell: ({ getValue }) =>
           subjectsById.get(getValue() ?? "")?.displayName ?? "—",
       }),
-      columnHelper.accessor("priority", {
+      columnHelper.accessor((item) => item.priority ?? undefined, {
+        id: "priority",
         size: 95,
         header: "Priority",
+        sortUndefined: "last",
+        sortDescFirst: true,
+        sortingFn: (first, second) =>
+          priorityOptions.findIndex(
+            ({ value }) => value === first.original.priority,
+          ) -
+          priorityOptions.findIndex(
+            ({ value }) => value === second.original.priority,
+          ),
         cell: ({ row, getValue }) => (
           <OrganatoSelect
             ariaLabel={`Priority for ${row.original.displayName}`}
