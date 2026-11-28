@@ -122,6 +122,9 @@ export function MonthView({
                     : dayEntries.slice(0, 1)
                   : dayEntries;
               const hiddenCount = dayEntries.length - previews.length;
+              const overdueCount = dayEntries.filter(
+                ({ overdueLabel }) => overdueLabel,
+              ).length;
               const hasAssignments = dayEntries.some(
                 (entry) => entry.type === "assignment",
               );
@@ -129,7 +132,7 @@ export function MonthView({
                 <div
                   className={`oc-month-day${outside ? " is-outside" : ""}${
                     isToday ? " is-today" : ""
-                  }${isSelected ? " is-selected" : ""}`}
+                  }${isSelected ? " is-selected" : ""}${overdueCount ? " has-overdue" : ""}`}
                   key={dateKey}
                   role="gridcell"
                   aria-selected={isSelected}
@@ -155,7 +158,7 @@ export function MonthView({
                     data-oc-date={dateKey}
                     tabIndex={isSelected ? 0 : -1}
                     aria-current={isToday ? "date" : undefined}
-                    aria-label={`${format(date, "EEEE d MMMM yyyy")}${dayEntries.length ? `, ${dayEntries.length} scheduled` : ", nothing scheduled"}`}
+                    aria-label={`${format(date, "EEEE d MMMM yyyy")}${dayEntries.length ? `, ${dayEntries.length} scheduled` : ", nothing scheduled"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
                     onKeyDown={(event) => focusDate(event, dateKey)}
                     onClick={(event) => {
                       event.stopPropagation();

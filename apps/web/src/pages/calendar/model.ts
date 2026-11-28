@@ -1,3 +1,4 @@
+import { deadlineStatusLabel } from "../../lib/deadlineDisplay";
 import {
   localDateKey,
   visibleStatus,
@@ -49,6 +50,7 @@ export interface CalendarEntry {
   subject: Subject | null;
   subjectColour: string;
   visibleStatus: ReturnType<typeof visibleStatus>;
+  overdueLabel: string | null;
   isCompleted: boolean;
 }
 
@@ -232,6 +234,8 @@ export function buildCalendarEntries(
       subject,
       subjectColour: subject?.colour ?? "#71717a",
       visibleStatus: status,
+      overdueLabel:
+        status === "overdue" ? deadlineStatusLabel(item, now, settings) : null,
       isCompleted: item.workingStatus === "completed",
     });
   }

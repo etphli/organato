@@ -56,6 +56,8 @@ export function CalendarEvent({
 }) {
   const isDeadline = entry.item.kind === "work";
   const typeLabel = itemKindLabel(entry.item);
+  const timeLabel =
+    entry.isAllDay && isDeadline ? "No set time" : entry.timeLabel;
   const syncState =
     !entry.item.calendarEnabled || entry.item.calendarSyncState === "suppressed"
       ? "not in Google Calendar"
@@ -67,7 +69,7 @@ export function CalendarEvent({
       type="button"
       className={`oc-event oc-event--${variant}${
         isDeadline ? " oc-event--deadline" : ""
-      }${entry.isCompleted ? " is-completed" : ""}`}
+      }${entry.isCompleted ? " is-completed" : ""}${entry.overdueLabel ? " is-overdue" : ""}`}
       style={{ "--oc-subject": entry.subjectColour } as CSSProperties}
       draggable={draggable}
       tabIndex={tabIndex}
@@ -76,10 +78,19 @@ export function CalendarEvent({
         event.stopPropagation();
         onOpen();
       }}
-      aria-label={`${entry.item.displayName}, ${entry.timeLabel}, ${
-        entry.subject?.displayName ?? "no subject"
-      }, ${typeLabel}, ${syncState}`}
-      title={`${entry.item.displayName} · ${entry.timeLabel}`}
+      aria-label={[
+        entry.item.displayName,
+        timeLabel,
+        entry.overdueLabel,
+        entry.subject?.displayName ?? "no subject",
+        typeLabel,
+        syncState,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      title={[entry.item.displayName, timeLabel, entry.overdueLabel]
+        .filter(Boolean)
+        .join(" · ")}
     >
       {isDeadline ? (
         <span className="oc-event__rail" aria-hidden="true" />
@@ -89,7 +100,7 @@ export function CalendarEvent({
       {variant === "month" ? (
         <span className="oc-event__month-preview" aria-hidden="true">
           <strong>{entry.item.displayName}</strong>
-          <small>{entry.timeLabel}</small>
+          <small>{timeLabel}</small>
         </span>
       ) : (
         <span className="oc-event__copy">
@@ -98,9 +109,16 @@ export function CalendarEvent({
           </span>
           {variant === "agenda" ? (
             <small>
+              {entry.overdueLabel ? (
+                <span className="oc-event__overdue">
+                  {entry.overdueLabel} ·{" "}
+                </span>
+              ) : null}
               {[
                 entry.visibleStatus === "submitted" ? "Submitted" : null,
-                hideTime ? null : entry.timeLabel,
+                hideTime || entry.overdueLabel?.startsWith("Overdue since")
+                  ? null
+                  : timeLabel,
                 showContext ? entry.subject?.displayName : null,
                 showContext ? typeLabel : null,
               ]
@@ -109,9 +127,7 @@ export function CalendarEvent({
             </small>
           ) : isDeadline || !entry.isAllDay ? (
             <small>
-              {entry.visibleStatus === "submitted"
-                ? "Submitted"
-                : entry.timeLabel}
+              {entry.visibleStatus === "submitted" ? "Submitted" : timeLabel}
             </small>
           ) : null}
         </span>

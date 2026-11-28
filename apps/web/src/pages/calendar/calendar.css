@@ -1822,3 +1822,14 @@
     display: block;
   }
 }
+
+.oc-event__overdue,
+.oc-event.is-overdue .oc-event__month-preview small,
+.oc-event--week.is-overdue .oc-event__copy > small,
+.oc-month-day.has-overdue .oc-mobile-day-count {
+  color: var(--danger);
+}
+
+.oc-month-day.has-overdue .oc-mobile-day-count {
+  box-shadow: inset 2px 0 var(--danger);
+}
