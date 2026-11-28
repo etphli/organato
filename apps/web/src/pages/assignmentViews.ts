@@ -1,4 +1,5 @@
 import {
+  createItemComparator,
   itemDeadline,
   localDateKey,
   visibleStatus,
@@ -131,6 +132,7 @@ export function assignmentsInDeadlineOrder(
   timezone: string,
 ) {
   const today = localDateKey(now, timezone);
+  const compareEqualDeadlines = createItemComparator(now, timezone);
   return items
     .map((item) => {
       const deadline = itemDeadline(item, timezone);
@@ -157,7 +159,7 @@ export function assignmentsInDeadlineOrder(
         (first.order === 1
           ? second.deadline - first.deadline
           : first.deadline - second.deadline) ||
-        first.item.displayName.localeCompare(second.item.displayName),
+        compareEqualDeadlines(first.item, second.item),
     )
     .map(({ item }) => item);
 }

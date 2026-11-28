@@ -138,7 +138,7 @@ export function CalendarFilterMenu({
     ["low", "Low"],
   ];
   const statusOptions: Array<[CalendarStatusFilter, string]> = [
-    ["active", "Active"],
+    ["active", "Still due"],
     ["overdue", "Overdue"],
     ["submitted", "Submitted"],
     ["completed", "Completed"],

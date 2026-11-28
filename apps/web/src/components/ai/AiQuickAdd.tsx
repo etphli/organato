@@ -177,7 +177,7 @@ export function AiQuickAdd({
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
           >
-            {isQuickTodo ? "Review date" : "Preview"}
+            {isQuickTodo ? "Review to-do" : "Preview"}
           </button>
         </form>
       ) : value.trim() ? (

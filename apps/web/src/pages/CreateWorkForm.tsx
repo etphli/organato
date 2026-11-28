@@ -455,7 +455,7 @@ function CreateTodoFormComponent({
           </button>
         </header>
         <form
-          className="create-work-form"
+          className="create-work-form create-todo-form"
           onSubmit={(event) => {
             event.preventDefault();
             const trimmedName = name.trim();
@@ -539,50 +539,55 @@ function CreateTodoFormComponent({
               }}
             />
           </div>
-          <div className="create-work-field">
-            <span>Repeat</span>
-            <OrganatoSelect
-              ariaLabel="Repeat"
-              options={recurrenceOptions}
-              value={recurrence}
-              onChange={setRecurrence}
-            />
-          </div>
+          <details className="create-todo-options">
+            <summary>Repeat, reminders and calendar</summary>
+            <div className="create-todo-option-fields">
+              <div className="create-work-field">
+                <span>Repeat</span>
+                <OrganatoSelect
+                  ariaLabel="Repeat"
+                  options={recurrenceOptions}
+                  value={recurrence}
+                  onChange={setRecurrence}
+                />
+              </div>
+              <div className="create-work-field">
+                <span>Calendar</span>
+                <label className="create-work-switch">
+                  <span>Add to Google Calendar</span>
+                  <input
+                    type="checkbox"
+                    checked={calendarEnabled}
+                    onChange={(event) => {
+                      touched.current.calendar = true;
+                      setCalendarEnabled(event.target.checked);
+                    }}
+                    aria-label="Add to Google Calendar"
+                  />
+                </label>
+              </div>
+              <div className="create-work-field">
+                <span>Reminders</span>
+                <label className="create-work-switch">
+                  <span>Email reminders</span>
+                  <input
+                    type="checkbox"
+                    checked={remindersEnabled}
+                    onChange={(event) => {
+                      touched.current.reminders = true;
+                      setRemindersEnabled(event.target.checked);
+                    }}
+                    aria-label="Email reminders"
+                  />
+                </label>
+              </div>
+            </div>
+          </details>
           {recurrenceError ? (
             <p className="empty-line" role="alert">
               {recurrenceError}
             </p>
           ) : null}
-          <div className="create-work-field">
-            <span>Calendar</span>
-            <label className="create-work-switch">
-              <span>Add to Google Calendar</span>
-              <input
-                type="checkbox"
-                checked={calendarEnabled}
-                onChange={(event) => {
-                  touched.current.calendar = true;
-                  setCalendarEnabled(event.target.checked);
-                }}
-                aria-label="Add to Google Calendar"
-              />
-            </label>
-          </div>
-          <div className="create-work-field">
-            <span>Reminders</span>
-            <label className="create-work-switch">
-              <span>Email reminders</span>
-              <input
-                type="checkbox"
-                checked={remindersEnabled}
-                onChange={(event) => {
-                  touched.current.reminders = true;
-                  setRemindersEnabled(event.target.checked);
-                }}
-                aria-label="Email reminders"
-              />
-            </label>
-          </div>
           <footer>
             <button
               type="button"
@@ -611,7 +616,8 @@ export const CreateTodoControl = memo(function CreateTodoControl({
   remindersDefault,
   settings,
   onCreate,
-}: Omit<CreateTodoFormProps, "onCancel">) {
+  label = "New to-do",
+}: Omit<CreateTodoFormProps, "onCancel"> & { label?: string }) {
   const { search } = useLocation();
   const [open, setOpen] = useState(
     () => new URLSearchParams(search).get("new") === "1",
@@ -653,7 +659,7 @@ export const CreateTodoControl = memo(function CreateTodoControl({
           setOpen(true);
         }}
       >
-        <Plus size={16} aria-hidden="true" /> New to-do
+        <Plus size={16} aria-hidden="true" /> {label}
       </button>
       {open && mounted
         ? createPortal(

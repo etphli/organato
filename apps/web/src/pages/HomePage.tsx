@@ -1,5 +1,4 @@
-import { Plus } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
@@ -21,6 +20,7 @@ import { dateFromKey, dateKeyFromDate } from "./calendar/model";
 import { buildHomeDeadlines } from "./homeDeadlines";
 import { HomeDeadlineList } from "./HomeDeadlineList";
 import { HomeCalendarPreview } from "./HomeCalendarPreview";
+import { CreateTodoControl, type NewTodoItem } from "./CreateWorkForm";
 
 function effortMinutes(item: OrganatoItem): number {
   if (item.estimatedMinutes) return item.estimatedMinutes;
@@ -338,7 +338,18 @@ function UpcomingList({
 }
 
 export default function HomePage() {
-  const { items, settings } = useOrganatoData();
+  const { items, settings, subjects } = useOrganatoData();
+  const { dispatch } = useOrganatoActions();
+  const createTodo = useCallback(
+    (item: NewTodoItem) => {
+      dispatch({
+        type: "addTodo",
+        ...item,
+        onCreated: (id) => dispatch({ type: "select", id }),
+      });
+    },
+    [dispatch],
+  );
   const today = usePlannerClock();
   const [searchParams] = useSearchParams();
   const queue = searchParams.get("deadlines");
@@ -420,9 +431,15 @@ export default function HomePage() {
         meta={dateLabel}
         actions={
           hasItems && settings.showQuickTodo ? (
-            <Link className="home-add-todo" to="/todo?new=1">
-              <Plus size={15} aria-hidden="true" /> Add to-do
-            </Link>
+            <CreateTodoControl
+              label="Add to-do"
+              subjects={subjects}
+              timezone={settings.timezone}
+              calendarDefault={settings.todoCalendarDefault}
+              remindersDefault={settings.todoRemindersDefault}
+              settings={settings}
+              onCreate={createTodo}
+            />
           ) : null
         }
       />
@@ -486,6 +503,7 @@ export default function HomePage() {
           <div className="home-support">
             <HomeTodoList today={today} attentionIds={attentionIds} />
             <div className="home-tools">
+              <WorkloadOverview today={today} />
               {settings.showMiniCalendar ? (
                 <HomeCalendarPreview today={today} />
               ) : null}
@@ -494,7 +512,6 @@ export default function HomePage() {
           </div>
         </div>
       )}
-      <WorkloadOverview today={today} />
     </div>
   );
 }

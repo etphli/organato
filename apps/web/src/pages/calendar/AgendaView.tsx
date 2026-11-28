@@ -123,6 +123,12 @@ export function AgendaView({
     };
   }, [showDateIndex]);
 
+  const earlierOverdueCount = earlier.reduce(
+    (count, [, entries]) =>
+      count + entries.filter(({ overdueLabel }) => overdueLabel).length,
+    0,
+  );
+
   function renderDay([dateKey, dayEntries]: [string, CalendarEntry[]]) {
     const date = dateFromKey(dateKey);
     const isToday = dateKey === todayDateKey;
@@ -132,6 +138,9 @@ export function AgendaView({
         ? search.value
         : "";
     const visible = matchingDayEntries(dayEntries, query);
+    const overdueCount = dayEntries.filter(
+      ({ overdueLabel }) => overdueLabel,
+    ).length;
     return (
       <section
         className={`oc-agenda-day${dateKey === selectedDateKey ? " is-selected" : ""}`}
@@ -152,6 +161,12 @@ export function AgendaView({
           </button>
           <small className="oc-agenda-day-count">
             {dayEntries.length} {dayEntries.length === 1 ? "item" : "items"}
+            {overdueCount ? (
+              <span className="oc-overdue-count">
+                {" "}
+                · {overdueCount} overdue
+              </span>
+            ) : null}
           </small>
           {dateKey === selectedDateKey ? (
             <button
@@ -257,6 +272,33 @@ export function AgendaView({
               onSelectDate(dateKey);
             }}
           />
+          {earlier.length ? (
+            <button
+              className="oc-agenda-earlier-jump"
+              type="button"
+              onClick={() => {
+                const section = earlierDates.current;
+                if (!section) return;
+                section.open = true;
+                const heading = section.querySelector("summary");
+                heading?.focus({ preventScroll: true });
+                heading?.scrollIntoView({ block: "start" });
+              }}
+            >
+              Earlier dates
+              {earlierOverdueCount ? (
+                <span className="oc-overdue-count">
+                  {" "}
+                  · {earlierOverdueCount} overdue
+                </span>
+              ) : (
+                <span>
+                  {" "}
+                  · {earlier.length} {earlier.length === 1 ? "day" : "days"}
+                </span>
+              )}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {upcoming.map(renderDay)}

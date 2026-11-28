@@ -151,6 +151,28 @@ summary:focus-visible {
   font-weight: 650;
 }
 
+.create-todo-options {
+  border-top: 1px solid var(--border);
+  grid-column: 1 / -1;
+}
+
+.create-todo-options > summary {
+  color: var(--secondary);
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0 6px;
+}
+
+.create-todo-option-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.create-todo-form > [role="alert"] {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 600px) {
   .create-work-backdrop {
     align-items: flex-end;
@@ -165,6 +187,18 @@ summary:focus-visible {
 
   .create-work-form {
     grid-template-columns: 1fr;
+  }
+
+  .create-todo-option-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .create-todo-form footer {
+    background: var(--surface);
+    bottom: -22px;
+    padding-block: 10px max(14px, env(safe-area-inset-bottom));
+    position: sticky;
+    z-index: 3;
   }
 
   .create-work-field,
@@ -621,17 +655,6 @@ textarea::placeholder {
   margin: 0 0 36px;
 }
 
-.home-page .page-context-actions > .home-add-todo {
-  align-items: center;
-  display: inline-flex;
-  font-size: 0.875rem;
-  font-weight: 600;
-  gap: 5px;
-  min-height: 44px;
-  padding: 0 8px;
-  text-decoration: none;
-}
-
 .home-quick-capture {
   max-width: 460px;
 }
@@ -646,9 +669,8 @@ textarea::placeholder {
 }
 
 .home-priority {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-panel);
   display: grid;
+  gap: 14px;
   min-width: 0;
 }
 
@@ -685,13 +707,18 @@ textarea::placeholder {
   padding: 0 15px 4px;
 }
 
-.home-deadlines + .home-deadlines {
-  border-top: 1px solid var(--border-strong);
+.home-priority > .home-deadlines {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
 }
 
-.home-deadlines--featured {
-  background: var(--surface);
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+.home-priority > .home-deadlines--featured {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--focus) 13%, var(--surface)),
+    var(--surface) 64%
+  );
+  border-color: color-mix(in srgb, var(--focus) 30%, var(--border));
 }
 
 .home-deadlines header {
@@ -788,7 +815,7 @@ textarea::placeholder {
   .home-deadline-copy
   strong {
   font-family: ui-serif, "Iowan Old Style", Georgia, serif;
-  font-size: 1.28rem;
+  font-size: clamp(1.125rem, 2vw, 1.55rem);
   font-weight: 650;
   line-height: 1.2;
 }
@@ -840,12 +867,11 @@ textarea::placeholder {
 }
 
 @media (max-width: 360px) {
-  .home-deadlines--featured .home-deadline-copy strong {
-    display: -webkit-box;
-    font-size: 1.125rem;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
+  .home-deadlines--featured
+    .home-deadline-row:first-child
+    .home-deadline-copy
+    strong {
+    font-size: 1rem;
   }
 }
 
@@ -1151,9 +1177,10 @@ textarea::placeholder {
 }
 
 .planner-workload {
-  border-top: 1px solid var(--border-strong);
-  margin: 0 0 28px;
-  padding-top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 14px 12px 8px;
 }
 
 .planner-workload > header {
@@ -1189,7 +1216,10 @@ textarea::placeholder {
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   gap: 8px;
-  grid-template-columns: minmax(4.8rem, 6.25rem) minmax(12px, 1fr) 7.25rem;
+  grid-template-columns: minmax(4.8rem, max-content) minmax(12px, 1fr) minmax(
+      5.5rem,
+      7.25rem
+    );
   min-height: 38px;
 }
 

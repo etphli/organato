@@ -231,6 +231,19 @@ export function useAssignmentColumns(
             settings.showSourceIcons && row.original.sourceType === "canvas"
               ? row.original.canvasHtmlUrl
               : null;
+          const workingStatus = row.original.workingStatus;
+          const nextStatus =
+            workingStatus === "not_started"
+              ? "in_progress"
+              : workingStatus === "completed"
+                ? "not_started"
+                : "completed";
+          const statusAction =
+            nextStatus === "in_progress"
+              ? "Mark in progress"
+              : nextStatus === "completed"
+                ? "Mark complete"
+                : "Reopen assignment";
           return (
             <OrganatoActionMenu
               ariaLabel={`Actions for ${row.original.displayName}`}
@@ -240,6 +253,19 @@ export function useAssignmentColumns(
                   onSelect: () =>
                     dispatch({ type: "select", id: row.original.id }),
                 },
+                ...(settings.inlineEditing
+                  ? [
+                      {
+                        label: statusAction,
+                        onSelect: () =>
+                          dispatch({
+                            type: "patchItem",
+                            id: row.original.id,
+                            patch: { workingStatus: nextStatus },
+                          }),
+                      },
+                    ]
+                  : []),
                 ...(canvasUrl
                   ? [
                       {

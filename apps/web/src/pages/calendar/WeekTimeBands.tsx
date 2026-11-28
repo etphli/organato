@@ -11,17 +11,16 @@ export function WeekTimeBands({
   dates,
   entries,
   selectedDateKey,
+  onJump,
 }: {
   dates: Date[];
   entries: Map<string, CalendarEntry[]>;
   selectedDateKey: string;
+  onJump(dateKey: string, time: string): void;
 }) {
   const days = dates.map((date) => ({ date, key: dateKeyFromDate(date) }));
   return (
-    <table
-      className="oc-week-time-bands"
-      aria-label="Scheduled items by time of day"
-    >
+    <table className="oc-week-time-bands" aria-label="Timed items by day">
       <colgroup>
         <col />
         {days.map(({ key }) => (
@@ -42,8 +41,8 @@ export function WeekTimeBands({
         {timeBands.map(({ label, from, to }) => (
           <tr key={label}>
             <th scope="row">{label}</th>
-            {days.map(({ key }) => {
-              const count =
+            {days.map(({ date, key }) => {
+              const group =
                 entries
                   .get(key)
                   ?.filter(
@@ -51,7 +50,11 @@ export function WeekTimeBands({
                       startMinutes !== null &&
                       startMinutes >= from &&
                       startMinutes < to,
-                  ).length ?? 0;
+                  ) ?? [];
+              const first = group[0];
+              const overdueCount = group.filter(
+                ({ overdueLabel }) => overdueLabel,
+              ).length;
               return (
                 <td
                   key={key}
@@ -59,9 +62,20 @@ export function WeekTimeBands({
                     key === selectedDateKey ? "is-selected" : undefined
                   }
                 >
-                  <span className={count ? "has-items" : undefined}>
-                    {count || "–"}
-                  </span>
+                  {first ? (
+                    <button
+                      type="button"
+                      aria-label={`${format(date, "EEEE d MMMM")}, ${label.toLowerCase()}, ${group.length} ${group.length === 1 ? "item" : "items"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
+                      onClick={() => onJump(key, first.timeLabel)}
+                    >
+                      {group.length}
+                      {overdueCount ? (
+                        <span className="oc-overdue-mark" aria-hidden="true" />
+                      ) : null}
+                    </button>
+                  ) : (
+                    <span aria-hidden="true">–</span>
+                  )}
                 </td>
               );
             })}

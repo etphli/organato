@@ -117,6 +117,10 @@ export function WeekView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const dayListRef = useRef<HTMLElement>(null);
   const [timeJump, setTimeJump] = useState<CalendarTimeJump | null>(null);
+  const jumpToTime = (dateKey: string, time: string) => {
+    onSelectDate(dateKey);
+    setTimeJump({ dateKey, time });
+  };
   const positioned = useRef<{ dateKey: string; todayJump: number } | null>(
     null,
   );
@@ -163,7 +167,10 @@ export function WeekView({
   };
 
   return (
-    <section className="oc-week" aria-label="Week calendar">
+    <section
+      className={`oc-week${visibleEntries.length ? "" : " is-empty"}`}
+      aria-label="Week calendar"
+    >
       <div className={`oc-week-grid${showTimeBands ? " has-time-bands" : ""}`}>
         <div className="oc-week__header">
           <span aria-hidden="true" />
@@ -201,6 +208,7 @@ export function WeekView({
             dates={dates}
             entries={entries}
             selectedDateKey={selectedDateKey}
+            onJump={jumpToTime}
           />
         ) : null}
         <div className="oc-week__all-day">
@@ -267,6 +275,9 @@ export function WeekView({
         <div
           ref={scrollRef}
           className="oc-week__scroll"
+          role="region"
+          aria-label="Week timeline"
+          tabIndex={0}
           style={
             {
               "--oc-week-hours": hours.length,
@@ -346,6 +357,9 @@ export function WeekView({
                         !lastTime || lastTime === firstTime
                           ? firstTime
                           : `${meridiem && firstTime.endsWith(meridiem) ? firstTime.slice(0, -meridiem.length) : firstTime}–${lastTime}`;
+                      const overdueCount = group.filter(
+                        ({ overdueLabel }) => overdueLabel,
+                      ).length;
                       const top =
                         ((minutes - startHour * 60) / visibleMinutes) * 100;
                       const renderEvent = (item: CalendarEntry) => (
@@ -378,16 +392,19 @@ export function WeekView({
                             <button
                               type="button"
                               className="oc-week-group-trigger"
-                              title={`${timeLabel}, ${group.length} items`}
+                              title={`${timeLabel}, ${group.length} items${overdueCount ? `, ${overdueCount} overdue` : ""}`}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                onSelectDate(dateKey);
-                                dayListRef.current?.focus();
-                                setTimeJump({ dateKey, time: entry.timeLabel });
+                                jumpToTime(dateKey, entry.timeLabel);
                               }}
                             >
                               <span>{timeLabel}</span>
                               <strong>{group.length} items</strong>
+                              {overdueCount ? (
+                                <small className="oc-overdue-count">
+                                  {overdueCount} overdue
+                                </small>
+                              ) : null}
                             </button>
                           )}
                         </div>
@@ -415,25 +432,6 @@ export function WeekView({
         onOpenEntry={onOpenEntry}
         onClearFilters={onClearFilters}
       />
-      {!visibleEntries.length ? (
-        <div className="oc-week-empty" role="status">
-          <p>
-            {filtersActive
-              ? "No items match these filters."
-              : "Nothing scheduled this week."}
-          </p>
-          <button
-            type="button"
-            onClick={
-              filtersActive
-                ? onClearFilters
-                : () => onCreate(selectedDateKey, null)
-            }
-          >
-            {filtersActive ? "Clear filters" : "Add a to-do"}
-          </button>
-        </div>
-      ) : null}
     </section>
   );
 }

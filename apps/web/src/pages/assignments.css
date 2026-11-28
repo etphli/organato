@@ -134,9 +134,10 @@
   border-radius: var(--radius-control);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
   display: grid;
-  min-width: 190px;
+  min-width: min(190px, calc(100vw - 32px));
   padding: 6px;
   position: absolute;
+  inset-inline-end: 0;
   top: calc(100% + 4px);
   z-index: var(--z-popover);
 }
@@ -197,10 +198,6 @@
 
   .work-options-label {
     display: none;
-  }
-
-  .work-options-panel {
-    right: 0;
   }
 }
 

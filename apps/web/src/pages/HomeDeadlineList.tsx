@@ -11,7 +11,7 @@ import { itemKindLabel } from "../lib/itemDisplay";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { dateFromKey } from "./calendar/model";
-import type { HomeDeadline } from "./homeDeadlines";
+import { previewTodayDeadlines, type HomeDeadline } from "./homeDeadlines";
 
 export function HomeDeadlineList({
   deadlines,
@@ -35,7 +35,7 @@ export function HomeDeadlineList({
   const fullList = previewSize === undefined;
   const review =
     reviewLink && previewSize !== undefined && deadlines.length > previewSize;
-  const reviewLabel = `Review ${deadlines.length} ${kind === "overdue" ? "overdue items" : "items due today"}`;
+  const reviewLabel = `See all ${deadlines.length} ${kind === "overdue" ? "overdue items" : "items due today"}`;
   const title =
     kind === "today" ? "Due today" : kind === "next" ? "Next due" : "Overdue";
   const showExactTime = kind !== "overdue" && !fullList;
@@ -50,7 +50,9 @@ export function HomeDeadlineList({
     ? deadlines.filter(
         ({ item }) => itemType === "all" || item.kind === itemType,
       )
-    : deadlines.slice(0, previewSize);
+    : kind === "today"
+      ? previewTodayDeadlines(deadlines, previewSize)
+      : deadlines.slice(0, previewSize);
   const groups = new Map<string, typeof visible>();
   for (const deadline of visible) {
     const due = itemDeadline(deadline.item, settings.timezone);
@@ -87,7 +89,7 @@ export function HomeDeadlineList({
               to={reviewLink}
               aria-label={reviewLabel}
             >
-              Review {deadlines.length}
+              See all {deadlines.length}
             </Link>
           ) : kind !== "next" ? (
             <span className={kind === "overdue" ? "danger-text" : undefined}>
@@ -190,6 +192,9 @@ export function HomeDeadlineList({
                               {label}
                             </span>
                           </>
+                        ) : null}
+                        {item.priority === "urgent" ? (
+                          <span className="deadline-note">Urgent</span>
                         ) : null}
                         {note ? (
                           <span className="deadline-note">{note}</span>

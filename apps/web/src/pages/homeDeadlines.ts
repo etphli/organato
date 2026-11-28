@@ -108,3 +108,20 @@ export function buildHomeDeadlines(
     nextDue,
   };
 }
+
+export function previewTodayDeadlines(
+  deadlines: HomeDeadline[],
+  count: number,
+) {
+  const preview = deadlines.slice(0, count);
+  if (count < 2 || deadlines.length <= count) return preview;
+  const priority = deadlines.find(({ item }) => item.priority === "urgent");
+  const assignment = deadlines.find(({ item }) => item.kind === "work");
+  const featured = [preview[0], priority, assignment].filter(
+    (deadline): deadline is HomeDeadline => Boolean(deadline),
+  );
+  const selected = new Set(
+    [...new Set([...featured, ...preview])].slice(0, count),
+  );
+  return deadlines.filter((deadline) => selected.has(deadline));
+}

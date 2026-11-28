@@ -50,6 +50,11 @@ export function MonthView({
     0,
   );
   const selectedEntries = entries.get(selectedDateKey) ?? [];
+  const hasOverdue = dates.some((date) =>
+    entries
+      .get(dateKeyFromDate(date))
+      ?.some(({ overdueLabel }) => overdueLabel),
+  );
   // O(1) drag-drop lookup instead of flattening every entry on each drop.
   const entryByItemId = useMemo(() => {
     const index = new Map<string, CalendarEntry>();
@@ -167,6 +172,9 @@ export function MonthView({
                   >
                     {date.getDate()}
                   </button>
+                  {overdueCount ? (
+                    <span className="oc-overdue-mark" aria-hidden="true" />
+                  ) : null}
                   <div className="oc-day-events">
                     {previews.map((entry) => (
                       <CalendarEvent
@@ -216,6 +224,11 @@ export function MonthView({
           </div>
         ))}
       </div>
+      {hasOverdue ? (
+        <div className="oc-month-status-key">
+          <span className="oc-overdue-mark" aria-hidden="true" /> Overdue work
+        </div>
+      ) : null}
       <SelectedCalendarDay
         key={selectedDateKey}
         dragEnabled={dragEnabled}

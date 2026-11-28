@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 export const settingsCategories = [
   ["account", "Account & access"],
@@ -108,6 +108,26 @@ export const searchableSettings = {
   checklist: { category: "work", label: "Checklist templates" },
   "calendar-view": { category: "calendar", label: "Default view" },
   "calendar-drag": { category: "calendar", label: "Drag to reschedule" },
+  "calendar-week-start": {
+    category: "calendar",
+    label: "Week starts on",
+    aliases: "first day of week start of week Sunday Monday",
+  },
+  "exam-day-escalation": {
+    category: "email",
+    label: "Exam-day escalation",
+    aliases: "urgent exams SMS text reminder alerts",
+  },
+  "reminder-inclusion-by-default": {
+    category: "todo",
+    label: "Reminder inclusion by default",
+    aliases: "reminders to-do reminder default",
+  },
+  "increase-contrast": {
+    category: "accessibility",
+    label: "Increase contrast",
+    aliases: "high contrast stronger borders secondary text",
+  },
 } as const satisfies Record<string, SearchableSetting>;
 
 function normalize(value: string) {
@@ -127,13 +147,23 @@ export function SettingsNavigation({
   index: boolean;
   additionalSettings: Record<string, SearchableSetting>;
 }) {
-  const [query, setQuery] = useState("");
+  const { key, state } = useLocation();
+  const searchFromResult: unknown = state?.settingsSearch;
+  const restoreSearch: unknown = state?.restoreSettingsSearch;
+  const [draft, setDraft] = useState<{ key: string; value: string }>();
+  const query =
+    draft?.key === key
+      ? draft.value
+      : index && typeof restoreSearch === "string"
+        ? restoreSearch
+        : "";
+  const setQuery = (value: string) => setDraft({ key, value });
   const searchInput = useRef<HTMLInputElement>(null);
   const normalizedQuery = normalize(query);
   const words = normalizedQuery.split(/\s+/);
   const indexedSettings: Record<string, SearchableSetting> = {
-    ...searchableSettings,
     ...additionalSettings,
+    ...searchableSettings,
   };
   const visibleGroups = groups
     .map(({ label, categories }) => ({
@@ -191,7 +221,10 @@ export function SettingsNavigation({
         <Link
           to="/settings"
           className="settings-index-link"
-          state={{ settingsTarget: "navigation" }}
+          state={{
+            settingsTarget: "navigation",
+            restoreSettingsSearch: searchFromResult,
+          }}
         >
           <ChevronLeft size={15} aria-hidden="true" /> All settings
         </Link>
@@ -230,8 +263,10 @@ export function SettingsNavigation({
             <Link
               key={id}
               to={`/settings/${id}`}
-              state={{ settingsTarget: match?.[0] ?? "section" }}
-              onClick={() => setQuery("")}
+              state={{
+                settingsTarget: match?.[0] ?? "section",
+                settingsSearch: query,
+              }}
             >
               <span>{name}</span>
               {match ? <small>{match[1].label}</small> : null}

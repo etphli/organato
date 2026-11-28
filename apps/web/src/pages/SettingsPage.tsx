@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { POST_RESTORE_RELOAD_DELAY_MS } from "../lib/timing";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import {
   itemTypeLabel,
   visibleStatus,
@@ -72,7 +72,10 @@ const genericOptions: Partial<
       "Natural shorthand parsing",
       "Preview ambiguous date, subject, and priority.",
     ],
-    ["Calendar inclusion by default", "New dated todos get one event."],
+    [
+      "Calendar inclusion by default",
+      "Add new dated to-dos to Google Calendar by default.",
+    ],
     ["Reminder inclusion by default", "Incomplete work can enter the digest."],
     [
       "Generate recurrence on completion",
@@ -401,11 +404,20 @@ function ConfirmAction({
 
 export default function SettingsPage() {
   const { key, pathname, state } = useLocation();
+  const navigationType = useNavigationType();
   const settingsTarget: unknown = state?.settingsTarget;
   useEffect(() => {
     if (typeof settingsTarget !== "string") return;
-    document.getElementById(`setting-${settingsTarget}`)?.focus();
-  }, [key, settingsTarget]);
+    const target = document.getElementById(`setting-${settingsTarget}`);
+    if (settingsTarget === "section" || settingsTarget === "navigation") {
+      if (navigationType !== "POP" && document.scrollingElement) {
+        document.scrollingElement.scrollTop = 0;
+      }
+      target?.focus({ preventScroll: true });
+    } else {
+      target?.focus();
+    }
+  }, [key, navigationType, settingsTarget]);
   const isSettingsIndex = pathname.replace(/\/$/, "") === "/settings";
   const active =
     settingsCategories.find(([id]) => pathname.endsWith(`/${id}`))?.[0] ??
@@ -1180,6 +1192,27 @@ export default function SettingsPage() {
                   />
                 </label>
                 <label
+                  className="field-row"
+                  id="setting-calendar-week-start"
+                  tabIndex={-1}
+                >
+                  <span>{searchableSettings["calendar-week-start"].label}</span>
+                  <OrganatoSelect
+                    ariaLabel="Week starts on"
+                    options={[
+                      { value: "1", label: "Monday" },
+                      { value: "0", label: "Sunday" },
+                    ]}
+                    value={String(settings.firstDayOfWeek)}
+                    onChange={(value) =>
+                      dispatch({
+                        type: "settings",
+                        patch: { firstDayOfWeek: value === "0" ? 0 : 1 },
+                      })
+                    }
+                  />
+                </label>
+                <label
                   className="setting-row"
                   id="setting-calendar-drag"
                   tabIndex={-1}
@@ -1351,9 +1384,15 @@ export default function SettingsPage() {
                     }
                   />
                 </label>
-                <label className="setting-row">
+                <label
+                  className="setting-row"
+                  id="setting-exam-day-escalation"
+                  tabIndex={-1}
+                >
                   <span>
-                    <strong>Exam-day escalation</strong>
+                    <strong>
+                      {searchableSettings["exam-day-escalation"].label}
+                    </strong>
                     <small>
                       Urgent due-today items texted via your gateway each
                       morning.

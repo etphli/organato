@@ -68,6 +68,9 @@ export function SelectedCalendarDay({
     target.scrollIntoView?.({ block: "nearest" });
     target.focus({ preventScroll: true });
   }, [dateKey, timeJump]);
+  const overdueCount = entries.filter(
+    ({ overdueLabel }) => overdueLabel,
+  ).length;
   const showGroups = entries.length >= 4 || timeJump?.dateKey === dateKey;
   const visible = matchingDayEntries(entries, query);
   const byTime = groupCalendarEntriesByTime(visible, showGroups);
@@ -92,6 +95,12 @@ export function SelectedCalendarDay({
           {entries.length > 0 ? (
             <p>
               {entries.length} {entries.length === 1 ? "item" : "items"}
+              {overdueCount ? (
+                <span className="oc-overdue-count">
+                  {" "}
+                  · {overdueCount} overdue
+                </span>
+              ) : null}
             </p>
           ) : null}
         </div>

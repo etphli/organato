@@ -260,7 +260,6 @@ export default function TodoPage() {
     <div className="page todo-page">
       <PageHeader
         title="To-do"
-        creation={<TodoQuickCapture onCreated={setCreatedTodoId} />}
         meta={`${activeCount} active${showCompleted && completedCount ? ` · ${completedCount} completed` : ""}`}
         actions={
           <CreateTodoControl
@@ -273,6 +272,9 @@ export default function TodoPage() {
           />
         }
       />
+      <div className="todo-capture">
+        <TodoQuickCapture onCreated={setCreatedTodoId} />
+      </div>
       <section
         ref={listRef}
         className="todo-list"

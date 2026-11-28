@@ -181,7 +181,11 @@ export default function WorkPage() {
       ...assignmentViewOptions,
       ...pageViews
         .toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault))
-        .map((view) => ({ value: view.id, label: view.name })),
+        .map((view) => ({
+          value: view.id,
+          label: `${view.name} · saved view`,
+          triggerLabel: view.name,
+        })),
     ],
     [pageViews],
   );
