@@ -28,7 +28,7 @@ describe("Primary navigation", () => {
       { name: "Assignments" },
       { timeout: 15_000 },
     );
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
     expect(
       await screen.findByRole(
         "textbox",

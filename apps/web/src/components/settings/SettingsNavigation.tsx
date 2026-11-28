@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -10,7 +10,7 @@ export const settingsCategories = [
   ["work", "Assignments"],
   ["todo", "To-do"],
   ["calendar", "Calendar"],
-  ["canvas", "Canvas / Reshet"],
+  ["canvas", "Canvas sync"],
   ["email", "Email & reminders"],
   ["ai", "AI"],
   ["subjects", "Subjects"],
@@ -120,9 +120,11 @@ function normalize(value: string) {
 
 export function SettingsNavigation({
   active,
+  index,
   additionalSettings,
 }: {
   active: SettingsCategoryId;
+  index: boolean;
   additionalSettings: Record<string, SearchableSetting>;
 }) {
   const [query, setQuery] = useState("");
@@ -183,7 +185,18 @@ export function SettingsNavigation({
     <aside
       className={`settings-nav${normalize(query) ? " settings-nav--searching" : ""}`}
       aria-label="Settings navigation"
+      id="setting-navigation"
+      tabIndex={-1}
     >
+      {!index && !normalizedQuery ? (
+        <Link
+          to="/settings"
+          className="settings-index-link"
+          state={{ settingsTarget: "navigation" }}
+        >
+          <ChevronLeft size={15} aria-hidden="true" /> All settings
+        </Link>
+      ) : null}
       <div className="settings-search">
         <Search size={15} aria-hidden="true" />
         <input
@@ -212,7 +225,9 @@ export function SettingsNavigation({
         value={results.some(({ id }) => id === active) ? active : ""}
         disabled={!resultCount}
         onChange={(event) => {
-          void navigate(`/settings/${event.target.value}`);
+          void navigate(`/settings/${event.target.value}`, {
+            state: { settingsTarget: "section" },
+          });
           setQuery("");
         }}
       >
@@ -257,10 +272,16 @@ export function SettingsNavigation({
               <Link
                 key={id}
                 to={`/settings/${id}`}
+                state={{ settingsTarget: "section" }}
                 aria-current={active === id ? "page" : undefined}
                 className={active === id ? "active" : ""}
               >
-                {name}
+                <span>{name}</span>
+                <ChevronRight
+                  className="settings-section-chevron"
+                  size={16}
+                  aria-hidden="true"
+                />
               </Link>
             ))}
           </div>

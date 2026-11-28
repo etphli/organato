@@ -67,20 +67,8 @@ export default function TodoPage() {
   const [selectedGroup, setSelectedGroup] = useState<TodoGroup | null>(null);
   const now = usePlannerClock();
   const listRef = useRef<HTMLElement>(null);
-  const pendingCapture = useRef<{
-    name: string;
-    existingIds: Set<string>;
-  } | null>(null);
+  const [createdTodoId, setCreatedTodoId] = useState<string | null>(null);
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
-  const watchCapture = useCallback(
-    (name: string) => {
-      pendingCapture.current = {
-        name,
-        existingIds: new Set(items.map(({ id }) => id)),
-      };
-    },
-    [items],
-  );
   const [showCompleted, setShowCompleted] = useState(
     loadShowCompletedPreference,
   );
@@ -133,14 +121,19 @@ export default function TodoPage() {
     ? selectedGroup
     : null;
   useEffect(() => {
-    const capture = pendingCapture.current;
-    if (!capture) return;
-    const created = todos.find(
-      ({ todo }) =>
-        todo.displayName === capture.name && !capture.existingIds.has(todo.id),
-    );
-    if (!created) return;
-    pendingCapture.current = null;
+    if (!createdTodoId) return;
+    const created = todos.find(({ todo }) => todo.id === createdTodoId);
+    if (!created) {
+      const other = items.find(
+        (item) => item.id === createdTodoId && item.kind !== "todo",
+      );
+      if (other) {
+        dispatch({ type: "select", id: other.id });
+        setCreatedTodoId(null);
+      }
+      return;
+    }
+    setCreatedTodoId(null);
     const nextGroup = activeGroup === null ? null : created.group;
     const nextList =
       nextGroup === null
@@ -152,14 +145,14 @@ export default function TodoPage() {
     setSelectedGroup(nextGroup);
     setPageIndex(Math.floor(position / todoPageSize));
     setFocusTaskId(created.todo.id);
-  }, [activeGroup, todos]);
+  }, [activeGroup, createdTodoId, dispatch, items, todos]);
   useEffect(() => {
     if (!focusTaskId) return;
     const target = document.getElementById(`todo-title-${focusTaskId}`);
     if (!target) return;
     setFocusTaskId(null);
     target.focus({ preventScroll: true });
-    target.scrollIntoView?.({ block: "nearest" });
+    target.closest(".todo-record")?.scrollIntoView?.({ block: "center" });
   }, [focusTaskId, pageIndex]);
   const filteredTodos =
     activeGroup === null
@@ -186,9 +179,9 @@ export default function TodoPage() {
   };
   const createFromDialog = useCallback(
     (item: NewTodoItem) => {
-      watchCapture(item.name);
       dispatch({
         type: "addTodo",
+        onCreated: setCreatedTodoId,
         name: item.name,
         dueAt: item.dueAt,
         dueDateLocal: item.dueDateLocal,
@@ -201,7 +194,7 @@ export default function TodoPage() {
       });
       setPageIndex(0);
     },
-    [dispatch, watchCapture],
+    [dispatch],
   );
   const movePage = (page: number) => {
     setPageIndex(page);
@@ -212,7 +205,7 @@ export default function TodoPage() {
     <div className="page todo-page">
       <PageHeader
         title="To-do"
-        creation={<TodoQuickCapture onCapture={watchCapture} />}
+        creation={<TodoQuickCapture onCreated={setCreatedTodoId} />}
         meta={`${activeCount} active${showCompleted && completedCount ? ` · ${completedCount} completed` : ""}`}
         actions={
           <CreateTodoControl

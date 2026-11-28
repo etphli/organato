@@ -1769,6 +1769,23 @@ kbd {
   background: var(--surface-hover);
 }
 
+.inspector-checklist-tools > summary {
+  color: var(--secondary);
+  cursor: pointer;
+  font-size: 0.875rem;
+  min-height: 34px;
+  padding-block: 7px;
+}
+
+.inspector-checklist-tools > button {
+  margin-top: 4px;
+}
+
+.inspector-planner-date {
+  color: var(--text);
+  font-weight: 650;
+}
+
 .inspector-status {
   align-items: center;
   color: var(--secondary);

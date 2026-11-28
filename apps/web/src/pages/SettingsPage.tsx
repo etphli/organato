@@ -42,6 +42,8 @@ import {
 } from "../lib/integrationApi";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 
+import "./settings-navigation.css";
+
 const archivePageSize = 50;
 
 const genericOptions: Partial<
@@ -404,6 +406,7 @@ export default function SettingsPage() {
     if (typeof settingsTarget !== "string") return;
     document.getElementById(`setting-${settingsTarget}`)?.focus();
   }, [key, settingsTarget]);
+  const isSettingsIndex = pathname.replace(/\/$/, "") === "/settings";
   const active =
     settingsCategories.find(([id]) => pathname.endsWith(`/${id}`))?.[0] ??
     "account";
@@ -1010,11 +1013,14 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="page settings-page">
+    <div
+      className={`page settings-page${isSettingsIndex ? " settings-index" : ""}`}
+    >
       <PageHeader title="Settings" showSync={false} />
       <div className="settings-layout">
         <SettingsNavigation
           active={active}
+          index={isSettingsIndex}
           additionalSettings={genericSearchEntries}
         />
         <section
@@ -2208,9 +2214,9 @@ export default function SettingsPage() {
             <strong>{stateLabels[integration.state]}</strong>
             <small>
               {integration.lastSuccessAt
-                ? `Last success ${new Date(
+                ? `${provider === "gmail" ? "Last sent" : "Last synced"} ${new Date(
                     integration.lastSuccessAt,
-                  ).toLocaleString("en-AU")}`
+                  ).toLocaleString("en-AU", { timeZone: settings.timezone })}`
                 : connected
                   ? "No successful operation recorded yet"
                   : "Not connected yet"}
@@ -2219,8 +2225,8 @@ export default function SettingsPage() {
         </div>
         <p>
           {provider === "google_calendar"
-            ? "Dedicated Organato calendar · unrelated events are never read."
-            : "Predetermined HTML/plain-text digest · at most 10 messages/day."}
+            ? "Organato syncs with its own Google Calendar."
+            : "Organato sends up to 10 reminder emails per day."}
         </p>
         <div className="button-row">
           <button
@@ -2241,11 +2247,17 @@ export default function SettingsPage() {
             disabled={connectionBusy === provider || !connected}
             onClick={() => void runAction()}
           >
-            {provider === "gmail" ? "Send preview" : "Reconcile now"}
+            {provider === "gmail" ? "Send preview" : "Sync calendar now"}
           </button>
+        </div>
+        <div className="integration-disconnect">
           <ConfirmAction
-            label="Disconnect Google"
-            confirmLabel="Disconnect (Organato data stays)"
+            label={
+              provider === "gmail"
+                ? "Disconnect Gmail"
+                : "Disconnect Google Calendar"
+            }
+            confirmLabel="Disconnect"
             onConfirm={() => void disconnectGoogle()}
             busy={Boolean(connectionBusy)}
           />

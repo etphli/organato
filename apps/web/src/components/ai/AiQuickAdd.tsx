@@ -30,12 +30,14 @@ export function AiQuickAdd({
   destination = "todo",
   externalText,
   onSaved,
+  onCreated,
   ref,
 }: {
   variant?: "toolbar" | "embedded" | "palette";
   destination?: AiDestination;
   externalText?: string;
-  onSaved?: (draft: AiTask) => void;
+  onSaved?: () => void;
+  onCreated?: ((id: string) => void) | undefined;
   ref?: Ref<AiQuickAddHandle>;
 }) {
   const { subjects, settings } = useOrganatoData();
@@ -234,6 +236,7 @@ export function AiQuickAdd({
                 if (draft.itemKind === "work") {
                   dispatch({
                     type: "addWork",
+                    onCreated,
                     classification: "assignment",
                     ...fields,
                     calendarEnabled: preset?.calendarEnabled ?? true,
@@ -242,6 +245,7 @@ export function AiQuickAdd({
                 } else {
                   dispatch({
                     type: "addTodo",
+                    onCreated,
                     ...fields,
                     calendarEnabled:
                       preset?.calendarEnabled ?? settings.todoCalendarDefault,
@@ -253,7 +257,7 @@ export function AiQuickAdd({
                 clear();
                 setSaveError(null);
                 setExpanded(false);
-                onSaved?.(draft);
+                onSaved?.();
               }}
             >
               <div className="ai-review-heading">

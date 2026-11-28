@@ -207,6 +207,11 @@ function DeadlineList({
   const headingId = useId();
   const fullList = previewSize === undefined;
   const title = kind === "today" ? "Due today" : "Overdue";
+  const showExactTime = kind === "today" && !fullList;
+  const showType =
+    fullList ||
+    (deadlines.some(({ item }) => item.kind === "todo") &&
+      deadlines.some(({ item }) => item.kind === "work"));
   const visible = fullList
     ? deadlines.filter(
         ({ item }) => itemType === "all" || item.kind === itemType,
@@ -292,12 +297,12 @@ function DeadlineList({
                       <small>
                         <span>
                           {subject
-                            ? fullList
+                            ? showType
                               ? `${subject} · ${itemLabel}`
                               : subject
                             : itemLabel}
                         </span>
-                        {!fullList || overdue ? (
+                        {(!fullList && !showExactTime) || overdue ? (
                           <>
                             <span aria-hidden="true">·</span>
                             <span
@@ -309,6 +314,9 @@ function DeadlineList({
                         ) : null}
                       </small>
                     </span>
+                    {showExactTime ? (
+                      <span className="home-deadline-time">{label}</span>
+                    ) : null}
                   </button>
                 </li>
               );
@@ -431,7 +439,7 @@ function MiniCalendar({ today }: { today: Date }) {
               aria-label={`${format(day, "EEEE d MMMM")}${
                 count ? `, ${count} scheduled` : ""
               }`}
-              aria-pressed={key === selectedKey}
+              aria-selected={key === selectedKey}
             >
               {day.getDate()}
               {count ? <span className="mini-event-count">{count}</span> : null}

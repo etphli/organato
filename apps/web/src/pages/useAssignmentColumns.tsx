@@ -75,6 +75,7 @@ export function useAssignmentColumns(
             <SubjectDot subjectId={row.original.subjectId} />
             <button
               className="work-title"
+              id={`assignment-title-${row.original.id}`}
               type="button"
               aria-haspopup="dialog"
               onClick={() => dispatch({ type: "select", id: row.original.id })}

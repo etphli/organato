@@ -1,0 +1,78 @@
+.settings-nav > .settings-index-link,
+.settings-section-chevron {
+  display: none;
+}
+
+.integration-disconnect {
+  border-top: 1px solid var(--border);
+  margin-top: 18px;
+  padding-top: 10px;
+}
+
+.integration-disconnect button {
+  color: var(--danger);
+  min-height: 36px;
+  padding: 0 7px;
+}
+
+@media (max-width: 760px) {
+  .settings-nav > .settings-index-link {
+    align-items: center;
+    display: flex;
+    font-weight: 600;
+    gap: 5px;
+    min-height: 36px;
+    padding-inline: 0;
+  }
+
+  .settings-index .settings-content,
+  .settings-index .settings-nav .settings-section-picker {
+    display: none;
+  }
+
+  .settings-index .settings-nav {
+    gap: 12px;
+  }
+
+  .settings-index .settings-nav-group {
+    display: grid;
+    gap: 0;
+  }
+
+  .settings-index .settings-nav-group > strong {
+    color: var(--text);
+    font-size: 0.875rem;
+    padding: 4px 0 8px;
+  }
+
+  .settings-index .settings-nav-group > a {
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    display: flex;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    justify-content: space-between;
+    min-height: 46px;
+    padding-inline: 4px;
+  }
+
+  .settings-index .settings-nav-group > a.active {
+    background: transparent;
+    color: inherit;
+  }
+
+  .settings-index .settings-section-chevron {
+    color: var(--muted);
+    display: block;
+  }
+
+  .settings-content > h2 {
+    margin-bottom: 16px;
+  }
+
+  .settings-block {
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+  }
+}

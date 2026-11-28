@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { format } from "date-fns";
+import { OrganatoSelect } from "../../components/OrganatoControls";
 import { CalendarEvent } from "./CalendarEvent";
 import {
   dateFromKey,
@@ -33,26 +34,35 @@ export function AgendaView({
   const selectedHeading = useRef<HTMLButtonElement>(null);
   const previousTodayJump = useRef(todayJump);
   const entered = useRef(false);
+  const requestedDay = useRef<string | null>(null);
   useLayoutEffect(() => {
     const opening = !entered.current;
     entered.current = true;
     const todayRequested = previousTodayJump.current !== todayJump;
     previousTodayJump.current = todayJump;
     const heading = selectedHeading.current;
+    const explicitJump = requestedDay.current === selectedDateKey;
+    if (explicitJump) requestedDay.current = null;
     if (
       !heading ||
-      (!todayRequested && !(opening && selectedDateKey !== todayDateKey))
+      (!explicitJump &&
+        !todayRequested &&
+        !(opening && selectedDateKey !== todayDateKey))
     )
       return;
     const bounds = heading.getBoundingClientRect();
     if (
       bounds.top >= 0 &&
-      bounds.bottom <= window.innerHeight &&
-      !todayRequested
+      bounds.bottom <=
+        window.innerHeight -
+          (document.querySelector(".bottom-nav")?.getBoundingClientRect()
+            .height ?? 0) &&
+      !todayRequested &&
+      !explicitJump
     )
       return;
     heading.focus({ preventScroll: true });
-    heading.scrollIntoView?.({ block: "nearest" });
+    heading.scrollIntoView?.({ block: "center" });
   }, [todayJump, selectedDateKey, todayDateKey]);
   const monthKey = anchorKey.slice(0, 7);
   const monthEntries = entries.filter((entry) =>
@@ -95,9 +105,18 @@ export function AgendaView({
             <strong>{isToday ? "Today" : format(date, "EEEE")}</strong>
             <span>{format(date, "d MMMM")}</span>
           </button>
-          <button type="button" onClick={() => onCreate(dateKey)}>
-            Add to-do
-          </button>
+          <small className="oc-agenda-day-count">
+            {dayEntries.length} {dayEntries.length === 1 ? "item" : "items"}
+          </small>
+          {dateKey === selectedDateKey ? (
+            <button
+              type="button"
+              className="oc-agenda-add"
+              onClick={() => onCreate(dateKey)}
+            >
+              Add to-do
+            </button>
+          ) : null}
         </header>
         <div>
           {dayEntries.length ? (
@@ -144,6 +163,32 @@ export function AgendaView({
       className="oc-agenda"
       aria-label={`${format(dateFromKey(anchorKey), "MMMM yyyy")} agenda`}
     >
+      {days.length > 1 ? (
+        <div className="oc-agenda-index">
+          <span>Jump to date</span>
+          <OrganatoSelect
+            ariaLabel="Jump to date"
+            options={days.map(([key, entries]) => ({
+              value: key,
+              label: `${format(dateFromKey(key), "EEE d MMM")} · ${entries.length} ${entries.length === 1 ? "item" : "items"}`,
+            }))}
+            value={selectedDateKey}
+            onChange={(dateKey) => {
+              if (dateKey === selectedDateKey) {
+                requestAnimationFrame(() => {
+                  selectedHeading.current?.focus({ preventScroll: true });
+                  selectedHeading.current?.scrollIntoView?.({
+                    block: "nearest",
+                  });
+                });
+                return;
+              }
+              requestedDay.current = dateKey;
+              onSelectDate(dateKey);
+            }}
+          />
+        </div>
+      ) : null}
       {upcoming.map(renderDay)}
       {earlier.length ? (
         <details

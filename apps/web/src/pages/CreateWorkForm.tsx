@@ -36,6 +36,7 @@ interface CreateWorkFormProps {
   settings: WorkspaceSettings;
   onCancel(): void;
   onCreate(item: NewWorkItem): void;
+  onItemCreated?: ((id: string) => void) | undefined;
 }
 
 /**
@@ -55,6 +56,7 @@ function CreateWorkFormComponent({
   settings,
   onCancel,
   onCreate,
+  onItemCreated,
 }: CreateWorkFormProps) {
   const aiAvailable = useAiAvailable();
   const [natural, setNatural] = useState(false);
@@ -150,7 +152,11 @@ function CreateWorkFormComponent({
         ) : null}
         {natural ? (
           <div className="ai-dialog-entry">
-            <AiQuickAdd destination="work" onSaved={onCancel} />
+            <AiQuickAdd
+              destination="work"
+              onSaved={onCancel}
+              onCreated={onItemCreated}
+            />
           </div>
         ) : (
           <form
@@ -271,6 +277,7 @@ export const CreateWorkControl = memo(function CreateWorkControl({
   timezone,
   settings,
   onCreate,
+  onItemCreated,
 }: Omit<CreateWorkFormProps, "onCancel">) {
   const { search } = useLocation();
   const [open, setOpen] = useState(
@@ -313,7 +320,7 @@ export const CreateWorkControl = memo(function CreateWorkControl({
           setOpen(true);
         }}
       >
-        <Plus size={16} /> New
+        <Plus size={16} aria-hidden="true" /> New assignment
       </button>
       {open && mounted
         ? createPortal(
@@ -323,6 +330,7 @@ export const CreateWorkControl = memo(function CreateWorkControl({
               settings={settings}
               onCancel={close}
               onCreate={create}
+              onItemCreated={onItemCreated}
             />,
             document.body,
           )

@@ -141,7 +141,7 @@ describe("Assignment controls", () => {
 
   it("uses the custom date picker in the create form", () => {
     renderAssignments();
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
     expect(
       screen.getByRole("dialog", { name: "New assignment" }),
     ).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe("Assignment controls", () => {
     renderAssignments();
 
     for (let index = 0; index < 25; index += 1) {
-      fireEvent.click(screen.getByRole("button", { name: "New" }));
+      fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
       expect(
         screen.getByRole("textbox", { name: "Work item name" }),
       ).toBeInTheDocument();

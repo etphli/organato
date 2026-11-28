@@ -113,7 +113,9 @@ export function MonthView({
               const outside = !dateKey.startsWith(monthKey);
               const isToday = dateKey === todayDateKey;
               const isSelected = dateKey === selectedDateKey;
-              const hiddenCount = Math.max(0, dayEntries.length - 2);
+              const previews =
+                dayEntries.length > 2 ? dayEntries.slice(0, 1) : dayEntries;
+              const hiddenCount = dayEntries.length - previews.length;
               const hasAssignments = dayEntries.some(
                 (entry) => entry.type === "assignment",
               );
@@ -157,7 +159,7 @@ export function MonthView({
                     {date.getDate()}
                   </button>
                   <div className="oc-day-events">
-                    {dayEntries.slice(0, 2).map((entry) => (
+                    {previews.map((entry) => (
                       <CalendarEvent
                         key={entry.item.id}
                         entry={entry}
@@ -180,6 +182,7 @@ export function MonthView({
                         type="button"
                         className="oc-more-events"
                         tabIndex={-1}
+                        aria-label={`View ${dayEntries.length} items on ${format(date, "EEEE d MMMM")}`}
                         onClick={(event) => {
                           event.stopPropagation();
                           onSelectDate(dateKey);

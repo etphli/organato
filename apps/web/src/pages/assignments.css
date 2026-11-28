@@ -1,3 +1,24 @@
+@media (max-width: 760px) {
+  .work-page .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    justify-content: space-between;
+  }
+
+  .work-page .page-header .page-heading {
+    flex: 1 1 auto;
+  }
+
+  .work-page .page-header .page-actions {
+    flex: 0 0 auto;
+  }
+
+  .work-page .page-actions .new-button {
+    padding-inline: 8px;
+  }
+}
+
 .view-picker {
   background-color: transparent;
   border: 1px solid transparent;
@@ -170,6 +191,25 @@
 .work-filter-button[aria-expanded="true"],
 .work-filter-button:hover {
   background: var(--surface-hover);
+}
+
+.work-created {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0 8px;
+  margin: 8px 0;
+  padding: 4px 10px;
+}
+
+.work-created button {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .work-empty {

@@ -1,7 +1,6 @@
 import {
   CalendarDays,
   ExternalLink,
-  Link2,
   MoreHorizontal,
   RotateCcw,
   X,
@@ -14,6 +13,7 @@ import {
   type OrganatoItem,
 } from "@organato/domain/core";
 import { deadlineDateTime, deadlineStatusLabel } from "../lib/deadlineDisplay";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { localDateTimeToIso } from "../pages/calendar/model";
 import {
   useOrganatoActions,
@@ -27,16 +27,15 @@ import {
   OrganatoTimeField,
 } from "./OrganatoControls";
 import { InspectorTitle } from "./InspectorTitle";
+import { InspectorAttachments } from "./InspectorAttachments";
 import { AiBreakdown } from "./ai/AiBreakdown";
 import { useDialogFocus } from "./useDialogFocus";
 import {
   IntegrationRequestError,
   addItemLink,
   addSubtask,
-  attachmentHref,
   mergeDuplicate,
   resolveCalendarConflict,
-  uploadAttachment,
 } from "../lib/integrationApi";
 
 function ConflictBanner({ itemId }: { itemId: string }) {
@@ -192,49 +191,55 @@ function SubtaskSection({ item }: { item: OrganatoItem }) {
           Add
         </button>
       </form>
-      {!total && template.length ? (
-        <button
-          type="button"
-          className="text-button"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            let applied = 0;
-            try {
-              let current = item;
-              for (const step of template) {
-                current = await addSubtask(current.id, step);
-                applied += 1;
-                // Publish each step immediately so a midway failure leaves
-                // the visible list matching the server instead of hiding
-                // applied steps until every request succeeds.
-                dispatch({ type: "replaceItem", item: current });
-              }
-            } catch (error) {
-              dispatch({
-                type: "toast",
-                message:
-                  applied > 0
-                    ? `Applied ${applied} of ${template.length} steps before the error: ${
-                        error instanceof IntegrationRequestError
+      {(!total && template.length > 0) ||
+      (item.kind === "work" && !item.archivedAt) ? (
+        <details className="inspector-checklist-tools">
+          <summary>Checklist tools</summary>
+          {!total && template.length ? (
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                let applied = 0;
+                try {
+                  let current = item;
+                  for (const step of template) {
+                    current = await addSubtask(current.id, step);
+                    applied += 1;
+                    // Publish each step immediately so a midway failure leaves
+                    // the visible list matching the server instead of hiding
+                    // applied steps until every request succeeds.
+                    dispatch({ type: "replaceItem", item: current });
+                  }
+                } catch (error) {
+                  dispatch({
+                    type: "toast",
+                    message:
+                      applied > 0
+                        ? `Applied ${applied} of ${template.length} steps before the error: ${
+                            error instanceof IntegrationRequestError
+                              ? error.message
+                              : "the template could not finish."
+                          }`
+                        : error instanceof IntegrationRequestError
                           ? error.message
-                          : "the template could not finish."
-                      }`
-                    : error instanceof IntegrationRequestError
-                      ? error.message
-                      : "The template could not be applied.",
-              });
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Add {templateKey === "todo" ? "to-do" : templateKey} checklist (
-          {template.length} {template.length === 1 ? "step" : "steps"})
-        </button>
-      ) : null}
-      {item.kind === "work" && !item.archivedAt ? (
-        <AiBreakdown key={item.id} item={item} />
+                          : "The template could not be applied.",
+                  });
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Use saved checklist ({template.length}{" "}
+              {template.length === 1 ? "step" : "steps"})
+            </button>
+          ) : null}
+          {item.kind === "work" && !item.archivedAt ? (
+            <AiBreakdown key={item.id} item={item} />
+          ) : null}
+        </details>
       ) : null}
     </section>
   );
@@ -344,6 +349,7 @@ function findDuplicates(
   return items.filter(
     (other) =>
       other.id !== item.id &&
+      other.kind === item.kind &&
       !other.archivedAt &&
       other.displayName.trim().toLowerCase() === name &&
       (other.dueAt ?? other.dueDateLocal ?? null) === due,
@@ -554,9 +560,11 @@ export function duePatchFromInputs(
 function InspectorDeadline({
   item,
   overdue,
+  now,
 }: {
   item: OrganatoItem;
   overdue: boolean;
+  now: Date;
 }) {
   const { settings } = useOrganatoWorkspace();
   const { dispatch } = useOrganatoActions();
@@ -570,7 +578,7 @@ function InspectorDeadline({
         <dd>
           {!canvasDueChanged && overdue ? (
             <span className="inspector-deadline-status danger-text">
-              {deadlineStatusLabel(item, new Date(), settings)}
+              {deadlineStatusLabel(item, now, settings)}
             </span>
           ) : null}
           <span className="due-inputs">
@@ -640,11 +648,13 @@ function InspectorDeadline({
       aria-label="Deadline comparison"
     >
       {overdue ? (
-        <p className="inspector-deadline-status danger-text">Overdue</p>
+        <p className="inspector-deadline-status danger-text">
+          {deadlineStatusLabel(item, now, settings)}
+        </p>
       ) : null}
       <dl>
         <dt>Planner deadline</dt>
-        <dd>
+        <dd className="inspector-planner-date">
           {deadlineDateTime(
             itemDeadline(item, settings.timezone),
             settings,
@@ -675,6 +685,7 @@ export function Inspector() {
   const { subjects, subjectsById, settings } = useOrganatoWorkspace();
   const { selectedItem } = useOrganatoUi();
   const { dispatch } = useOrganatoActions();
+  const now = usePlannerClock();
   const retainedItemRef = useRef<OrganatoItem | null>(null);
   if (selectedItem) retainedItemRef.current = selectedItem;
   const item = selectedItem ?? retainedItemRef.current;
@@ -682,48 +693,8 @@ export function Inspector() {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const draftItemRef = useRef<OrganatoItem | null>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
-  const [addingLink, setAddingLink] = useState(false);
-  const [linkLabel, setLinkLabel] = useState("");
-  const [linkUrl, setLinkUrl] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
-  const [linkType, setLinkType] = useState<
-    "reference" | "brief" | "rubric" | "working_document" | "other"
-  >("other");
-  const [linkError, setLinkError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  const uploadFile = async (file: File) => {
-    if (!item || uploading) return;
-    if (file.size > 10_000_000) {
-      dispatch({
-        type: "toast",
-        message: "That file is over the 10 MB limit.",
-      });
-      return;
-    }
-    setUploading(true);
-    try {
-      const { item: updated } = await uploadAttachment(
-        item.id,
-        file,
-        file.name,
-        linkType,
-      );
-      dispatch({ type: "replaceItem", item: updated });
-      dispatch({ type: "toast", message: "File attached" });
-    } catch (error) {
-      dispatch({
-        type: "toast",
-        message:
-          error instanceof IntegrationRequestError
-            ? error.message
-            : "The file could not be attached.",
-      });
-    } finally {
-      setUploading(false);
-    }
-  };
   const close = () => {
     // Flush unsaved notes before closing: an un-blurred textarea would
     // otherwise silently drop the edit.
@@ -846,9 +817,6 @@ export function Inspector() {
   }, [selectedItem]);
   useEffect(() => {
     if (selectedItem) return;
-    setAddingLink(false);
-    setLinkLabel("");
-    setLinkUrl("");
     setConfirmingDelete(false);
     setDeleteConfirm("");
   }, [selectedItem]);
@@ -858,7 +826,7 @@ export function Inspector() {
     setMenuOpen(false);
   }, [item?.id]);
   if (!item) return null;
-  const status = visibleStatus(item, new Date(), settings.timezone);
+  const status = visibleStatus(item, now, settings.timezone);
   const sourceSubject = subjects.find(
     (subject) => subject.canvasCourseId === item.canvasCourseId,
   );
@@ -1122,30 +1090,41 @@ export function Inspector() {
             key={item.id}
             item={item}
             overdue={status === "overdue"}
+            now={now}
           />
-          {sourceDifferences.map((difference) => (
-            <section className="source-comparison" key={difference.fieldName}>
-              <dl>
-                <dt>{difference.label}</dt>
-                <dd>{difference.value}</dd>
-              </dl>
-              <div>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() =>
-                    dispatch({
-                      type: "resetOverride",
-                      id: item.id,
-                      fieldName: difference.fieldName,
-                    })
-                  }
+          {sourceDifferences.length ? (
+            <details className="inspector-checklist-tools">
+              <summary>
+                Other Canvas differences · {sourceDifferences.length}
+              </summary>
+              {sourceDifferences.map((difference) => (
+                <section
+                  className="source-comparison"
+                  key={difference.fieldName}
                 >
-                  Use {difference.label}
-                </button>
-              </div>
-            </section>
-          ))}
+                  <dl>
+                    <dt>{difference.label}</dt>
+                    <dd>{difference.value}</dd>
+                  </dl>
+                  <div>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() =>
+                        dispatch({
+                          type: "resetOverride",
+                          id: item.id,
+                          fieldName: difference.fieldName,
+                        })
+                      }
+                    >
+                      Use {difference.label}
+                    </button>
+                  </div>
+                </section>
+              ))}
+            </details>
+          ) : null}
           {item.sourceType === "canvas" ? (
             <div className="inspector-source">
               {item.canvasHtmlUrl ? (
@@ -1184,6 +1163,9 @@ export function Inspector() {
               placeholder="Add notes…"
             />
           </section>
+          {selectedItem ? (
+            <InspectorAttachments key={`attachments-${item.id}`} item={item} />
+          ) : null}
           <dl className="property-list">
             <div>
               <dt>Subject</dt>
@@ -1277,131 +1259,6 @@ export function Inspector() {
               </div>
             ) : null}
           </dl>
-          <section className="inspector-section">
-            <h2>Attachments</h2>
-            {item.attachments.length ? (
-              item.attachments.map((attachment) => (
-                <a
-                  className="attachment-row"
-                  key={attachment.id}
-                  href={attachmentHref(attachment)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Link2 size={14} /> {attachment.label}{" "}
-                  <ExternalLink size={12} />
-                </a>
-              ))
-            ) : (
-              <p className="empty-line">No links yet.</p>
-            )}
-            {addingLink ? (
-              <form
-                className="attachment-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  // Normalize instead of silently rejecting: trim stray
-                  // whitespace and assume https when no scheme is pasted.
-                  let url = linkUrl.trim();
-                  if (url && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) {
-                    url = `https://${url}`;
-                  }
-                  if (!linkLabel.trim() || !url.startsWith("https://")) {
-                    setLinkError(
-                      "Add a label and an https:// link (http links are not accepted).",
-                    );
-                    return;
-                  }
-                  setLinkError(null);
-                  dispatch({
-                    type: "addAttachment",
-                    itemId: item.id,
-                    label: linkLabel.trim(),
-                    url,
-                    linkType,
-                  });
-                  setLinkLabel("");
-                  setLinkUrl("");
-                  setLinkType("other");
-                  setAddingLink(false);
-                }}
-              >
-                <input
-                  value={linkLabel}
-                  onChange={(event) => setLinkLabel(event.target.value)}
-                  placeholder="Link label"
-                  aria-label="Link label"
-                  required
-                />
-                <input
-                  type="url"
-                  value={linkUrl}
-                  onChange={(event) => setLinkUrl(event.target.value)}
-                  placeholder="https://…"
-                  aria-label="HTTPS link"
-                  pattern="https://.*"
-                  required
-                />
-                <OrganatoSelect
-                  ariaLabel="Link type"
-                  options={[
-                    { value: "reference", label: "Reference" },
-                    { value: "brief", label: "Brief" },
-                    { value: "rubric", label: "Rubric" },
-                    {
-                      value: "working_document",
-                      label: "Working document",
-                    },
-                    { value: "other", label: "Other" },
-                  ]}
-                  value={linkType}
-                  onChange={(value) => setLinkType(value as typeof linkType)}
-                />
-                <div>
-                  <button type="submit">Add link</button>
-                  <button type="button" onClick={() => setAddingLink(false)}>
-                    Cancel
-                  </button>
-                </div>
-                {linkError ? (
-                  <p className="settings-inline-error" role="alert">
-                    {linkError}
-                  </p>
-                ) : null}
-              </form>
-            ) : (
-              <div className="attachment-actions">
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    setLinkError(null);
-                    setAddingLink(true);
-                  }}
-                >
-                  Add link
-                </button>
-                <button
-                  className="text-button"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {uploading ? "Uploading…" : "Upload file"}
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  hidden
-                  accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  aria-label="Upload a file attachment"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void uploadFile(file);
-                  }}
-                />
-              </div>
-            )}
-          </section>
           <details className="inspector-section activity">
             <summary>
               <h2>Recent activity</h2>

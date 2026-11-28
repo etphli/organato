@@ -9,6 +9,7 @@ import {
   type RowSelectionState,
   type SortingState,
   type VisibilityState,
+  type ColumnSizingState,
 } from "@tanstack/react-table";
 import {
   Columns3,
@@ -151,25 +152,33 @@ export default function WorkPage() {
     pageSize: defaultPageSize,
   });
   const [query, setQuery] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
-  const [showColumns, setShowColumns] = useState(false);
-  const [showSort, setShowSort] = useState(false);
-  const [showSaveView, setShowSaveView] = useState(false);
+  const [listPanel, setListPanel] = useState<
+    "filter" | "columns" | "sort" | "save" | null
+  >(null);
+  const showFilters = listPanel === "filter";
+  const showColumns = listPanel === "columns";
+  const showSort = listPanel === "sort";
+  const showSaveView = listPanel === "save";
   const [showCompleted, setShowCompleted] = useState(() =>
     loadShowCompletedPreference(),
   );
   const [priorityFilter, setPriorityFilter] = useState("");
   const [viewName, setViewName] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeView, setActiveView] = useState(
-    () => searchParams.get("view") ?? "active",
+  const activeView = searchParams.get("view") ?? "active";
+  const [createdAssignmentId, setCreatedAssignmentId] = useState<string | null>(
+    null,
   );
   const [deleteCandidate, setDeleteCandidate] = useState<OrganatoItem | null>(
     null,
   );
   const viewOptionsRef = useRef<HTMLDetailsElement>(null);
   const listControlsRef = useRef<HTMLDivElement>(null);
-  const builtInColumns = useRef<VisibilityState>({});
+  const builtInLayout = useRef<{
+    visible: VisibilityState;
+    sizes: ColumnSizingState;
+  }>({ visible: {}, sizes: {} });
+  const lastAppliedView = useRef<string | null>(null);
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
       const options = viewOptionsRef.current;
@@ -207,7 +216,7 @@ export default function WorkPage() {
   const pinnedViews = pageViews.filter((view) => view.isDefault);
   const createWork = useCallback(
     (item: NewWorkItem) => {
-      dispatch({ type: "addWork", ...item });
+      dispatch({ type: "addWork", ...item, onCreated: setCreatedAssignmentId });
     },
     [dispatch],
   );
@@ -276,6 +285,23 @@ export default function WorkPage() {
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   });
+  const visibleRows = table.getRowModel().rows;
+  const recentAssignment = items.find(
+    (item) => item.id === createdAssignmentId && !item.archivedAt,
+  );
+  const createdInView = visibleRows.some(
+    (row) => row.id === createdAssignmentId,
+  );
+  useEffect(() => {
+    if (!createdAssignmentId || !createdInView) return;
+    const element = document.getElementById(
+      `assignment-title-${createdAssignmentId}`,
+    );
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    element.closest("tr")?.scrollIntoView?.({ block: "center" });
+    setCreatedAssignmentId(null);
+  }, [createdAssignmentId, createdInView]);
   const filteredRowCount = table.getFilteredRowModel().rows.length;
   useEffect(() => {
     setPagination((current) => {
@@ -300,47 +326,57 @@ export default function WorkPage() {
     (pagination.pageIndex + 1) * pagination.pageSize,
   );
   const applySavedView = (id: string) => {
-    if (assignmentViewOptions.some((option) => option.value === activeView)) {
-      builtInColumns.current = table.getState().columnVisibility;
-    }
-    if (assignmentViewOptions.some((option) => option.value === id)) {
-      setActiveView(id);
-      table.setColumnVisibility(builtInColumns.current);
+    if (activeView === id) return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id === "active") next.delete("view");
+      else next.set("view", id);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (lastAppliedView.current === activeView || !ready) return;
+    const builtIn = assignmentViewOptions.some(
+      (option) => option.value === activeView,
+    );
+    if (!builtIn && !activeSavedView) {
       setSearchParams(
         (current) => {
-          if (id === "active") current.delete("view");
-          else current.set("view", id);
-          return current;
+          const next = new URLSearchParams(current);
+          next.delete("view");
+          return next;
         },
         { replace: true },
       );
-      setQuery("");
-      setPriorityFilter("");
-      setSorting([{ id: "due", desc: false }]);
       return;
     }
-    const selected = pageViews.find((view) => view.id === id);
-    if (!selected) return;
-    setActiveView(id);
-    setSearchParams(
-      (current) => {
-        current.set("view", id);
-        return current;
-      },
-      { replace: true },
-    );
-    setQuery(selected?.filters.query ?? "");
-    setPriorityFilter(selected?.filters.priorities?.[0] ?? "");
-    if (selected?.sort.length) {
-      setSorting(
-        selected.sort.map((rule) => ({
-          id: rule.field,
-          desc: rule.direction === "desc",
-        })),
-      );
+    if (
+      assignmentViewOptions.some(
+        (option) => option.value === lastAppliedView.current,
+      )
+    ) {
+      const { columnSizing, columnVisibility } = table.getState();
+      builtInLayout.current = {
+        sizes: columnSizing,
+        visible: columnVisibility,
+      };
     }
+    lastAppliedView.current = activeView;
+    const { sizes, visible } = builtInLayout.current;
+    setQuery(activeSavedView?.filters.query ?? "");
+    setPriorityFilter(activeSavedView?.filters.priorities?.[0] ?? "");
+    const savedSort = activeSavedView?.sort;
+    setSorting(
+      savedSort?.length
+        ? savedSort.map(({ field, direction }) => ({
+            id: field,
+            desc: direction === "desc",
+          }))
+        : [{ id: "due", desc: false }],
+    );
     table.setColumnVisibility(
-      selected.columns.length
+      activeSavedView?.columns.length
         ? Object.fromEntries(
             table
               .getAllLeafColumns()
@@ -351,38 +387,13 @@ export default function WorkPage() {
               )
               .map((column) => [
                 column.id,
-                selected.columns.includes(column.id),
+                activeSavedView.columns.includes(column.id),
               ]),
           )
-        : builtInColumns.current,
+        : visible,
     );
-  };
-  // Apply a shared ?view= link on load once saved views arrive.
-  const appliedSharedView = useRef(false);
-  useEffect(() => {
-    if (appliedSharedView.current) return;
-    const shared = pageViews.find((view) => view.id === activeView);
-    if (!shared) {
-      if (ready) appliedSharedView.current = true;
-      if (
-        ready &&
-        !assignmentViewOptions.some((option) => option.value === activeView)
-      ) {
-        setActiveView("active");
-        setSearchParams(
-          (current) => {
-            current.delete("view");
-            return current;
-          },
-          { replace: true },
-        );
-      }
-      return;
-    }
-    appliedSharedView.current = true;
-    applySavedView(shared.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageViews, ready]);
+    table.setColumnSizing(activeSavedView?.columnWidths ?? sizes);
+  }, [activeSavedView, activeView, ready, setSearchParams, table]);
   const toggleCompleted = () => {
     const next = !showCompleted;
     setShowCompleted(next);
@@ -404,10 +415,7 @@ export default function WorkPage() {
   const activeFilterCount =
     Number(Boolean(query)) + Number(Boolean(priorityFilter));
   const openListPanel = (panel: "sort" | "columns" | "filter" | "save") => {
-    setShowSort(panel === "sort" && !showSort);
-    setShowColumns(panel === "columns" && !showColumns);
-    setShowFilters(panel === "filter" && !showFilters);
-    setShowSaveView(panel === "save" && !showSaveView);
+    setListPanel((current) => (current === panel ? null : panel));
     closeViewOptions();
   };
   return (
@@ -433,6 +441,7 @@ export default function WorkPage() {
             timezone={settings.timezone}
             settings={settings}
             onCreate={createWork}
+            onItemCreated={setCreatedAssignmentId}
           />
         }
       />
@@ -608,6 +617,21 @@ export default function WorkPage() {
           </div>
         </details>
       </div>
+      {recentAssignment && !createdInView ? (
+        <div className="work-created" role="status">
+          Added “{recentAssignment.displayName}”.
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              if (createdAssignmentId)
+                dispatch({ type: "select", id: createdAssignmentId });
+            }}
+          >
+            Open assignment
+          </button>
+        </div>
+      ) : null}
       {table.getFilteredSelectedRowModel().rows.length ? (
         <div className="bulk-bar" role="toolbar" aria-label="Bulk actions">
           <strong>
@@ -760,7 +784,6 @@ export default function WorkPage() {
                 isDefault: false,
               };
               dispatch({ type: "saveView", view });
-              setActiveView(view.id);
               setSearchParams(
                 (current) => {
                   current.set("view", view.id);
@@ -769,7 +792,7 @@ export default function WorkPage() {
                 { replace: true },
               );
               setViewName("");
-              setShowSaveView(false);
+              setListPanel(null);
               viewOptionsRef.current?.querySelector("summary")?.focus();
             }}
           >

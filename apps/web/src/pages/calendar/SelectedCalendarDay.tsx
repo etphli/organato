@@ -54,6 +54,9 @@ export function SelectedCalendarDay({
   const dayList = useRef<HTMLDivElement>(null);
   const focusedTime = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
+    if (dayList.current) dayList.current.scrollTop = 0;
+  }, [dateKey]);
+  useLayoutEffect(() => {
     const list = dayList.current;
     const target = focusedTime.current;
     if (!list || !target || timeJump?.dateKey !== dateKey) return;

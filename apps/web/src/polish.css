@@ -432,7 +432,7 @@ textarea::placeholder {
 
 .page-heading h1 {
   font-family: ui-serif, "Iowan Old Style", Georgia, serif;
-  font-size: clamp(1.8rem, 2.7vw, 2.4rem);
+  font-size: clamp(1.8rem, 2.4vw, 2.15rem);
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -719,6 +719,18 @@ textarea::placeholder {
 
 .home-deadlines li > button:hover {
   background: var(--surface-hover);
+}
+
+.home-deadlines--featured li > button {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+
+.home-deadline-time {
+  color: var(--text);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .home-deadlines--featured li:first-child > button {
@@ -1945,10 +1957,19 @@ textarea::placeholder {
   :root {
     --header-height: 62px;
     --control-height: 36px;
+    --mobile-nav-height: 66px;
+  }
+
+  html {
+    scroll-padding-bottom: calc(
+      var(--mobile-nav-height) + env(safe-area-inset-bottom) + 10px
+    );
   }
 
   body {
-    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      var(--mobile-nav-height) + env(safe-area-inset-bottom) + 2px
+    );
   }
 
   .app-shell {
@@ -2015,7 +2036,7 @@ textarea::placeholder {
   .bottom-nav {
     background: color-mix(in srgb, var(--bg) 94%, transparent);
     backdrop-filter: blur(18px);
-    min-height: 66px;
+    min-height: var(--mobile-nav-height);
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
 

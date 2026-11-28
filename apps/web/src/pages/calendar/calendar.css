@@ -771,6 +771,15 @@
   padding: 5px;
 }
 
+.oc-week-all-day-more {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  min-height: 28px;
+  padding: 0 3px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .oc-week__all-day .oc-event__copy > small {
   display: none;
 }
@@ -998,6 +1007,30 @@
   position: relative;
 }
 
+.oc-agenda-index {
+  align-items: center;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--secondary);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 6px 12px;
+  padding: 8px 0;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.oc-agenda-index > span:first-child {
+  font-weight: 600;
+}
+
+.oc-agenda-day-count {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
 .oc-agenda-day {
   border-bottom: 1px solid var(--border);
   display: grid;
@@ -1012,6 +1045,10 @@
   padding: 3px 18px 0 5px;
   position: sticky;
   top: 0;
+}
+
+.oc-agenda-day > header > button:first-child {
+  scroll-margin-top: 58px;
 }
 
 .oc-agenda-day > header button:first-child {
@@ -1031,7 +1068,7 @@
   margin-top: 2px;
 }
 
-.oc-agenda-day > header button:last-child {
+.oc-agenda-day > header .oc-agenda-add {
   color: var(--muted);
   font-size: 0.8125rem;
   justify-self: start;
@@ -1367,8 +1404,12 @@
   }
 
   .oc-month-day {
+    align-content: start;
     cursor: pointer;
-    padding: 4px 3px;
+    display: grid;
+    grid-template-rows: 26px minmax(16px, auto);
+    justify-items: start;
+    padding: 3px 3px 2px;
   }
 
   .oc-day-number {
@@ -1390,13 +1431,12 @@
     border-radius: 4px;
     color: var(--text);
     display: block;
-    font-size: 0.6875rem;
-    line-height: 1.3;
-    min-width: 14px;
-    padding: 0 3px;
-    position: absolute;
-    right: 3px;
-    bottom: 3px;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    margin-inline-start: 4px;
+    min-width: 15px;
+    padding: 0 4px;
     text-align: center;
   }
 
@@ -1445,8 +1485,18 @@
   }
 
   .oc-week__header .oc-week-day-count {
-    line-height: 1.2;
-    min-height: 1.2em;
+    background: var(--surface-active);
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 0.75rem;
+    line-height: 1.25;
+    min-height: 1.25em;
+    min-width: 15px;
+    padding-inline: 4px;
+  }
+
+  .oc-week__header .oc-week-day-count:empty {
+    background: transparent;
   }
 
   .oc-week__all-day,
@@ -1473,7 +1523,7 @@
     position: static;
   }
 
-  .oc-agenda-day > header button:last-child {
+  .oc-agenda-day > header .oc-agenda-add {
     opacity: 1;
   }
 

@@ -196,6 +196,8 @@ export function WeekView({
             const allDayEntries = (entries.get(dateKey) ?? []).filter(
               (entry) => entry.isAllDay,
             );
+            const visibleAllDay = allDayEntries.slice(0, 2);
+            const moreAllDay = allDayEntries.length - visibleAllDay.length;
             return (
               <div
                 key={dateKey}
@@ -213,7 +215,7 @@ export function WeekView({
                   if (entry) onMoveEntry(entry, dateKey, null);
                 }}
               >
-                {allDayEntries.map((entry) => (
+                {visibleAllDay.map((entry) => (
                   <CalendarEvent
                     key={entry.item.id}
                     entry={entry}
@@ -229,6 +231,21 @@ export function WeekView({
                     onOpen={() => onOpenEntry(entry)}
                   />
                 ))}
+                {moreAllDay ? (
+                  <button
+                    type="button"
+                    className="oc-week-all-day-more"
+                    aria-label={`View ${allDayEntries.length} all-day items on ${format(date, "EEEE d MMMM")}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSelectDate(dateKey);
+                      dayListRef.current?.focus();
+                      setTimeJump({ dateKey, time: "All day" });
+                    }}
+                  >
+                    +{moreAllDay} more
+                  </button>
+                ) : null}
               </div>
             );
           })}

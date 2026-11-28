@@ -125,6 +125,8 @@ type Action =
   | { type: "deleteItem"; id: string; confirmation: string }
   | {
       type: "addTodo";
+      createdId?: string;
+      onCreated?: ((id: string) => void) | undefined;
       name: string;
       dueAt?: string | null;
       dueDateLocal?: string | null;
@@ -139,6 +141,8 @@ type Action =
     }
   | {
       type: "addWork";
+      createdId?: string;
+      onCreated?: ((id: string) => void) | undefined;
       name: string;
       classification: Classification;
       dueAt?: string | null;
@@ -757,7 +761,7 @@ function baseReducer(state: State, action: Action): State {
         ? (action.recurrenceRule ?? null)
         : null;
     const todo: OrganatoItem = {
-      id: crypto.randomUUID(),
+      id: action.createdId ?? crypto.randomUUID(),
       version: 1,
       kind: isTodo ? "todo" : "work",
       classification: isTodo ? "unclassified" : action.classification,
@@ -824,7 +828,7 @@ function baseReducer(state: State, action: Action): State {
     return persist({
       ...state,
       items: [todo, ...state.items],
-      toast: isTodo ? "To-do created" : "Work item created",
+      toast: isTodo ? "To-do created" : "Assignment created",
       undo: null,
     });
   }
@@ -1266,6 +1270,16 @@ export function OrganatoProvider({ children }: { children: ReactNode }) {
       const undoState = currentState.undo;
       const optimistic =
         demoMode || !["addTodo", "addWork", "deleteItem"].includes(action.type);
+      if (
+        demoMode &&
+        (action.type === "addTodo" || action.type === "addWork") &&
+        !isOffline()
+      ) {
+        const createdId = crypto.randomUUID();
+        baseDispatch({ ...action, createdId });
+        action.onCreated?.(createdId);
+        return;
+      }
       if (optimistic) baseDispatch(action);
       if (!demoMode && action.type === "select" && action.id) {
         void loadItemDetails(action.id).catch(() =>
@@ -1489,6 +1503,7 @@ export function OrganatoProvider({ children }: { children: ReactNode }) {
               type: "toast",
               message: isTodo ? "To-do created" : "Assignment created",
             });
+            action.onCreated?.(result.item.id);
             return;
           }
           // Settings PATCHes are debounced in dispatch above; this path only

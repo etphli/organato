@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { itemDeadline } from "@organato/domain/core";
+import { itemDeadline, localDateKey } from "@organato/domain/core";
 import { PageHeader } from "../components/PageHeader";
 import { deadlineDateTime } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
@@ -72,31 +72,13 @@ export default function CalendarPage() {
   const [todayJump, setTodayJump] = useState(0);
   const [searchReset, resetDaySearch] = useState(0);
   const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
-  const [recentTodo, setRecentTodo] = useState<{
-    dateKey: string;
-    dueAt: string | null;
-  } | null>(null);
+  const [recentTodoId, setRecentTodoId] = useState<string | null>(null);
   const [pendingMove, setPendingMove] = useState<{
     entry: CalendarEntry;
     patch: ReturnType<typeof rescheduleEntry>;
   } | null>(null);
   const now = usePlannerClock();
   const todayDateKey = todayKey(settings.timezone, now);
-  const filters = preferences.filters;
-  const recentTodoStatus =
-    recentTodo &&
-    (recentTodo.dueAt
-      ? Date.parse(recentTodo.dueAt) < now.getTime()
-      : recentTodo.dateKey < todayDateKey)
-      ? "overdue"
-      : "active";
-  const newTodoHidden =
-    recentTodo?.dateKey === preferences.selectedDateKey &&
-    (filters.type === "assignment" ||
-      filters.subjectIds.length > 0 ||
-      filters.priorities.length > 0 ||
-      (filters.statuses.length > 0 &&
-        !filters.statuses.includes(recentTodoStatus)));
   const entries = useMemo(
     () =>
       buildCalendarEntries(
@@ -108,6 +90,17 @@ export default function CalendarPage() {
       ),
     [items, now, preferences.filters, settings, subjectsById],
   );
+  const recentTodo = items.find(
+    (item) => item.id === recentTodoId && !item.archivedAt,
+  );
+  const recentTodoDeadline = recentTodo
+    ? itemDeadline(recentTodo, settings.timezone)
+    : null;
+  const newTodoHidden =
+    recentTodoDeadline &&
+    localDateKey(recentTodoDeadline, settings.timezone) ===
+      preferences.selectedDateKey &&
+    !entries.some((entry) => entry.item.id === recentTodoId);
   const groupedEntries = useMemo(() => entriesByDate(entries), [entries]);
   const visibleSubjects = useMemo(() => {
     const entrySubjectIds = new Set(
@@ -339,15 +332,18 @@ export default function CalendarPage() {
           timeFormat={settings.timeFormat}
           onCancel={() => setQuickCreate(null)}
           onSave={({ name, dateKey, time }) => {
-            resetDaySearch((version) => version + 1);
             const dueAt = time
               ? localDateTimeToIso(dateKey, time, settings.timezone)
               : null;
-            setRecentTodo({ dateKey, dueAt });
+            const onCreated = (id: string) => {
+              setRecentTodoId(id);
+              resetDaySearch((version) => version + 1);
+            };
             dispatch(
               time
                 ? {
                     type: "addTodo",
+                    onCreated,
                     name,
                     dueAt,
                     dueDateLocal: null,
@@ -355,6 +351,7 @@ export default function CalendarPage() {
                   }
                 : {
                     type: "addTodo",
+                    onCreated,
                     name,
                     dueAt: null,
                     dueDateLocal: dateKey,
