@@ -102,6 +102,7 @@ export function WeekView({
   const selectedEntries = entries.get(selectedDateKey) ?? [];
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const positionedDate = useRef<string | null>(null);
   const firstScheduledMinute = selectedEntries.find(
     (entry) => entry.startMinutes !== null,
   )?.startMinutes;
@@ -111,7 +112,13 @@ export function WeekView({
       : (firstScheduledMinute ?? 8.5 * 60);
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (!scroll || focusMinute == null) return;
+    if (
+      !scroll ||
+      focusMinute == null ||
+      positionedDate.current === selectedDateKey
+    )
+      return;
+    positionedDate.current = selectedDateKey;
     const ratio = (focusMinute - startHour * 60 - 90) / visibleMinutes;
     scroll.scrollTop = Math.max(0, ratio * scroll.scrollHeight);
   }, [selectedDateKey, focusMinute]);

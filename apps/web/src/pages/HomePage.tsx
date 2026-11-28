@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
   createItemComparator,
@@ -83,7 +83,7 @@ function WorkloadOverview({ today }: { today: Date }) {
       <header>
         <div>
           <h2>Upcoming workload</h2>
-          <p>Estimated time for the next {visible.length} days</p>
+          <p>Time estimates use defaults where no estimate is set.</p>
         </div>
         <Link to="/calendar">Open calendar</Link>
       </header>
@@ -97,7 +97,7 @@ function WorkloadOverview({ today }: { today: Date }) {
             <span
               className={minutes > 240 ? "planner-workload-busy" : undefined}
             >
-              {minutes ? formatEstimate(minutes) : "Free"}
+              {minutes ? formatEstimate(minutes) : "Nothing due"}
               {settings.showWorkloadStrip && count ? (
                 <small> · {count} due</small>
               ) : null}
@@ -192,33 +192,40 @@ function attentionItems(
 function DeadlineList({
   deadlines,
   title,
-  previewSize = 2,
+  previewSize,
+  reviewLink,
   highlight = false,
+  showHeading = true,
 }: {
   deadlines: ReturnType<typeof attentionItems>["overdue"];
   title: string;
   previewSize?: number;
+  reviewLink?: string;
   highlight?: boolean;
+  showHeading?: boolean;
 }) {
   const { subjectsById } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
-  const [expanded, setExpanded] = useState(false);
   const headingId = useId();
   const listId = useId();
-  const visible = expanded ? deadlines : deadlines.slice(0, previewSize);
+  const visible =
+    previewSize === undefined ? deadlines : deadlines.slice(0, previewSize);
   return (
     <section
       className={`home-deadlines${highlight ? " home-deadlines--featured" : ""}`}
-      aria-labelledby={headingId}
+      aria-labelledby={showHeading ? headingId : undefined}
+      aria-label={showHeading ? undefined : title}
     >
-      <header>
-        <h2 id={headingId}>{title}</h2>
-        {deadlines.length > 0 ? (
-          <span className={title === "Overdue" ? "danger-text" : undefined}>
-            {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
-          </span>
-        ) : null}
-      </header>
+      {showHeading ? (
+        <header>
+          <h2 id={headingId}>{title}</h2>
+          {deadlines.length > 0 ? (
+            <span className={title === "Overdue" ? "danger-text" : undefined}>
+              {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
+            </span>
+          ) : null}
+        </header>
+      ) : null}
       {visible.length > 0 ? (
         <ul id={listId}>
           {visible.map(({ item, label, overdue }) => (
@@ -249,18 +256,13 @@ function DeadlineList({
       ) : (
         <p className="home-empty-state">No overdue work.</p>
       )}
-      {deadlines.length > previewSize ? (
-        <button
-          type="button"
-          className="text-button"
-          aria-controls={listId}
-          aria-expanded={expanded}
-          onClick={() => setExpanded((current) => !current)}
-        >
-          {expanded
-            ? "Show fewer"
-            : `Show ${deadlines.length - previewSize} more${title === "Overdue" ? " overdue" : ""}`}
-        </button>
+      {reviewLink &&
+      previewSize !== undefined &&
+      deadlines.length > previewSize ? (
+        <Link to={reviewLink} className="text-button">
+          Review {deadlines.length}{" "}
+          {title === "Overdue" ? "overdue items" : "items due today"}
+        </Link>
       ) : null}
     </section>
   );
@@ -616,6 +618,15 @@ function UpcomingList({
 export default function HomePage() {
   const { items, settings } = useOrganatoData();
   const today = usePlannerClock();
+  const [searchParams] = useSearchParams();
+  const queue = searchParams.get("deadlines");
+  const isQueue = queue === "today" || queue === "overdue";
+  useEffect(() => {
+    if (isQueue)
+      document
+        .querySelector(".home-deadline-queue")
+        ?.scrollIntoView({ block: "start" });
+  }, [isQueue, queue]);
   const deadlines = useMemo(
     () =>
       attentionItems(items, today, {
@@ -644,6 +655,28 @@ export default function HomePage() {
     month: "long",
     timeZone: settings.timezone,
   });
+  if (isQueue) {
+    const title = queue === "today" ? "Due today" : "Overdue";
+    const list = queue === "today" ? deadlines.dueToday : deadlines.overdue;
+    return (
+      <div className="page home-page home-deadline-queue">
+        <PageHeader
+          title={title}
+          meta={`${list.length} ${list.length === 1 ? "item" : "items"}`}
+        />
+        <Link to="/" className="text-button">
+          Back to Home
+        </Link>
+        {list.length > 0 ? (
+          <DeadlineList title={title} deadlines={list} showHeading={false} />
+        ) : (
+          <p className="home-empty-state">
+            No {queue === "today" ? "items due today" : "overdue items"}.
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="page home-page">
       <PageHeader title="Home" meta={dateLabel} />
@@ -666,6 +699,8 @@ export default function HomePage() {
                 <DeadlineList
                   title="Due today"
                   deadlines={deadlines.dueToday}
+                  previewSize={3}
+                  reviewLink="/?deadlines=today"
                   highlight
                 />
               ) : null}
@@ -673,7 +708,8 @@ export default function HomePage() {
                 <DeadlineList
                   title="Overdue"
                   deadlines={deadlines.overdue}
-                  previewSize={deadlines.dueToday.length ? 1 : 2}
+                  previewSize={3}
+                  reviewLink="/?deadlines=overdue"
                 />
               ) : null}
             </div>

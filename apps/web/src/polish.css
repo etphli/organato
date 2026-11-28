@@ -911,6 +911,16 @@ textarea::placeholder {
 
 .home-deadlines > .text-button {
   margin: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-deadline-queue > .text-button {
+  margin-bottom: 12px;
+}
+
+.home-deadline-queue > .home-deadlines {
+  border-top: 1px solid var(--border);
 }
 
 /* A short date column keeps the title and subject aligned from day to day. */
@@ -3110,4 +3120,11 @@ textarea::placeholder {
   font-size: 0.8125rem;
   font-weight: 650;
   margin: 15px 0 4px;
+}
+
+.work-page > .list-pagination {
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }

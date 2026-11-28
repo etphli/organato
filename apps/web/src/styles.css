@@ -1365,10 +1365,6 @@ kbd {
   min-height: 51px;
 }
 
-.todo-record.completed {
-  opacity: 0.55;
-}
-
 .todo-check {
   align-items: center;
   background: transparent;
@@ -1989,25 +1985,46 @@ kbd {
   padding: 0 13px 0 18px;
 }
 
+.inspector-item-kind {
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+
 .inspector-title {
   align-items: center;
   display: flex;
   flex: 1;
   gap: 9px;
+  margin: 2px 0 10px;
   min-width: 0;
 }
 
 .inspector-title textarea {
   background: transparent;
   border: 0;
-  font-size: 1.125rem;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 1.5rem;
   font-weight: 620;
+  line-height: 1.2;
   min-width: 0;
   field-sizing: content;
   min-height: 2.25em;
   padding: 6px 0;
   resize: none;
   width: 100%;
+}
+
+.inspector-rename {
+  align-items: center;
+  color: var(--secondary);
+  display: flex;
+  flex: 0 0 36px;
+  justify-content: center;
+  min-height: 36px;
+}
+
+.inspector-title textarea:is(:hover, :focus) {
+  background: var(--surface-hover);
 }
 
 .inspector-scroll {
@@ -2394,6 +2411,16 @@ details.inspector-section > summary::marker {
 .source-comparison button {
   border: 1px solid var(--border-strong);
   min-height: 44px;
+}
+
+.inspector-deadline-comparison > p {
+  margin: 0 0 6px;
+}
+
+.inspector-deadline-comparison > details summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  padding: 8px 0 0;
 }
 
 .activity > div {

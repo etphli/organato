@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { itemDeadline } from "@organato/domain/core";
 import { PageHeader } from "../components/PageHeader";
+import { deadlineDateTime } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { AgendaView } from "./calendar/AgendaView";
@@ -11,7 +13,10 @@ import {
   MobileCalendarViewMenu,
 } from "./calendar/CalendarControls";
 import { MonthView } from "./calendar/MonthView";
-import { CalendarQuickCreate } from "./calendar/QuickCreate";
+import {
+  CalendarQuickCreate,
+  CalendarRescheduleDialog,
+} from "./calendar/QuickCreate";
 import { WeekView } from "./calendar/WeekView";
 import {
   buildCalendarEntries,
@@ -66,6 +71,10 @@ export default function CalendarPage() {
   );
   const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
   const [newTodoHidden, setNewTodoHidden] = useState(false);
+  const [pendingMove, setPendingMove] = useState<{
+    entry: CalendarEntry;
+    patch: ReturnType<typeof rescheduleEntry>;
+  } | null>(null);
   const now = usePlannerClock();
   const todayDateKey = todayKey(settings.timezone, now);
   const entries = useMemo(
@@ -155,11 +164,12 @@ export default function CalendarPage() {
   );
   const moveEntry = useCallback(
     (entry: CalendarEntry, dateKey: string, minutes = entry.startMinutes) => {
-      dispatch({
-        type: "patchItem",
-        id: entry.item.id,
-        patch: rescheduleEntry(entry, dateKey, settings.timezone, minutes),
-      });
+      const patch = rescheduleEntry(entry, dateKey, settings.timezone, minutes);
+      if (entry.item.sourceType === "canvas") {
+        setPendingMove({ entry, patch });
+      } else {
+        dispatch({ type: "patchItem", id: entry.item.id, patch });
+      }
     },
     [dispatch, settings.timezone],
   );
@@ -269,6 +279,33 @@ export default function CalendarPage() {
       </section>
       {preferences.view === "month" ? (
         <CalendarLegend subjects={visibleSubjects} />
+      ) : null}
+      {pendingMove ? (
+        <CalendarRescheduleDialog
+          title={pendingMove.entry.item.displayName}
+          currentDeadline={deadlineDateTime(
+            itemDeadline(pendingMove.entry.item, settings.timezone),
+            settings,
+            pendingMove.entry.item.dueHasExplicitTime,
+          )}
+          nextDeadline={deadlineDateTime(
+            itemDeadline(
+              { ...pendingMove.entry.item, ...pendingMove.patch },
+              settings.timezone,
+            ),
+            settings,
+            pendingMove.patch.dueHasExplicitTime,
+          )}
+          onCancel={() => setPendingMove(null)}
+          onConfirm={() => {
+            dispatch({
+              type: "patchItem",
+              id: pendingMove.entry.item.id,
+              patch: pendingMove.patch,
+            });
+            setPendingMove(null);
+          }}
+        />
       ) : null}
       {quickCreate ? (
         <CalendarQuickCreate

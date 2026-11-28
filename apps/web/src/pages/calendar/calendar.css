@@ -1546,3 +1546,37 @@
     overflow: visible;
   }
 }
+
+.oc-reschedule > p,
+.oc-reschedule > dl {
+  margin: 10px 0;
+}
+
+.oc-reschedule > dl {
+  column-gap: 12px;
+  display: grid;
+  font-size: 0.875rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  row-gap: 7px;
+}
+
+.oc-reschedule dt {
+  color: var(--secondary);
+}
+
+.oc-reschedule dd {
+  margin: 0;
+}
+
+.oc-reschedule > p:last-of-type {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 760px) {
+  body:has(.oc-quick-create-backdrop) .toast {
+    bottom: auto;
+    top: 68px;
+    z-index: calc(var(--z-popover) - 1);
+  }
+}

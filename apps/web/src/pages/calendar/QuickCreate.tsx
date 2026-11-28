@@ -160,3 +160,69 @@ export function CalendarQuickCreate({
     </div>
   );
 }
+
+export function CalendarRescheduleDialog({
+  title,
+  currentDeadline,
+  nextDeadline,
+  onCancel,
+  onConfirm,
+}: {
+  title: string;
+  currentDeadline: string;
+  nextDeadline: string;
+  onCancel(): void;
+  onConfirm(): void;
+}) {
+  const dialogRef = useRef<HTMLElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useDialogFocus(true, dialogRef, cancelRef, title);
+
+  return (
+    <div
+      className="oc-quick-create-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.currentTarget === event.target) onCancel();
+      }}
+    >
+      <section
+        ref={dialogRef}
+        className="oc-quick-create oc-reschedule"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="oc-reschedule-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
+      >
+        <header>
+          <h2 id="oc-reschedule-title">Change planner deadline</h2>
+        </header>
+        <p>{title}</p>
+        <dl>
+          <dt>Current deadline</dt>
+          <dd>{currentDeadline}</dd>
+          <dt>New deadline</dt>
+          <dd>{nextDeadline}</dd>
+        </dl>
+        <p>Organato keeps this deadline when Canvas syncs.</p>
+        <footer>
+          <button ref={cancelRef} type="button" onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            className="oc-quick-create__submit"
+            type="button"
+            onClick={onConfirm}
+          >
+            Change deadline
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}

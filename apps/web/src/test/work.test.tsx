@@ -107,7 +107,7 @@ describe("Assignment controls", () => {
     const count = seedItems.filter(
       (item) => item.kind === "work" && !item.archivedAt,
     ).length;
-    expect(screen.getByText(`${count} items`)).toBeInTheDocument();
+    expect(screen.getByText(`${count} assignments`)).toBeInTheDocument();
     expect(screen.getByText("Poetry analysis checkpoint")).toBeInTheDocument();
     expect(screen.getByText("Scene rehearsal")).toBeInTheDocument();
 

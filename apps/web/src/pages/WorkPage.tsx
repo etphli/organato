@@ -216,6 +216,8 @@ function matchesSavedAssignment(
       );
     case "this_week":
       return (
+        (Boolean(filters.statuses?.length) ||
+          (status !== "submitted" && status !== "completed")) &&
         deadline !== null &&
         deadline.getTime() >= now.getTime() &&
         deadline.getTime() <= now.getTime() + 7 * 86_400_000
@@ -712,9 +714,13 @@ export default function WorkPage() {
       <PageHeader
         title="Assignments"
         meta={
-          showCompleted && completedCount
-            ? `${activeCount} active · ${completedCount} completed`
-            : `${activeCount} active`
+          activeView === "all"
+            ? `${assignments.length} ${assignments.length === 1 ? "assignment" : "assignments"}`
+            : activeSavedView
+              ? ""
+              : showCompleted && completedCount
+                ? `${activeCount} active · ${completedCount} completed`
+                : `${activeCount} active`
         }
         actions={
           <CreateWorkControl
@@ -1060,7 +1066,7 @@ export default function WorkPage() {
             Next
           </button>
         </nav>
-      ) : activeFilterCount || (filteredRowCount && activeView !== "active") ? (
+      ) : activeFilterCount || (filteredRowCount && activeSavedView) ? (
         <p className="item-count" role="status">
           {filteredRowCount} {resultNoun}
         </p>

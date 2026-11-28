@@ -3,6 +3,7 @@ import {
   ExternalLink,
   Link2,
   MoreHorizontal,
+  Pencil,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -551,6 +552,126 @@ export function duePatchFromInputs(
   };
 }
 
+function InspectorDeadline({
+  item,
+  overdue,
+}: {
+  item: OrganatoItem;
+  overdue: boolean;
+}) {
+  const { settings } = useOrganatoWorkspace();
+  const { dispatch } = useOrganatoActions();
+  const dueInput = dueInputValues(item, settings.timezone);
+  const canvasDueChanged =
+    item.sourceType === "canvas" && item.sourceDueAt !== item.dueAt;
+  const fields = (
+    <dl className="property-list">
+      <div className="inspector-due">
+        <dt>Due</dt>
+        <dd>
+          {!canvasDueChanged && overdue ? (
+            <span className="inspector-deadline-status danger-text">
+              {deadlineStatusLabel(item, new Date(), settings)}
+            </span>
+          ) : null}
+          <span className="due-inputs">
+            <OrganatoDatePicker
+              ariaLabel="Due date"
+              value={dueInput.date}
+              onChange={(date) =>
+                dispatch({
+                  type: "patchItem",
+                  id: item.id,
+                  patch: duePatchFromInputs(
+                    date,
+                    dueInput.time,
+                    settings.timezone,
+                  ),
+                })
+              }
+              placeholder="No due date"
+            />
+            {dueInput.date ? (
+              <OrganatoSelect
+                ariaLabel="Due time (optional)"
+                options={dueTimeOptions(dueInput.time, settings.timeFormat)}
+                value={dueInput.time}
+                onChange={(time) =>
+                  dispatch({
+                    type: "patchItem",
+                    id: item.id,
+                    patch: duePatchFromInputs(
+                      dueInput.date,
+                      time,
+                      settings.timezone,
+                    ),
+                  })
+                }
+              />
+            ) : null}
+          </span>
+          {item.sourceType === "canvas" &&
+          item.overrides.some((entry) => entry.fieldName === "due") &&
+          !canvasDueChanged ? (
+            <button
+              className="icon-button"
+              aria-label="Reset due override"
+              onClick={() =>
+                dispatch({
+                  type: "resetOverride",
+                  id: item.id,
+                  fieldName: "due",
+                })
+              }
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+              Use Canvas due date
+            </button>
+          ) : null}
+        </dd>
+      </div>
+    </dl>
+  );
+  if (!canvasDueChanged) return fields;
+
+  const canvasDeadline = item.sourceDueAt ? new Date(item.sourceDueAt) : null;
+  return (
+    <section
+      className="source-comparison inspector-deadline-comparison"
+      aria-label="Deadline comparison"
+    >
+      {overdue ? (
+        <p className="inspector-deadline-status danger-text">Overdue</p>
+      ) : null}
+      <dl>
+        <dt>Planner deadline</dt>
+        <dd>
+          {deadlineDateTime(
+            itemDeadline(item, settings.timezone),
+            settings,
+            item.dueHasExplicitTime,
+          )}
+        </dd>
+        <dt>Canvas deadline</dt>
+        <dd>{deadlineDateTime(canvasDeadline, settings, true)}</dd>
+      </dl>
+      <button
+        type="button"
+        className="text-button"
+        onClick={() =>
+          dispatch({ type: "resetOverride", id: item.id, fieldName: "due" })
+        }
+      >
+        Use Canvas due date
+      </button>
+      <details>
+        <summary>Edit planner deadline</summary>
+        {fields}
+      </details>
+    </section>
+  );
+}
+
 export function Inspector() {
   const { subjects, subjectsById, settings } = useOrganatoWorkspace();
   const { selectedItem } = useOrganatoUi();
@@ -748,7 +869,6 @@ export function Inspector() {
   }, [item?.id]);
   if (!item) return null;
   const status = visibleStatus(item, new Date(), settings.timezone);
-  const dueInput = dueInputValues(item, settings.timezone);
   const sourceSubject = subjects.find(
     (subject) => subject.canvasCourseId === item.canvasCourseId,
   );
@@ -761,19 +881,6 @@ export function Inspector() {
                   fieldName: "name" as const,
                   label: "Canvas name",
                   value: item.sourceName ?? "Untitled",
-                },
-              ]
-            : []),
-          ...(item.sourceDueAt !== item.dueAt
-            ? [
-                {
-                  fieldName: "due" as const,
-                  label: "Canvas due date",
-                  value: deadlineDateTime(
-                    item.sourceDueAt ? new Date(item.sourceDueAt) : null,
-                    settings,
-                    true,
-                  ),
                 },
               ]
             : []),
@@ -815,47 +922,9 @@ export function Inspector() {
         }}
       >
         <header>
-          <div className="inspector-title">
-            <SubjectDot subjectId={item.subjectId} />
-            <textarea
-              key={item.id}
-              ref={nameInputRef}
-              rows={2}
-              value={nameDraft}
-              onChange={(event) =>
-                setNameDraft(event.target.value.replaceAll(/\s*\n\s*/g, " "))
-              }
-              onBlur={(event) => {
-                if (cancellingName.current) {
-                  cancellingName.current = false;
-                  return;
-                }
-                const displayName = event.target.value.trim();
-                if (displayName && displayName !== item.displayName) {
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: { displayName },
-                  });
-                } else if (!displayName) {
-                  setNameDraft(item.displayName);
-                }
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  event.currentTarget.blur();
-                } else if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  cancellingName.current = true;
-                  setNameDraft(item.displayName);
-                  closeButtonRef.current?.focus();
-                }
-              }}
-              aria-label="Item name"
-            />
-          </div>
+          <span className="inspector-item-kind">
+            {item.kind === "todo" ? "To-do" : "Assignment"}
+          </span>
           <div
             className="inspector-header-actions"
             ref={menuRef}
@@ -1033,6 +1102,55 @@ export function Inspector() {
           </form>
         ) : null}
         <div className="inspector-scroll">
+          <div className="inspector-title">
+            <SubjectDot subjectId={item.subjectId} />
+            <textarea
+              key={item.id}
+              ref={nameInputRef}
+              rows={2}
+              value={nameDraft}
+              onChange={(event) =>
+                setNameDraft(event.target.value.replaceAll(/\s*\n\s*/g, " "))
+              }
+              onBlur={(event) => {
+                if (cancellingName.current) {
+                  cancellingName.current = false;
+                  return;
+                }
+                const displayName = event.target.value.trim();
+                if (displayName && displayName !== item.displayName) {
+                  dispatch({
+                    type: "patchItem",
+                    id: item.id,
+                    patch: { displayName },
+                  });
+                } else if (!displayName) {
+                  setNameDraft(item.displayName);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  cancellingName.current = true;
+                  setNameDraft(item.displayName);
+                  closeButtonRef.current?.focus();
+                }
+              }}
+              aria-label="Item name"
+            />
+            <button
+              type="button"
+              className="inspector-rename"
+              aria-label="Edit item name"
+              onClick={() => nameInputRef.current?.focus()}
+            >
+              <Pencil size={15} aria-hidden="true" />
+            </button>
+          </div>
           <OrganatoSelect
             className={`plain-select status-${status}`}
             ariaLabel="Status"
@@ -1053,92 +1171,14 @@ export function Inspector() {
               })
             }
           />
-          <dl className="property-list">
-            <div className="inspector-due">
-              <dt>Due</dt>
-              <dd>
-                {status === "overdue" ? (
-                  <span className="inspector-deadline-status danger-text">
-                    {deadlineStatusLabel(item, new Date(), settings)}
-                  </span>
-                ) : null}
-                <span className="due-inputs">
-                  <OrganatoDatePicker
-                    ariaLabel="Due date"
-                    value={dueInput.date}
-                    onChange={(date) =>
-                      dispatch({
-                        type: "patchItem",
-                        id: item.id,
-                        patch: duePatchFromInputs(
-                          date,
-                          dueInput.time,
-                          settings.timezone,
-                        ),
-                      })
-                    }
-                    placeholder="No due date"
-                  />
-                  {dueInput.date ? (
-                    <OrganatoSelect
-                      ariaLabel="Due time (optional)"
-                      options={dueTimeOptions(
-                        dueInput.time,
-                        settings.timeFormat,
-                      )}
-                      value={dueInput.time}
-                      onChange={(time) =>
-                        dispatch({
-                          type: "patchItem",
-                          id: item.id,
-                          patch: duePatchFromInputs(
-                            dueInput.date,
-                            time,
-                            settings.timezone,
-                          ),
-                        })
-                      }
-                    />
-                  ) : null}
-                </span>
-                {item.sourceType === "canvas" &&
-                item.overrides.some((entry) => entry.fieldName === "due") &&
-                !sourceDifferences.some(
-                  ({ fieldName }) => fieldName === "due",
-                ) ? (
-                  <button
-                    className="icon-button"
-                    aria-label="Reset due override"
-                    onClick={() =>
-                      dispatch({
-                        type: "resetOverride",
-                        id: item.id,
-                        fieldName: "due",
-                      })
-                    }
-                  >
-                    <RotateCcw size={13} aria-hidden="true" />
-                    Use Canvas due date
-                  </button>
-                ) : null}
-              </dd>
-            </div>
-          </dl>
+          <InspectorDeadline
+            key={item.id}
+            item={item}
+            overdue={status === "overdue"}
+          />
           {sourceDifferences.map((difference) => (
             <section className="source-comparison" key={difference.fieldName}>
               <dl>
-                {difference.fieldName === "due" ? (
-                  <>
-                    <dt>Your due date</dt>
-                    <dd>
-                      {deadlineDateTime(
-                        itemDeadline(item, settings.timezone),
-                        settings,
-                        item.dueHasExplicitTime,
-                      )}
-                    </dd>
-                  </>
-                ) : null}
                 <dt>{difference.label}</dt>
                 <dd>{difference.value}</dd>
               </dl>
