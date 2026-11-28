@@ -109,14 +109,15 @@ export function WeekView({
   const currentMinutes = minutesInTimezone(now, timezone);
   const currentTop = ((currentMinutes - startHour * 60) / visibleMinutes) * 100;
   const selectedEntries = entries.get(selectedDateKey) ?? emptyEntries;
-  const weekBands = weekTimeBands.map(({ label, from, to }) => ({
-    label,
-    from,
-    count: visibleEntries.filter(
-      ({ startMinutes }) =>
-        startMinutes !== null && startMinutes >= from && startMinutes < to,
-    ).length,
-  }));
+  const timedMinutes = visibleEntries.flatMap(({ startMinutes }) =>
+    startMinutes === null ? [] : [startMinutes],
+  );
+  const weekBands = weekTimeBands.map(({ label, from, to }) => {
+    const minutes = timedMinutes.filter(
+      (minute) => minute >= from && minute < to,
+    );
+    return { label, count: minutes.length, firstMinute: Math.min(...minutes) };
+  });
   const showTimeBands = weekBands.some(({ count }) => count > 0);
 
   const weekGrid = useRef<HTMLDivElement>(null);
@@ -296,7 +297,7 @@ export function WeekView({
             role="group"
             aria-label="Jump within week timeline"
           >
-            {weekBands.map(({ label, from, count }) => (
+            {weekBands.map(({ label, firstMinute, count }) => (
               <button
                 key={label}
                 type="button"
@@ -304,10 +305,10 @@ export function WeekView({
                 aria-label={`${label}, ${count} scheduled ${count === 1 ? "item" : "items"}`}
                 onClick={() => {
                   const timeline = scrollRef.current;
-                  if (!timeline) return;
+                  if (!timeline || !count) return;
+                  const top = Math.max(0, firstMinute - startHour * 60 - 35);
                   timeline.scrollTop =
-                    ((from - startHour * 60) / visibleMinutes) *
-                    timeline.scrollHeight;
+                    (top / visibleMinutes) * timeline.scrollHeight;
                   timeline.focus({ preventScroll: true });
                 }}
               >

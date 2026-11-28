@@ -8,7 +8,6 @@ import {
   isSameMonth,
   startOfMonth,
   startOfWeek,
-  subMonths,
 } from "date-fns";
 import {
   CalendarDays,
@@ -216,6 +215,7 @@ function nextEnabledIndex(
 
 export function OrganatoSelect({
   ariaLabel,
+  autoFocus = false,
   className = "",
   disabled = false,
   options,
@@ -225,6 +225,7 @@ export function OrganatoSelect({
   onChange,
 }: {
   ariaLabel: string;
+  autoFocus?: boolean;
   className?: string;
   disabled?: boolean;
   options: OrganatoSelectOption[];
@@ -328,6 +329,7 @@ export function OrganatoSelect({
     <span className="organato-select">
       <button
         ref={triggerRef}
+        autoFocus={autoFocus}
         type="button"
         className={`organato-select__trigger ${className}`.trim()}
         aria-expanded={open}
@@ -434,10 +436,11 @@ export function OrganatoActionMenu({
     [items.length],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    itemRefs.current[highlightedIndex]?.focus();
-  }, [highlightedIndex, open]);
+  const menuReady = open && position !== null;
+  useLayoutEffect(() => {
+    if (!menuReady) return;
+    itemRefs.current[highlightedIndex]?.focus({ preventScroll: true });
+  }, [highlightedIndex, menuReady]);
 
   return (
     <span className="organato-action-menu">
@@ -506,8 +509,7 @@ export function OrganatoActionMenu({
                       setHighlightedIndex(
                         event.key === "Home" ? 0 : items.length - 1,
                       );
-                    } else if (event.key === "Escape") {
-                      event.preventDefault();
+                    } else if (event.key === "Tab") {
                       close();
                     } else if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
@@ -567,14 +569,11 @@ export function OrganatoDatePicker({
 }) {
   const selectedDate = parseDateKey(value);
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(
-    () =>
-      selectedDate ??
-      new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12),
+  const [activeDate, setActiveDate] = useState(
+    () => selectedDate ?? new Date(),
   );
-  const [activeDateKey, setActiveDateKey] = useState(() =>
-    format(selectedDate ?? new Date(), "yyyy-MM-dd"),
-  );
+  const month = startOfMonth(activeDate);
+  const activeDateKey = format(activeDate, "yyyy-MM-dd");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const dateButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -590,9 +589,7 @@ export function OrganatoDatePicker({
   });
 
   const openPicker = () => {
-    const nextDate = selectedDate ?? new Date();
-    setMonth(new Date(nextDate.getFullYear(), nextDate.getMonth(), 1, 12));
-    setActiveDateKey(format(nextDate, "yyyy-MM-dd"));
+    setActiveDate(selectedDate ?? new Date());
     setOpen(true);
   };
 
@@ -611,20 +608,16 @@ export function OrganatoDatePicker({
 
   const pickerReady = open && position !== null;
   useLayoutEffect(() => {
-    if (!pickerReady) return;
+    if (
+      !pickerReady ||
+      menuRef.current?.querySelector("header")?.contains(document.activeElement)
+    )
+      return;
     dateButtonRefs.current[activeDateKey]?.focus({ preventScroll: true });
-  }, [activeDateKey, month, pickerReady]);
+  }, [activeDateKey, pickerReady]);
 
-  const moveActiveDate = (dateKey: string, amount: number) => {
-    const current = parseDateKey(dateKey) ?? new Date();
-    const next = new Date(current);
-    next.setDate(next.getDate() + amount);
-    const nextKey = format(next, "yyyy-MM-dd");
-    setActiveDateKey(nextKey);
-    if (!isSameMonth(next, month)) {
-      setMonth(new Date(next.getFullYear(), next.getMonth(), 1, 12));
-    }
-  };
+  const moveMonth = (amount: number) =>
+    setActiveDate((date) => addMonths(date, amount));
 
   return (
     <span className="organato-date-picker">
@@ -694,7 +687,7 @@ export function OrganatoDatePicker({
                 <button
                   type="button"
                   aria-label="Previous month"
-                  onClick={() => setMonth((current) => subMonths(current, 1))}
+                  onClick={() => moveMonth(-1)}
                 >
                   <ChevronLeft size={16} aria-hidden="true" />
                 </button>
@@ -702,7 +695,7 @@ export function OrganatoDatePicker({
                 <button
                   type="button"
                   aria-label="Next month"
-                  onClick={() => setMonth((current) => addMonths(current, 1))}
+                  onClick={() => moveMonth(1)}
                 >
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
@@ -732,7 +725,6 @@ export function OrganatoDatePicker({
                       aria-label={format(date, "EEEE d MMMM yyyy")}
                       aria-selected={selected}
                       tabIndex={dateKey === activeDateKey ? 0 : -1}
-                      onFocus={() => setActiveDateKey(dateKey)}
                       onKeyDown={(event) => {
                         const offsets: Record<string, number> = {
                           ArrowLeft: -1,
@@ -743,7 +735,7 @@ export function OrganatoDatePicker({
                         const offset = offsets[event.key];
                         if (offset !== undefined) {
                           event.preventDefault();
-                          moveActiveDate(dateKey, offset);
+                          setActiveDate(addDays(date, offset));
                         } else if (
                           event.key === "Home" ||
                           event.key === "End"
@@ -751,33 +743,18 @@ export function OrganatoDatePicker({
                           event.preventDefault();
                           const dayIndex =
                             (date.getDay() - firstDayOfWeek + 7) % 7;
-                          const target = new Date(date);
-                          target.setDate(
-                            date.getDate() -
-                              dayIndex +
-                              (event.key === "End" ? 6 : 0),
+                          setActiveDate(
+                            addDays(
+                              date,
+                              (event.key === "End" ? 6 : 0) - dayIndex,
+                            ),
                           );
-                          const targetKey = format(target, "yyyy-MM-dd");
-                          setActiveDateKey(targetKey);
                         } else if (
                           event.key === "PageUp" ||
                           event.key === "PageDown"
                         ) {
                           event.preventDefault();
-                          const target =
-                            event.key === "PageUp"
-                              ? subMonths(date, 1)
-                              : addMonths(date, 1);
-                          const targetKey = format(target, "yyyy-MM-dd");
-                          setMonth(
-                            new Date(
-                              target.getFullYear(),
-                              target.getMonth(),
-                              1,
-                              12,
-                            ),
-                          );
-                          setActiveDateKey(targetKey);
+                          moveMonth(event.key === "PageUp" ? -1 : 1);
                         } else if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
                           onChange(dateKey);
@@ -786,7 +763,6 @@ export function OrganatoDatePicker({
                       }}
                       onClick={(event) => {
                         event.stopPropagation();
-                        setActiveDateKey(dateKey);
                         onChange(dateKey);
                         close();
                       }}
@@ -801,7 +777,6 @@ export function OrganatoDatePicker({
                   type="button"
                   onClick={() => {
                     onChange(todayKey);
-                    setMonth(new Date());
                     close();
                   }}
                 >
@@ -880,8 +855,8 @@ export function OrganatoTimeField({
   allowAllDay?: boolean;
   onChange(value: string): void;
 }) {
-  const [manual, setManual] = useState(false);
-  if (manual && !disabled) {
+  const [mode, setMode] = useState<"initial" | "manual" | "options">("initial");
+  if (mode === "manual" && !disabled) {
     return (
       <span className="organato-manual-time">
         <input
@@ -896,7 +871,7 @@ export function OrganatoTimeField({
         <button
           type="button"
           className="text-button"
-          onClick={() => setManual(false)}
+          onClick={() => setMode("options")}
         >
           Time options
         </button>
@@ -908,6 +883,7 @@ export function OrganatoTimeField({
   return (
     <OrganatoSelect
       ariaLabel={ariaLabel}
+      autoFocus={mode === "options"}
       disabled={Boolean(disabled)}
       initialOption="manual"
       options={[
@@ -916,7 +892,7 @@ export function OrganatoTimeField({
       ]}
       value={value}
       onChange={(next) => {
-        if (next === "manual") setManual(true);
+        if (next === "manual") setMode("manual");
         else onChange(next);
       }}
     />

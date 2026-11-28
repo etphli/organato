@@ -105,6 +105,7 @@ export function CalendarQuickCreate({
               <OrganatoDatePicker
                 firstDayOfWeek={firstDayOfWeek}
                 ariaLabel="Date"
+                clearable={false}
                 value={date}
                 onChange={setDate}
               />

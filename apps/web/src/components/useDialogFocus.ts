@@ -51,14 +51,13 @@ export function useDialogFocus(
     const fallback = previousFocus?.closest<HTMLElement>(
       'section[tabindex="-1"]',
     );
-    const list = previousFocus?.closest<HTMLElement>("[data-dialog-list]");
+    const list =
+      previousFocus?.closest<HTMLElement>("[data-dialog-list]") ?? fallback;
     const itemId = previousFocus?.dataset.dialogItem;
     const listTargets =
-      previousFocus?.hasAttribute("data-dialog-return-target") && fallback
+      previousFocus?.hasAttribute("data-dialog-return-target") && list
         ? Array.from(
-            fallback.querySelectorAll<HTMLElement>(
-              "[data-dialog-return-target]",
-            ),
+            list.querySelectorAll<HTMLElement>("[data-dialog-return-target]"),
           )
         : [];
     const openerIndex = previousFocus ? listTargets.indexOf(previousFocus) : -1;
@@ -125,8 +124,13 @@ export function useDialogFocus(
           "[data-dialog-list-fallback]",
         );
         const returnTarget = movedItem ?? adjacent ?? listFallback;
-        if (returnTarget) returnTarget.focus();
-        else if (fallback?.isConnected) {
+        if (returnTarget) {
+          returnTarget.focus();
+          requestAnimationFrame(() => {
+            if (document.activeElement === returnTarget)
+              returnTarget.scrollIntoView?.({ block: "nearest" });
+          });
+        } else if (fallback?.isConnected) {
           fallback.focus({ preventScroll: true });
           fallback.scrollIntoView?.({ block: "start" });
         } else if (background) document.getElementById("main-content")?.focus();

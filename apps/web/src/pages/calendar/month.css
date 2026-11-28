@@ -3,6 +3,10 @@
   position: relative;
 }
 
+.oc-month-day-jump {
+  display: none;
+}
+
 .oc-month__weekdays,
 .oc-month__grid {
   display: grid;
@@ -206,6 +210,16 @@
   .oc-month {
     min-height: 0;
     padding-top: 10px;
+  }
+
+  .oc-month-day-jump {
+    align-items: center;
+    color: var(--focus);
+    display: flex;
+    font-size: 0.8125rem;
+    gap: 7px;
+    min-height: 44px;
+    text-align: left;
   }
 
   .oc-month__weekdays span {

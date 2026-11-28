@@ -10,7 +10,7 @@ import {
 
 export const assignmentViewOptions = [
   { value: "active", label: "Active assignments", triggerLabel: "Active" },
-  { value: "due-today", label: "Due today", triggerLabel: "Today" },
+  { value: "due-today", label: "Still due today" },
   { value: "past-due", label: "Overdue assignments", triggerLabel: "Overdue" },
   { value: "all", label: "All assignments", triggerLabel: "All" },
 ];

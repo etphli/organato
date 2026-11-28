@@ -9,6 +9,7 @@ export function SelectedCalendarDay({
   entries,
   timeJump,
   onReturnToWeek,
+  onReturnToMonth,
   searchReset = 0,
   filtersActive,
   rangeHasEntries,
@@ -23,6 +24,7 @@ export function SelectedCalendarDay({
   entries: CalendarEntry[];
   timeJump?: CalendarTimeJump | null;
   onReturnToWeek?(): void;
+  onReturnToMonth?: (() => void) | undefined;
   searchReset?: number;
   filtersActive: boolean;
   rangeHasEntries: boolean;
@@ -69,6 +71,15 @@ export function SelectedCalendarDay({
           Add to-do
         </button>
       </header>
+      {onReturnToMonth ? (
+        <button
+          type="button"
+          className="oc-month-day-jump"
+          onClick={onReturnToMonth}
+        >
+          Back to month
+        </button>
+      ) : null}
       <CalendarDayItems
         key={dateKey}
         entries={entries}

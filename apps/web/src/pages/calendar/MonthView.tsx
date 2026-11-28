@@ -2,10 +2,12 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type DragEvent,
   type KeyboardEvent,
 } from "react";
 import { format } from "date-fns";
+import { ChevronDown } from "lucide-react";
 import { CalendarEvent } from "./CalendarEvent";
 import { SelectedCalendarDay } from "./SelectedCalendarDay";
 import {
@@ -48,6 +50,8 @@ export function MonthView({
   onClearFilters(): void;
 }) {
   const selectedDayRef = useRef<HTMLElement>(null);
+  const dayJump = useRef<HTMLButtonElement>(null);
+  const [jumpedDate, setJumpedDate] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const keyboardDate = useRef<string | null>(null);
   const focusDayAfterSelection = useRef<string | null>(null);
@@ -125,6 +129,25 @@ export function MonthView({
       aria-label={`${format(dateFromKey(anchorKey), "MMMM yyyy")} calendar`}
     >
       <div className="oc-month-overview">
+        {selectedEntries.length ? (
+          <button
+            type="button"
+            ref={dayJump}
+            className="oc-month-day-jump"
+            onClick={() => {
+              setJumpedDate(selectedDateKey);
+              const day = selectedDayRef.current;
+              day?.focus({ preventScroll: true });
+              day?.scrollIntoView({ block: "start" });
+            }}
+            aria-label={`View ${selectedEntries.length} ${selectedEntries.length === 1 ? "item" : "items"} on ${format(dateFromKey(selectedDateKey), "EEEE d MMMM")}`}
+          >
+            {format(dateFromKey(selectedDateKey), "EEE d MMM")} ·{" "}
+            {selectedEntries.length}{" "}
+            {selectedEntries.length === 1 ? "item" : "items"}
+            <ChevronDown size={15} aria-hidden="true" />
+          </button>
+        ) : null}
         <div className="oc-month__weekdays" aria-hidden="true">
           {weekdayLabels(weekStartsOn).map((label) => (
             <span key={label}>{label}</span>
@@ -294,6 +317,16 @@ export function MonthView({
         dragEnabled={dragEnabled}
         searchReset={searchReset}
         ref={selectedDayRef}
+        onReturnToMonth={
+          jumpedDate === selectedDateKey
+            ? () => {
+                const control = dayJump.current;
+                control?.scrollIntoView({ block: "center" });
+                control?.focus({ preventScroll: true });
+                setJumpedDate(null);
+              }
+            : undefined
+        }
         dateKey={selectedDateKey}
         entries={selectedEntries}
         filtersActive={filtersActive}

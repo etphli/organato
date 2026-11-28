@@ -944,6 +944,29 @@
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 360px) {
+  .oc-deadline-shortcut > button {
+    gap: 2px 8px;
+    grid-template-areas:
+      "time arrow"
+      "title arrow";
+    grid-template-columns: minmax(0, 1fr) 15px;
+    padding-block: 4px;
+  }
+
+  .oc-deadline-shortcut > button strong {
+    grid-area: time;
+  }
+
+  .oc-deadline-shortcut > button span {
+    grid-area: title;
+  }
+
+  .oc-deadline-shortcut > button svg {
+    grid-area: arrow;
+  }
+}
+
 .oc-day-search-controls {
   margin-bottom: 8px;
 }

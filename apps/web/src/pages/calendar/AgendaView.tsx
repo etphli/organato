@@ -115,6 +115,23 @@ export function AgendaView({
     0,
   );
 
+  function jumpToDate(dateKey: string) {
+    if (dateKey < todayDateKey && earlierDates.current) {
+      earlierDates.current.open = true;
+    }
+    if (dateKey === selectedDateKey) {
+      requestAnimationFrame(() => {
+        selectedHeading.current?.focus({ preventScroll: true });
+        selectedHeading.current?.scrollIntoView?.({
+          block: "nearest",
+        });
+      });
+      return;
+    }
+    requestedDay.current = dateKey;
+    onSelectDate(dateKey);
+  }
+
   function renderDay([dateKey, dayEntries]: [string, CalendarEntry[]]) {
     const date = dateFromKey(dateKey);
     const isToday = dateKey === todayDateKey;
@@ -215,22 +232,7 @@ export function AgendaView({
                   label: `${format(dateFromKey(key), "EEE d MMM")} · ${entries.length} ${entries.length === 1 ? "item" : "items"}`,
                 }))}
                 value={selectedDateKey}
-                onChange={(dateKey) => {
-                  if (dateKey < todayDateKey && earlierDates.current) {
-                    earlierDates.current.open = true;
-                  }
-                  if (dateKey === selectedDateKey) {
-                    requestAnimationFrame(() => {
-                      selectedHeading.current?.focus({ preventScroll: true });
-                      selectedHeading.current?.scrollIntoView?.({
-                        block: "nearest",
-                      });
-                    });
-                    return;
-                  }
-                  requestedDay.current = dateKey;
-                  onSelectDate(dateKey);
-                }}
+                onChange={jumpToDate}
               />
             </>
           ) : null}
@@ -248,12 +250,8 @@ export function AgendaView({
               className="oc-agenda-earlier-jump"
               type="button"
               onClick={() => {
-                const section = earlierDates.current;
-                if (!section) return;
-                section.open = true;
-                const heading = section.querySelector("summary");
-                heading?.focus({ preventScroll: true });
-                heading?.scrollIntoView({ block: "start" });
+                const recent = earlier.at(-1);
+                if (recent) jumpToDate(recent[0]);
               }}
             >
               Earlier dates

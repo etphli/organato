@@ -164,7 +164,14 @@ export function CalendarFilterMenu({
           {activeCount ? (
             <button
               type="button"
-              onClick={() => onChange(defaultCalendarFilters)}
+              onClick={() => {
+                detailsRef.current
+                  ?.querySelector<HTMLButtonElement>(
+                    ".oc-filter-options button",
+                  )
+                  ?.focus();
+                onChange(defaultCalendarFilters);
+              }}
             >
               Clear filters
             </button>

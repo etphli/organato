@@ -72,6 +72,7 @@ export function useAssignmentColumns(
             <SubjectDot subjectId={row.original.subjectId} />
             <button
               className="work-title"
+              data-dialog-return-target
               id={`assignment-title-${row.original.id}`}
               type="button"
               aria-haspopup="dialog"

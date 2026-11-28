@@ -388,7 +388,7 @@ export default function WorkPage() {
             : activeSavedView
               ? ""
               : activeView === "due-today"
-                ? `${todayCount} due today`
+                ? `${todayCount} still due today`
                 : activeView === "past-due"
                   ? `${overdueCount} overdue`
                   : showCompleted && completedCount

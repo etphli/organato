@@ -37,9 +37,9 @@ export function HomeDeadlineList({
   const fullList = previewSize === undefined;
   const review =
     reviewLink && previewSize !== undefined && deadlines.length > previewSize;
-  const reviewLabel = `See all ${deadlines.length} ${kind === "overdue" ? "overdue items" : "items due today"}`;
+  const reviewLabel = `See all ${deadlines.length} ${kind === "overdue" ? "overdue items" : "items still due today"}`;
   const title =
-    kind === "today" ? "Due today" : kind === "next" ? "Next due" : "Overdue";
+    kind === "today" ? "Today" : kind === "next" ? "Next due" : "Overdue";
   const showExactTime = kind !== "overdue" && !fullList;
   const section = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -108,11 +108,15 @@ export function HomeDeadlineList({
                 to={reviewLink}
                 aria-label={reviewLabel}
               >
-                See all {deadlines.length}
+                {kind === "today"
+                  ? `${deadlines.length} still due`
+                  : `See all ${deadlines.length}`}
               </Link>
             ) : kind !== "next" ? (
               <span className={kind === "overdue" ? "danger-text" : undefined}>
-                {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
+                {kind === "today"
+                  ? `${deadlines.length} still due`
+                  : `${deadlines.length} ${deadlines.length === 1 ? "item" : "items"}`}
               </span>
             ) : null}
           </div>

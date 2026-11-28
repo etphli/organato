@@ -435,7 +435,7 @@ export default function HomePage() {
   if (isQueue) {
     const title =
       queue === "today"
-        ? "Due today"
+        ? "Still due today"
         : queue === "missed-today"
           ? "Missed today"
           : "Overdue";
