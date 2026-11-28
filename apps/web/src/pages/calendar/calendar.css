@@ -271,8 +271,7 @@
 }
 
 .oc-month {
-  min-height: 620px;
-  padding-top: 16px;
+  padding-top: 14px;
   position: relative;
 }
 
@@ -292,7 +291,7 @@
 .oc-month__grid {
   border-bottom: 1px solid var(--border);
   border-left: 1px solid var(--border);
-  grid-auto-rows: minmax(92px, auto);
+  grid-auto-rows: minmax(81px, auto);
 }
 
 /* Week wrappers exist for gridcell row semantics; contents keeps the
@@ -593,13 +592,15 @@
 }
 
 .oc-selected-day > header h2 {
-  font-size: 0.9375rem;
-  font-weight: 650;
+  font-family: ui-serif, "Iowan Old Style", Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 630;
+  line-height: 1.15;
   margin: 0;
 }
 
 .oc-selected-day > header button {
-  color: var(--text);
+  color: var(--focus);
   font-size: 0.8125rem;
   min-height: 44px;
   padding: 0 6px;
@@ -622,7 +623,7 @@
     align-content: start;
     align-items: start;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(230px, 0.3fr);
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 25vw, 335px);
     column-gap: 20px;
   }
 
@@ -644,8 +645,8 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     grid-column: 2;
-    grid-row: 2;
-    padding: 8px 12px 12px;
+    grid-row: 1 / 3;
+    padding: 12px 15px 15px;
   }
 
   .oc-month .oc-selected-day > header {
@@ -892,7 +893,7 @@
     align-items: start;
     column-gap: 18px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(225px, 0.29fr);
+    grid-template-columns: minmax(0, 1fr) clamp(265px, 22vw, 310px);
   }
 
   .oc-week .oc-selected-day {
@@ -1033,9 +1034,10 @@
 
 .oc-agenda-day {
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-control);
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  padding: 16px 0;
+  grid-template-columns: 155px minmax(0, 1fr);
+  padding: 16px 10px;
 }
 
 .oc-agenda-day > header {
@@ -1044,11 +1046,11 @@
   gap: 7px;
   padding: 3px 18px 0 5px;
   position: sticky;
-  top: 0;
+  top: calc(var(--agenda-index-height, 0px) + 8px);
 }
 
 .oc-agenda-day > header > button:first-child {
-  scroll-margin-top: 58px;
+  scroll-margin-top: calc(var(--agenda-index-height, 0px) + 8px);
 }
 
 .oc-agenda-day > header button:first-child {
@@ -1058,13 +1060,15 @@
 }
 
 .oc-agenda-day > header strong {
-  font-size: 0.75rem;
-  font-weight: 560;
+  color: var(--text);
+  font-family: ui-serif, "Iowan Old Style", Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 650;
 }
 
 .oc-agenda-day > header span {
-  color: var(--muted);
-  font-size: 0.63rem;
+  color: var(--secondary);
+  font-size: 0.875rem;
   margin-top: 2px;
 }
 
@@ -1094,15 +1098,15 @@
 }
 
 .oc-event--agenda .oc-event__primary strong {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 
 .oc-event--agenda .oc-event__copy > small {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .oc-agenda-day.is-selected {
-  background: color-mix(in srgb, var(--focus) 2.5%, transparent);
+  background: color-mix(in srgb, var(--focus) 6%, transparent);
 }
 
 .oc-agenda-empty {
@@ -1475,7 +1479,7 @@
   }
 
   .oc-week__header > button span {
-    font-size: 0.625rem;
+    font-size: 0.75rem;
   }
 
   .oc-week__header > button strong {
@@ -1512,7 +1516,7 @@
 
   .oc-agenda-day {
     display: block;
-    padding: 13px 0;
+    padding: 10px 6px 13px;
   }
 
   .oc-agenda-day > header {

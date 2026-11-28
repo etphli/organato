@@ -2657,14 +2657,30 @@ textarea::placeholder {
     column-gap: 6px;
   }
 
-  .work-page .page-header {
-    grid-template-columns: minmax(0, 1fr);
+  .page-header:has(.page-context-actions > .new-button) {
     row-gap: 4px;
   }
 
-  .work-page .page-actions {
-    grid-column: 1;
+  .page-header:has(.page-context-actions > .new-button) .page-actions {
+    display: contents;
+  }
+
+  .page-header
+    .page-actions:has(.page-context-actions > .new-button)
+    .page-global-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .page-header .page-context-actions:has(> .new-button) {
+    grid-column: 1 / -1;
     justify-self: start;
+  }
+
+  .bottom-nav {
+    column-gap: 4px;
+    grid-template-columns: repeat(5, minmax(min-content, 1fr));
   }
 
   .page-heading h1 {

@@ -881,7 +881,11 @@ export function Inspector() {
       >
         <header>
           <span className="inspector-item-kind">
-            {item.kind === "todo" ? "To-do" : "Assignment"}
+            {item.kind === "todo"
+              ? "To-do"
+              : item.classification === "checkpoint"
+                ? "Checkpoint"
+                : "Assignment"}
           </span>
           <div
             className="inspector-header-actions"

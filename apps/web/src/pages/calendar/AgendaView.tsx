@@ -32,6 +32,9 @@ export function AgendaView({
   onClearFilters(): void;
 }) {
   const selectedHeading = useRef<HTMLButtonElement>(null);
+  const agenda = useRef<HTMLElement>(null);
+  const dateIndex = useRef<HTMLDivElement>(null);
+  const earlierDates = useRef<HTMLDetailsElement>(null);
   const previousTodayJump = useRef(todayJump);
   const entered = useRef(false);
   const requestedDay = useRef<string | null>(null);
@@ -86,6 +89,29 @@ export function AgendaView({
   const upcoming = currentMonth
     ? days.filter(([dateKey]) => dateKey >= todayDateKey)
     : days;
+
+  const showDateIndex = days.length > 1;
+  useLayoutEffect(() => {
+    const surface = agenda.current;
+    const index = dateIndex.current;
+    if (!surface || !index) return;
+    const measure = () => {
+      surface.style.setProperty(
+        "--agenda-index-height",
+        `${index.getBoundingClientRect().height}px`,
+      );
+    };
+    measure();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(measure);
+    observer?.observe(index);
+    return () => {
+      observer?.disconnect();
+      surface.style.removeProperty("--agenda-index-height");
+    };
+  }, [showDateIndex]);
 
   function renderDay([dateKey, dayEntries]: [string, CalendarEntry[]]) {
     const date = dateFromKey(dateKey);
@@ -161,10 +187,11 @@ export function AgendaView({
   return (
     <section
       className="oc-agenda"
+      ref={agenda}
       aria-label={`${format(dateFromKey(anchorKey), "MMMM yyyy")} agenda`}
     >
-      {days.length > 1 ? (
-        <div className="oc-agenda-index">
+      {showDateIndex ? (
+        <div className="oc-agenda-index" ref={dateIndex}>
           <span>Jump to date</span>
           <OrganatoSelect
             ariaLabel="Jump to date"
@@ -174,6 +201,9 @@ export function AgendaView({
             }))}
             value={selectedDateKey}
             onChange={(dateKey) => {
+              if (dateKey < todayDateKey && earlierDates.current) {
+                earlierDates.current.open = true;
+              }
               if (dateKey === selectedDateKey) {
                 requestAnimationFrame(() => {
                   selectedHeading.current?.focus({ preventScroll: true });
@@ -193,6 +223,7 @@ export function AgendaView({
       {earlier.length ? (
         <details
           className="oc-agenda-earlier"
+          ref={earlierDates}
           open={selectedDateKey < todayDateKey || undefined}
         >
           <summary>

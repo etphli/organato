@@ -199,6 +199,7 @@ export default function CalendarPage() {
   const returnToToday = () => {
     selectDate(todayDateKey);
     setTodayJump((request) => request + 1);
+    resetDaySearch((version) => version + 1);
   };
 
   return (

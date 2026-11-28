@@ -121,6 +121,7 @@ function CompactAssignmentDetails({
         ) : null}
       </div>
       <div className="work-compact-context">
+        {item.classification === "checkpoint" ? <span>Checkpoint</span> : null}
         {visibleColumns.has("subject") && subject ? (
           <span>{subject}</span>
         ) : null}
@@ -163,6 +164,7 @@ export default function WorkPage() {
     loadShowCompletedPreference(),
   );
   const [priorityFilter, setPriorityFilter] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState("");
   const [viewName, setViewName] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get("view") ?? "active";
@@ -199,7 +201,7 @@ export default function WorkPage() {
   useEffect(() => {
     setPagination((current) => ({ ...current, pageIndex: 0 }));
     setRowSelection({});
-  }, [query, priorityFilter, activeView]);
+  }, [query, priorityFilter, subjectFilter, activeView]);
   const closeViewOptions = () => {
     const details = viewOptionsRef.current;
     if (!details?.open) return;
@@ -260,8 +262,14 @@ export default function WorkPage() {
     overdueCount,
   } = useMemo(
     () =>
-      buildAssignmentView(assignments, scope, priorityFilter, now, settings),
-    [assignments, scope, priorityFilter, now, settings],
+      buildAssignmentView(
+        assignments,
+        subjectFilter ? { ...scope, subjectIds: [subjectFilter] } : scope,
+        priorityFilter,
+        now,
+        settings,
+      ),
+    [assignments, scope, priorityFilter, subjectFilter, now, settings],
   );
   const columns = useAssignmentColumns(now, setDeleteCandidate);
   const tableState = useMemo(
@@ -366,6 +374,7 @@ export default function WorkPage() {
     const { sizes, visible } = builtInLayout.current;
     setQuery(activeSavedView?.filters.query ?? "");
     setPriorityFilter(activeSavedView?.filters.priorities?.[0] ?? "");
+    setSubjectFilter("");
     const savedSort = activeSavedView?.sort;
     setSorting(
       savedSort?.length
@@ -402,7 +411,7 @@ export default function WorkPage() {
   };
   const hasAssignments = assignments.length > 0;
   const resultNoun =
-    query || priorityFilter
+    query || priorityFilter || subjectFilter
       ? filteredRowCount === 1
         ? "match"
         : "matches"
@@ -410,10 +419,12 @@ export default function WorkPage() {
         ? "item"
         : "items";
   const hasFilters = Boolean(
-    query || priorityFilter || activeView !== "active",
+    query || priorityFilter || subjectFilter || activeView !== "active",
   );
   const activeFilterCount =
-    Number(Boolean(query)) + Number(Boolean(priorityFilter));
+    Number(Boolean(query)) +
+    Number(Boolean(priorityFilter)) +
+    Number(Boolean(subjectFilter));
   const openListPanel = (panel: "sort" | "columns" | "filter" | "save") => {
     setListPanel((current) => (current === panel ? null : panel));
     closeViewOptions();
@@ -479,6 +490,7 @@ export default function WorkPage() {
             <button
               type="button"
               key={view.id}
+              className="work-pinned-view"
               aria-pressed={activeView === view.id}
               onClick={() =>
                 applySavedView(activeView === view.id ? "active" : view.id)
@@ -617,6 +629,29 @@ export default function WorkPage() {
           </div>
         </details>
       </div>
+      {activeFilterCount > 0 && !showFilters ? (
+        <p className="work-filter-summary">
+          <strong>
+            {filteredRowCount} {filteredRowCount === 1 ? "match" : "matches"}
+          </strong>
+          {query ? <span>“{query}”</span> : null}
+          {subjectFilter ? (
+            <span>
+              {subjectsById.get(subjectFilter)?.displayName ?? "Subject"}
+            </span>
+          ) : null}
+          {priorityFilter ? (
+            <span>
+              {
+                priorityOptions.find(
+                  (option) => option.value === priorityFilter,
+                )?.label
+              }{" "}
+              priority
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       {recentAssignment && !createdInView ? (
         <div className="work-created" role="status">
           Added “{recentAssignment.displayName}”.
@@ -704,6 +739,28 @@ export default function WorkPage() {
             placeholder="Filter this view…"
           />
           <OrganatoSelect
+            ariaLabel="Filter by subject"
+            options={[
+              {
+                value: "",
+                label: scope?.subjectIds?.length
+                  ? "Subjects in this view"
+                  : "Any subject",
+              },
+              ...subjects
+                .filter(
+                  ({ id }) =>
+                    !scope?.subjectIds?.length || scope.subjectIds.includes(id),
+                )
+                .map(({ id, displayName }) => ({
+                  value: id,
+                  label: displayName,
+                })),
+            ]}
+            value={subjectFilter}
+            onChange={setSubjectFilter}
+          />
+          <OrganatoSelect
             ariaLabel="Filter by priority"
             options={[
               { value: "", label: "Any priority" },
@@ -720,6 +777,7 @@ export default function WorkPage() {
               onClick={() => {
                 setQuery("");
                 setPriorityFilter("");
+                setSubjectFilter("");
               }}
             >
               Clear
@@ -752,6 +810,7 @@ export default function WorkPage() {
                 "created",
               ]);
               const filters = { ...scope };
+              if (subjectFilter) filters.subjectIds = [subjectFilter];
               if (query) filters.query = query;
               else delete filters.query;
               if (priorityFilter)
@@ -862,7 +921,8 @@ export default function WorkPage() {
             Next
           </button>
         </nav>
-      ) : activeFilterCount || (filteredRowCount && activeSavedView) ? (
+      ) : (activeFilterCount && showFilters) ||
+        (filteredRowCount && activeSavedView && !activeFilterCount) ? (
         <p className="item-count" role="status">
           {filteredRowCount} {resultNoun}
         </p>
@@ -1053,6 +1113,7 @@ export default function WorkPage() {
                 if (activeFilterCount) {
                   setQuery("");
                   setPriorityFilter("");
+                  setSubjectFilter("");
                 } else applySavedView("active");
               }}
             >

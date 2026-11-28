@@ -48,6 +48,13 @@ const todoGroups = {
 } as const;
 
 type TodoGroup = keyof typeof todoGroups;
+const emptyTodoGroup: Record<TodoGroup, string> = {
+  today: "No to-dos are due today.",
+  overdue: "No to-dos are overdue.",
+  upcoming: "No upcoming to-dos.",
+  undated: "Every active to-do has a date.",
+  completed: "No completed to-dos to show.",
+};
 const todoGroupOrder = Object.keys(todoGroups) as TodoGroup[];
 
 function todoGroup(todo: OrganatoItem, now: Date, timezone: string): TodoGroup {
@@ -116,10 +123,8 @@ export default function TodoPage() {
       key,
       count: todos.filter(({ group }) => group === key).length,
     }))
-    .filter(({ count }) => count > 0);
-  const activeGroup = groups.some(({ key }) => key === selectedGroup)
-    ? selectedGroup
-    : null;
+    .filter(({ count, key }) => count > 0 || key === selectedGroup);
+  const activeGroup = selectedGroup;
   useEffect(() => {
     if (!createdTodoId) return;
     const created = todos.find(({ todo }) => todo.id === createdTodoId);
@@ -175,6 +180,7 @@ export default function TodoPage() {
       }
       return next;
     });
+    setSelectedGroup((current) => (current === "completed" ? null : current));
     setPageIndex(0);
   };
   const createFromDialog = useCallback(
@@ -325,26 +331,49 @@ export default function TodoPage() {
                       >
                         {status === "completed" ? <Check size={15} /> : null}
                       </button>
-                      <div className="todo-task">
-                        <button
-                          className="todo-name"
-                          id={`todo-title-${todo.id}`}
-                          type="button"
-                          aria-haspopup="dialog"
-                          onClick={() => openItem(todo.id)}
-                        >
-                          {todo.pinned ? (
-                            <Pin size={14} aria-label="Pinned" />
-                          ) : null}
-                          <span>{todo.displayName}</span>
-                          <ChevronRight size={14} aria-hidden="true" />
-                        </button>
+                      <button
+                        className="todo-name"
+                        id={`todo-title-${todo.id}`}
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => openItem(todo.id)}
+                      >
+                        {todo.pinned ? (
+                          <Pin size={14} aria-label="Pinned" />
+                        ) : null}
+                        <span>{todo.displayName}</span>
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </button>
+                      <div className="todo-context">
+                        {deadline ? (
+                          <span className="todo-due">
+                            {deadline.relative ? (
+                              <strong
+                                className={
+                                  status === "overdue"
+                                    ? "danger-text"
+                                    : undefined
+                                }
+                              >
+                                {deadline.relative}
+                              </strong>
+                            ) : null}
+                            <time dateTime={deadline.iso}>
+                              {[deadline.shortDate, deadline.time]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </time>
+                          </span>
+                        ) : null}
                         <div className="todo-properties">
                           {todo.subjectId ? (
                             <SubjectDot subjectId={todo.subjectId} />
                           ) : null}
                           <OrganatoSelect
                             ariaLabel={`Subject for ${todo.displayName}`}
+                            className={
+                              todo.subjectId ? "" : "todo-subject-empty"
+                            }
                             options={[
                               {
                                 value: "",
@@ -372,54 +401,36 @@ export default function TodoPage() {
                             </span>
                           ) : null}
                         </div>
-                      </div>
-                      {deadline ? (
-                        <span className="todo-due">
-                          {deadline.relative ? (
-                            <strong
-                              className={
-                                status === "overdue" ? "danger-text" : undefined
-                              }
-                            >
-                              {deadline.relative}
-                            </strong>
+                        <div className="todo-priority-control">
+                          {!todo.priority ? (
+                            <Flag size={15} aria-hidden="true" />
                           ) : null}
-                          <time dateTime={deadline.iso}>
-                            {[deadline.shortDate, deadline.time]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </time>
-                        </span>
-                      ) : null}
-                      <div className="todo-priority-control">
-                        {!todo.priority ? (
-                          <Flag size={15} aria-hidden="true" />
-                        ) : null}
-                        <OrganatoSelect
-                          ariaLabel={`Priority for ${todo.displayName}`}
-                          className={`todo-priority${todo.priority ? ` priority-${todo.priority}` : ""}`}
-                          options={[
-                            {
-                              value: "",
-                              label: "No priority",
-                              triggerLabel: "",
-                            },
-                            ...priorityOptions,
-                          ]}
-                          value={todo.priority ?? ""}
-                          onChange={(value) =>
-                            dispatch({
-                              type: "patchItem",
-                              id: todo.id,
-                              patch: {
-                                priority:
-                                  priorityOptions.find(
-                                    (option) => option.value === value,
-                                  )?.value ?? null,
+                          <OrganatoSelect
+                            ariaLabel={`Priority for ${todo.displayName}`}
+                            className={`todo-priority${todo.priority ? ` priority-${todo.priority}` : ""}`}
+                            options={[
+                              {
+                                value: "",
+                                label: "No priority",
+                                triggerLabel: "",
                               },
-                            })
-                          }
-                        />
+                              ...priorityOptions,
+                            ]}
+                            value={todo.priority ?? ""}
+                            onChange={(value) =>
+                              dispatch({
+                                type: "patchItem",
+                                id: todo.id,
+                                patch: {
+                                  priority:
+                                    priorityOptions.find(
+                                      (option) => option.value === value,
+                                    )?.value ?? null,
+                                },
+                              })
+                            }
+                          />
+                        </div>
                       </div>
                     </li>
                   );
@@ -428,12 +439,31 @@ export default function TodoPage() {
             </section>
           );
         })}
-        {!todos.length ? (
+        {!visibleTodos.length ? (
           <div className="empty-line">
-            <p>{hasTodos ? "No active to-dos." : "No to-dos yet."}</p>
-            <Link className="text-button" to="/todo?new=1">
-              Add a to-do
-            </Link>
+            <p>
+              {activeGroup
+                ? emptyTodoGroup[activeGroup]
+                : hasTodos
+                  ? "No active to-dos."
+                  : "No to-dos yet."}
+            </p>
+            {activeGroup ? (
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => {
+                  setSelectedGroup(null);
+                  setPageIndex(0);
+                }}
+              >
+                Show all to-dos
+              </button>
+            ) : (
+              <Link className="text-button" to="/todo?new=1">
+                Add a to-do
+              </Link>
+            )}
           </div>
         ) : null}
       </section>
