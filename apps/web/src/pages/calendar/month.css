@@ -244,6 +244,13 @@
     width: 26px;
   }
 
+  .oc-day-number::after {
+    content: "";
+    inset: 0;
+    position: absolute;
+    z-index: 1;
+  }
+
   .oc-more-events {
     display: none;
   }

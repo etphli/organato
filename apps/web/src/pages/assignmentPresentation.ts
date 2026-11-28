@@ -7,12 +7,6 @@ export const priorityOptions = [
   { value: "high", label: "High" },
   { value: "urgent", label: "Urgent" },
 ];
-export const statusOptions = [
-  { value: "not_started", label: "Not started" },
-  { value: "in_progress", label: "In progress" },
-  { value: "submitted", label: "Submitted" },
-  { value: "completed", label: "Completed" },
-];
 export function deadlineEmphasis(
   deadline: NonNullable<ReturnType<typeof describeDeadline>>,
 ) {

@@ -10,7 +10,7 @@ const focusableSelector = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
-function focusableElements(container: HTMLElement): HTMLElement[] {
+export function focusableElements(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(focusableSelector)].filter(
     (element) => {
       if (
@@ -51,6 +51,8 @@ export function useDialogFocus(
     const fallback = previousFocus?.closest<HTMLElement>(
       'section[tabindex="-1"]',
     );
+    const list = previousFocus?.closest<HTMLElement>("[data-dialog-list]");
+    const itemId = previousFocus?.dataset.dialogItem;
     const listTargets =
       previousFocus?.hasAttribute("data-dialog-return-target") && fallback
         ? Array.from(
@@ -75,7 +77,12 @@ export function useDialogFocus(
     if (background) background.inert = true;
 
     const containFocus = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
+      if (
+        event.key !== "Tab" ||
+        (event.target instanceof Element &&
+          event.target.closest("[data-dialog-popover]"))
+      )
+        return;
       const focusable = focusableElements(container);
       if (!focusable.length) {
         event.preventDefault();
@@ -104,8 +111,21 @@ export function useDialogFocus(
       if (previousFocus?.isConnected) {
         previousFocus.focus();
       } else {
+        const movedItem = itemId
+          ? Array.from(
+              document.querySelectorAll<HTMLElement>("[data-dialog-item]"),
+            ).find(
+              (element) =>
+                element.dataset.dialogItem === itemId &&
+                !element.closest("[hidden], [inert]"),
+            )
+          : undefined;
         const adjacent = priorities.find((target) => target?.isConnected);
-        if (adjacent) adjacent.focus();
+        const listFallback = list?.querySelector<HTMLElement>(
+          "[data-dialog-list-fallback]",
+        );
+        const returnTarget = movedItem ?? adjacent ?? listFallback;
+        if (returnTarget) returnTarget.focus();
         else if (fallback?.isConnected) {
           fallback.focus({ preventScroll: true });
           fallback.scrollIntoView?.({ block: "start" });

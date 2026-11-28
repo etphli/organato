@@ -22,6 +22,7 @@ import {
 } from "../state/OrganatoProvider";
 import { useAuthOwner } from "./AuthGate";
 import { BrandMark } from "./BrandMark";
+import { Toast } from "./Toast";
 
 const navigation = [
   { to: "/", label: "Home", icon: Home },
@@ -116,6 +117,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     const content = main.current;
     const changedPage = previous.current.destination !== destination;
     if (content && getComputedStyle(content).overflowY === "auto") {
+      if (!changedPage && navigationType === "PUSH" && state?.inspectorItem)
+        mobilePositions.current.set(previous.current.key, content.scrollTop);
       const restored =
         navigationType === "POP"
           ? mobilePositions.current.get(key)
@@ -136,10 +139,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       mobilePositions.current.delete(previous.current.key);
     }
     previous.current = { destination, key };
-  }, [destination, key, navigationType, pathname, state?.resumePlannerList]);
+  }, [
+    destination,
+    key,
+    navigationType,
+    pathname,
+    state?.inspectorItem,
+    state?.resumePlannerList,
+  ]);
   const owner = useAuthOwner();
   const { integrations } = useOrganatoWorkspace();
-  const { syncing, revalidating } = useOrganatoUi();
+  const { syncing, revalidating, selectedItem, commandOpen, searchOpen } =
+    useOrganatoUi();
   const { dispatch } = useOrganatoActions();
   const closeInspector = () => dispatch({ type: "select", id: null });
   const displayName = owner?.displayName || owner?.email || "Owner";
@@ -253,6 +264,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+      {!selectedItem ? <Toast covered={commandOpen || searchOpen} /> : null}
       <nav className="bottom-nav" aria-label="Primary navigation">
         {navigation.map(({ to, label, icon: Icon }) => (
           <NavLink

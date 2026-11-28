@@ -147,10 +147,27 @@ export function MonthView({
               const overdueCount = dayEntries.filter(
                 ({ overdueLabel }) => overdueLabel,
               ).length;
-              const assignmentCount = dayEntries.filter(
+              const work = dayEntries.filter(
                 ({ type }) => type === "assignment",
+              );
+              const checkpointCount = work.filter(
+                ({ item }) => item.classification === "checkpoint",
               ).length;
-              const hasAssignments = assignmentCount > 0;
+              const assignmentCount = work.length - checkpointCount;
+              const daySummary = [
+                dayEntries.length
+                  ? `${dayEntries.length} scheduled`
+                  : "nothing scheduled",
+                assignmentCount
+                  ? `${assignmentCount} ${assignmentCount === 1 ? "assignment" : "assignments"}`
+                  : null,
+                checkpointCount
+                  ? `${checkpointCount} ${checkpointCount === 1 ? "checkpoint" : "checkpoints"}`
+                  : null,
+                overdueCount ? `${overdueCount} overdue` : null,
+              ]
+                .filter(Boolean)
+                .join(", ");
               return (
                 <div
                   className={`oc-month-day${outside ? " is-outside" : ""}${
@@ -181,7 +198,7 @@ export function MonthView({
                     data-oc-date={dateKey}
                     tabIndex={isSelected ? 0 : -1}
                     aria-current={isToday ? "date" : undefined}
-                    aria-label={`${format(date, "EEEE d MMMM yyyy")}${dayEntries.length ? `, ${dayEntries.length} scheduled` : ", nothing scheduled"}${assignmentCount ? `, ${assignmentCount} ${assignmentCount === 1 ? "assignment" : "assignments"}` : ""}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
+                    aria-label={`${format(date, "EEEE d MMMM yyyy")}, ${daySummary}`}
                     onKeyDown={(event) => focusDate(event, dateKey)}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -233,7 +250,7 @@ export function MonthView({
                   </div>
                   {dayEntries.length ? (
                     <span
-                      className={`oc-mobile-day-count${hasAssignments ? " has-assignment" : ""}`}
+                      className={`oc-mobile-day-count${work.length ? " has-assignment" : ""}`}
                       aria-hidden="true"
                     >
                       {dayEntries.length}
@@ -254,7 +271,7 @@ export function MonthView({
           ) : null}
           {hasDeadlines ? (
             <span className="oc-month-assignment-key">
-              <i aria-hidden="true" /> Assignment due
+              <i aria-hidden="true" /> Assignment or checkpoint
             </span>
           ) : null}
         </div>

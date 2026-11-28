@@ -98,6 +98,44 @@
   display: none;
 }
 
+.oc-week-jumps {
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 3px 7px;
+}
+
+.oc-week-jumps button {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  display: flex;
+  font-size: 0.8125rem;
+  gap: 7px;
+  min-height: 30px;
+  padding-inline: 8px;
+}
+
+.oc-week-jumps button:enabled:hover {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.oc-week-jumps button strong {
+  color: var(--focus);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-week-jumps + .oc-week__scroll {
+  height: clamp(250px, calc(100dvh - 387px), 643px);
+}
+
 .oc-week__scroll {
   height: clamp(280px, calc(100dvh - 350px), 680px);
   overflow-y: auto;
@@ -417,6 +455,7 @@
   }
 
   .oc-week__all-day,
+  .oc-week-jumps,
   .oc-week__scroll {
     display: none;
   }

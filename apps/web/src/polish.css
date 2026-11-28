@@ -125,7 +125,8 @@ summary:focus-visible {
 .create-work-due {
   display: grid;
   gap: 8px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(8.75rem, 100%), 1fr));
+  min-width: 0;
 }
 
 .create-work-form footer {
@@ -1926,31 +1927,21 @@ textarea::placeholder {
   backdrop-filter: blur(3px);
 }
 
-.command-palette,
-.search-dialog {
+.command-palette {
   background: color-mix(in srgb, var(--surface) 96%, var(--bg));
   border-radius: 12px;
 }
 
-.command-palette > input,
-.search-input input {
+.command-palette > input {
   font-size: 0.9375rem;
 }
 
-.command-list button,
-.search-results > button {
+.command-list button {
+  font-size: 0.8125rem;
   min-height: 44px;
 }
 
-.command-list button,
-.search-results strong {
-  font-size: 0.8125rem;
-}
-
-.command-palette footer,
-.search-dialog footer,
-.search-group-label,
-.search-results small {
+.command-palette footer {
   font-size: 0.6875rem;
 }
 
@@ -2118,7 +2109,7 @@ textarea::placeholder {
 
   .app-shell {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     height: 100vh;
     height: 100dvh;
     min-height: 0;
@@ -2194,6 +2185,7 @@ textarea::placeholder {
 
   .bottom-nav {
     background: var(--bg);
+    grid-row: 3;
     min-height: var(--mobile-nav-height);
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
@@ -2304,9 +2296,18 @@ textarea::placeholder {
     width: min(47vw, 220px);
   }
 
-  .toast {
-    bottom: calc(80px + env(safe-area-inset-bottom));
+  .app-shell > .toast {
+    box-shadow: none;
+    grid-row: 2;
+    inset: auto;
     line-height: 1.35;
+    margin: 4px 12px;
+    position: relative;
+    transform: none;
+  }
+
+  .app-shell > .toast button {
+    min-height: 42px;
   }
 
   .pwa-update-notice {
@@ -2462,13 +2463,6 @@ textarea::placeholder {
 .create-work-line .organato-date-picker__trigger {
   min-width: 0;
   width: 100%;
-}
-
-.create-work-due {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  min-width: 0;
 }
 
 .field-row > .organato-select,

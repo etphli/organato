@@ -1,6 +1,5 @@
 import { useOrganatoUi } from "../state/OrganatoProvider";
-import { Suspense, useEffect } from "react";
-import { Toast } from "./Toast";
+import { Suspense, useEffect, useState } from "react";
 import { prefetchablePage } from "../lib/prefetchablePage";
 
 const inspector = prefetchablePage<{ covered: boolean }>(() =>
@@ -19,6 +18,10 @@ const search = prefetchablePage<Record<string, never>>(() =>
 
 export function DeferredOverlays() {
   const { selectedItem, commandOpen, searchOpen } = useOrganatoUi();
+  const [searchVisited, setSearchVisited] = useState(searchOpen);
+  useEffect(() => {
+    if (searchOpen) setSearchVisited(true);
+  }, [searchOpen]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (!navigator.onLine) return;
@@ -39,11 +42,9 @@ export function DeferredOverlays() {
     >
       {selectedItem ? (
         <inspector.Page covered={commandOpen || searchOpen} />
-      ) : (
-        <Toast />
-      )}
+      ) : null}
       {commandOpen ? <commands.Page /> : null}
-      {searchOpen ? <search.Page /> : null}
+      {searchVisited || searchOpen ? <search.Page /> : null}
     </Suspense>
   );
 }

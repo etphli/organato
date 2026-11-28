@@ -31,7 +31,7 @@ import { Toast } from "./Toast";
 import { InspectorPlanFields } from "./InspectorPlanFields";
 import "./inspector-detail.css";
 import { InspectorNotes } from "./InspectorNotes";
-import { itemKindLabel } from "../lib/itemDisplay";
+import { itemKindLabel, workingStatusOptions } from "../lib/itemDisplay";
 import { InspectorAttachments } from "./InspectorAttachments";
 import { AiBreakdown } from "./ai/AiBreakdown";
 import { useDialogFocus } from "./useDialogFocus";
@@ -488,13 +488,6 @@ function EffortInput({ item }: { item: OrganatoItem }) {
   );
 }
 
-const statusOptions = [
-  "not_started",
-  "in_progress",
-  "submitted",
-  "completed",
-] as const;
-
 type DueInputValues = {
   date: string;
   time: string;
@@ -576,6 +569,19 @@ function InspectorDeadline({
   const dueInput = dueInputValues(item, settings.timezone);
   const canvasDueChanged =
     item.sourceType === "canvas" && item.sourceDueAt !== item.dueAt;
+  const dueFields = useRef<HTMLSpanElement>(null);
+  const restoreDueFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreDueFocus.current || canvasDueChanged) return;
+    restoreDueFocus.current = false;
+    dueFields.current?.querySelector("button")?.focus();
+  }, [canvasDueChanged, item.overrides]);
+
+  function applyCanvasDueDate() {
+    restoreDueFocus.current = true;
+    dispatch({ type: "resetOverride", id: item.id, fieldName: "due" });
+  }
+
   const fields = (
     <dl className="property-list">
       <div className="inspector-due">
@@ -586,7 +592,7 @@ function InspectorDeadline({
               {deadlineStatusLabel(item, now, settings)}
             </span>
           ) : null}
-          <span className="due-inputs">
+          <span className="due-inputs" ref={dueFields}>
             <OrganatoDatePicker
               ariaLabel="Due date"
               value={dueInput.date}
@@ -628,13 +634,7 @@ function InspectorDeadline({
             <button
               className="icon-button"
               aria-label="Reset due override"
-              onClick={() =>
-                dispatch({
-                  type: "resetOverride",
-                  id: item.id,
-                  fieldName: "due",
-                })
-              }
+              onClick={applyCanvasDueDate}
             >
               <RotateCcw size={13} aria-hidden="true" />
               Use Canvas due date
@@ -676,9 +676,7 @@ function InspectorDeadline({
       <button
         type="button"
         className="text-button inspector-canvas-reset"
-        onClick={() =>
-          dispatch({ type: "resetOverride", id: item.id, fieldName: "due" })
-        }
+        onClick={applyCanvasDueDate}
       >
         Use Canvas due date
       </button>
@@ -1053,14 +1051,9 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
             <OrganatoSelect
               className={`plain-select status-${status}`}
               ariaLabel="Status"
-              options={statusOptions
-                .filter(
-                  (value) => item.kind !== "todo" || value !== "submitted",
-                )
-                .map((value) => ({
-                  value,
-                  label: value.replaceAll("_", " "),
-                }))}
+              options={workingStatusOptions.filter(
+                ({ value }) => item.kind !== "todo" || value !== "submitted",
+              )}
               value={item.workingStatus}
               onChange={(value) =>
                 dispatch({

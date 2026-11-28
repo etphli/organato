@@ -14,6 +14,7 @@ import { SelectedCalendarDay } from "./SelectedCalendarDay";
 import {
   dateKeyFromDate,
   minutesInTimezone,
+  weekTimeBands,
   type CalendarEntry,
 } from "./model";
 
@@ -108,11 +109,18 @@ export function WeekView({
   const currentMinutes = minutesInTimezone(now, timezone);
   const currentTop = ((currentMinutes - startHour * 60) / visibleMinutes) * 100;
   const selectedEntries = entries.get(selectedDateKey) ?? emptyEntries;
-  const showTimeBands = visibleEntries.some(
-    ({ startMinutes }) => startMinutes !== null,
-  );
+  const weekBands = weekTimeBands.map(({ label, from, to }) => ({
+    label,
+    from,
+    count: visibleEntries.filter(
+      ({ startMinutes }) =>
+        startMinutes !== null && startMinutes >= from && startMinutes < to,
+    ).length,
+  }));
+  const showTimeBands = weekBands.some(({ count }) => count > 0);
 
   const weekGrid = useRef<HTMLDivElement>(null);
+  const mobileJumpOrigin = useRef<HTMLButtonElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const dayListRef = useRef<HTMLElement>(null);
   const [timeJump, setTimeJump] = useState<CalendarTimeJump | null>(null);
@@ -189,6 +197,7 @@ export function WeekView({
                   isSelected ? " is-selected" : ""
                 }`}
                 onClick={() => {
+                  mobileJumpOrigin.current = null;
                   setTimeJump(null);
                   onSelectDate(dateKey);
                 }}
@@ -213,7 +222,10 @@ export function WeekView({
             dates={dates}
             entries={entries}
             selectedDateKey={selectedDateKey}
-            onJump={jumpToTime}
+            onJump={(dateKey, minutes, origin) => {
+              mobileJumpOrigin.current = origin;
+              jumpToTime(dateKey, minutes);
+            }}
           />
         ) : null}
         <div className="oc-week__all-day">
@@ -277,6 +289,33 @@ export function WeekView({
             );
           })}
         </div>
+        {showTimeBands ? (
+          <div
+            className="oc-week-jumps"
+            role="group"
+            aria-label="Jump within week timeline"
+          >
+            {weekBands.map(({ label, from, count }) => (
+              <button
+                key={label}
+                type="button"
+                disabled={!count}
+                aria-label={`${label}, ${count} ${count === 1 ? "deadline" : "deadlines"}`}
+                onClick={() => {
+                  const timeline = scrollRef.current;
+                  if (!timeline) return;
+                  timeline.scrollTop =
+                    ((from - startHour * 60) / visibleMinutes) *
+                    timeline.scrollHeight;
+                  timeline.focus({ preventScroll: true });
+                }}
+              >
+                <span>{label}</span>
+                <strong>{count}</strong>
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div
           ref={scrollRef}
           className="oc-week__scroll"
@@ -404,12 +443,6 @@ export function WeekView({
                                 jumpToTime(dateKey, entry.startMinutes);
                               }}
                             >
-                              <span>{firstTime}</span>
-                              {lastTime && lastTime !== firstTime ? (
-                                <span className="oc-week-group-end">
-                                  to {lastTime}
-                                </span>
-                              ) : null}
                               <strong>
                                 {overdueCount && overdueCount < group.length
                                   ? `${group.length} · `
@@ -419,9 +452,15 @@ export function WeekView({
                                     {overdueCount} overdue
                                   </span>
                                 ) : (
-                                  `${group.length} items`
+                                  `${group.length} due`
                                 )}
                               </strong>
+                              <span>{firstTime}</span>
+                              {lastTime && lastTime !== firstTime ? (
+                                <span className="oc-week-group-end">
+                                  {lastTime}
+                                </span>
+                              ) : null}
                             </button>
                           )}
                         </div>
@@ -444,9 +483,11 @@ export function WeekView({
             ?.closest(".calendar-page")
             ?.querySelector(".oc-toolbar")
             ?.scrollIntoView({ block: "start" });
-          grid
-            ?.querySelector<HTMLElement>(".oc-week__header .is-selected")
-            ?.focus({ preventScroll: true });
+          const origin = mobileJumpOrigin.current;
+          const target = origin?.isConnected
+            ? origin
+            : grid?.querySelector<HTMLElement>(".oc-week__header .is-selected");
+          target?.focus({ preventScroll: true });
         }}
         searchReset={searchReset}
         dragEnabled={dragEnabled}

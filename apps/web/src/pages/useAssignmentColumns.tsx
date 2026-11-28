@@ -6,6 +6,7 @@ import {
   visibleStatus,
   type OrganatoItem,
 } from "@organato/domain/core";
+import { workingStatusOptions } from "../lib/itemDisplay";
 import { describeDeadline } from "../lib/deadlineDisplay";
 import {
   OrganatoActionMenu,
@@ -16,11 +17,7 @@ import {
   useOrganatoActions,
   useOrganatoWorkspace,
 } from "../state/OrganatoProvider";
-import {
-  deadlineEmphasis,
-  priorityOptions,
-  statusOptions,
-} from "./assignmentPresentation";
+import { deadlineEmphasis, priorityOptions } from "./assignmentPresentation";
 
 const columnHelper = createColumnHelper<OrganatoItem>();
 
@@ -208,7 +205,7 @@ export function useAssignmentColumns(
               ariaLabel={`Status for ${row.original.displayName}`}
               className={`inline-select status-${status}`}
               disabled={!settings.inlineEditing}
-              options={statusOptions}
+              options={workingStatusOptions}
               value={row.original.workingStatus}
               onChange={(value) =>
                 dispatch({

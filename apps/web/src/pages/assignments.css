@@ -750,3 +750,7 @@
     z-index: 5;
   }
 }
+
+.column-status .inline-select {
+  text-transform: none;
+}

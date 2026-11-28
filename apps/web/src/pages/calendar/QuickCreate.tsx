@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarDays } from "lucide-react";
 import { isValidLocalDate } from "@organato/domain/core";
 import {
@@ -37,17 +38,9 @@ export function CalendarQuickCreate({
   const dialogRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
-  useDialogFocus(true, dialogRef, titleRef, dateKey);
+  useDialogFocus(true, dialogRef, titleRef, dateKey, ".app-shell");
 
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onCancel]);
-
-  return (
+  return createPortal(
     <div
       className="oc-quick-create-backdrop"
       role="presentation"
@@ -58,9 +51,16 @@ export function CalendarQuickCreate({
       <section
         ref={dialogRef}
         className="oc-quick-create"
+        data-modal-popovers
         role="dialog"
         aria-modal="true"
         aria-labelledby="oc-quick-create-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
       >
         <header>
           <div>
@@ -116,7 +116,7 @@ export function CalendarQuickCreate({
                     checked={!hasTime}
                     onChange={() => setHasTime(false)}
                   />
-                  All day
+                  No set time
                 </label>
                 <label>
                   <input
@@ -157,7 +157,8 @@ export function CalendarQuickCreate({
           </footer>
         </form>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -176,9 +177,9 @@ export function CalendarRescheduleDialog({
 }) {
   const dialogRef = useRef<HTMLElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useDialogFocus(true, dialogRef, cancelRef, title);
+  useDialogFocus(true, dialogRef, cancelRef, title, ".app-shell");
 
-  return (
+  return createPortal(
     <div
       className="oc-quick-create-backdrop"
       role="presentation"
@@ -223,6 +224,7 @@ export function CalendarRescheduleDialog({
           </button>
         </footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

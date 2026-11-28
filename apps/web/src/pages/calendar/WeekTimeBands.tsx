@@ -1,11 +1,5 @@
 import { format } from "date-fns";
-import { dateKeyFromDate, type CalendarEntry } from "./model";
-
-const timeBands = [
-  { label: "Morning", from: 0, to: 12 * 60 },
-  { label: "Afternoon", from: 12 * 60, to: 18 * 60 },
-  { label: "Evening", from: 18 * 60, to: 24 * 60 },
-];
+import { dateKeyFromDate, weekTimeBands, type CalendarEntry } from "./model";
 
 export function WeekTimeBands({
   dates,
@@ -16,7 +10,11 @@ export function WeekTimeBands({
   dates: Date[];
   entries: Map<string, CalendarEntry[]>;
   selectedDateKey: string;
-  onJump(dateKey: string, minutes: number | null): void;
+  onJump(
+    dateKey: string,
+    minutes: number | null,
+    origin: HTMLButtonElement,
+  ): void;
 }) {
   const days = dates.map((date) => ({ date, key: dateKeyFromDate(date) }));
   return (
@@ -38,7 +36,7 @@ export function WeekTimeBands({
         </tr>
       </thead>
       <tbody>
-        {timeBands.map(({ label, from, to }) => (
+        {weekTimeBands.map(({ label, from, to }) => (
           <tr key={label}>
             <th scope="row">{label}</th>
             {days.map(({ date, key }) => {
@@ -66,7 +64,9 @@ export function WeekTimeBands({
                     <button
                       type="button"
                       aria-label={`${format(date, "EEEE d MMMM")}, ${label.toLowerCase()}, ${group.length} ${group.length === 1 ? "item" : "items"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
-                      onClick={() => onJump(key, first.startMinutes)}
+                      onClick={(event) =>
+                        onJump(key, first.startMinutes, event.currentTarget)
+                      }
                     >
                       {group.length}
                       {overdueCount ? (

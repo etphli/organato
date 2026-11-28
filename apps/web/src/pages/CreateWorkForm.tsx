@@ -79,7 +79,7 @@ function CreateWorkFormComponent({
   };
   const dialogRef = useRef<HTMLElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  useDialogFocus(true, dialogRef, nameRef, "assignments");
+  useDialogFocus(true, dialogRef, nameRef, "assignments", ".app-shell");
   const subjectOptions = useMemo(
     () => [
       { value: "", label: "No subject" },
@@ -106,6 +106,7 @@ function CreateWorkFormComponent({
       <section
         ref={dialogRef}
         className="create-work-dialog"
+        data-modal-popovers
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-work-title"
@@ -202,7 +203,7 @@ function CreateWorkFormComponent({
                   ariaLabel="Due date"
                   value={dueDate}
                   onChange={setDueDate}
-                  placeholder="No date"
+                  placeholder="No due date"
                 />
                 <OrganatoTimeField
                   disabled={!dueDate}
@@ -393,7 +394,7 @@ function CreateTodoFormComponent({
   };
   const dialogRef = useRef<HTMLElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  useDialogFocus(true, dialogRef, nameRef, "todo");
+  useDialogFocus(true, dialogRef, nameRef, "todo", ".app-shell");
   const subjectOptions = useMemo(
     () => [
       { value: "", label: "No subject" },
@@ -420,6 +421,7 @@ function CreateTodoFormComponent({
       <section
         ref={dialogRef}
         className="create-work-dialog"
+        data-modal-popovers
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-todo-title"
@@ -488,7 +490,7 @@ function CreateTodoFormComponent({
                 ariaLabel="Due date"
                 value={dueDate}
                 onChange={setDueDate}
-                placeholder="No date"
+                placeholder="No due date"
               />
               <OrganatoTimeField
                 disabled={!dueDate}

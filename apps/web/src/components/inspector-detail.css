@@ -76,6 +76,10 @@
   margin-top: 4px;
 }
 
+.inspector-status .plain-select {
+  text-transform: none;
+}
+
 .inspector-plan-fields {
   display: grid;
   gap: 8px;

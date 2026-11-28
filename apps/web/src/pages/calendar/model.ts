@@ -422,6 +422,12 @@ export function matchingDayEntries(entries: CalendarEntry[], query: string) {
   });
 }
 
+export const weekTimeBands = [
+  { label: "Morning", from: 0, to: 12 * 60 },
+  { label: "Afternoon", from: 12 * 60, to: 18 * 60 },
+  { label: "Evening", from: 18 * 60, to: 24 * 60 },
+];
+
 export function nextTimedCalendarEntry(entries: CalendarEntry[]) {
   return entries.find(
     ({ startMinutes, visibleStatus }) =>

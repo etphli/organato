@@ -3,13 +3,15 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { visibleStatus, type OrganatoItem } from "@organato/domain/core";
-import { itemKindLabel } from "../lib/itemDisplay";
+import { itemKindLabel, itemStatusLabel } from "../lib/itemDisplay";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import {
   useOrganatoActions,
   useOrganatoData,
@@ -17,6 +19,7 @@ import {
 } from "../state/OrganatoProvider";
 import { SubjectDot } from "./SubjectDot";
 import { useDialogFocus } from "./useDialogFocus";
+import "./search-overlay.css";
 
 function fuzzyIncludes(text: string, needle: string): boolean {
   let index = 0;
@@ -27,13 +30,17 @@ function fuzzyIncludes(text: string, needle: string): boolean {
   return false;
 }
 
+const itemPageSize = 12;
+
 export function SearchOverlay() {
   const { items, subjectsById, settings } = useOrganatoData();
-  const { searchOpen } = useOrganatoUi();
+  const now = usePlannerClock();
+  const { searchOpen, selectedItemId } = useOrganatoUi();
   const { dispatch } = useOrganatoActions();
   const dialogRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const resultsPosition = useRef(0);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [recent, setRecent] = useState<string[]>(() => {
@@ -46,6 +53,29 @@ export function SearchOverlay() {
     }
   });
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const resultInDetails = useRef<{
+    id: string;
+    route: string;
+    scrollTop: number;
+  } | null>(null);
+  const route = pathname + search;
+  useEffect(() => {
+    const result = resultInDetails.current;
+    if (!result) return;
+    if (
+      result.route !== route ||
+      (selectedItemId && selectedItemId !== result.id)
+    ) {
+      resultInDetails.current = null;
+      return;
+    }
+    if (!selectedItemId) {
+      resultsPosition.current = result.scrollTop;
+      resultInDetails.current = null;
+      dispatch({ type: "search", open: true });
+    }
+  }, [dispatch, route, selectedItemId]);
   const [historyHits, setHistoryHits] = useState<
     Array<{
       summary: string;
@@ -57,9 +87,11 @@ export function SearchOverlay() {
   >([]);
   const [historyError, setHistoryError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [itemLimit, setItemLimit] = useState(itemPageSize);
   useEffect(() => {
+    if (!searchOpen) return;
     const needle = deferredQuery.trim();
-    if (!searchOpen || needle.length < 2 || needle.includes(":")) {
+    if (needle.length < 2 || needle.includes(":")) {
       setHistoryHits([]);
       setHistoryError(false);
       return;
@@ -94,6 +126,19 @@ export function SearchOverlay() {
     inputRef,
     searchOpen ? "search-open" : "search-closed",
   );
+  useLayoutEffect(() => {
+    const list = resultsRef.current;
+    if (!searchOpen || !list) return;
+    const scrollTop = resultsPosition.current;
+    list.scrollTop = scrollTop;
+    if (list.scrollTop !== scrollTop) {
+      const frame = requestAnimationFrame(() => {
+        list.scrollTop = scrollTop;
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [searchOpen]);
+
   const rememberSearch = () => {
     const value = query.trim();
     if (!settings.recentSearches || !value) return;
@@ -122,7 +167,7 @@ export function SearchOverlay() {
         const subject = item.subjectId
           ? (subjectsById.get(item.subjectId)?.displayName ?? "").toLowerCase()
           : "";
-        const status = visibleStatus(item);
+        const status = visibleStatus(item, now, settings.timezone);
         if (
           tokens.some((token) => {
             if (token.startsWith("subject:"))
@@ -152,51 +197,73 @@ export function SearchOverlay() {
                       words.every((word) => fuzzyIncludes(text, word))
                     ? 4
                     : null;
-        if (rank !== null && ranked[rank]!.length < 12)
-          ranked[rank]!.push(item);
+        if (rank !== null) ranked[rank]!.push(item);
       }
-      return ranked.flat().slice(0, 12);
+      return ranked.flat();
     },
-    [items, settings.fuzzySearch, settings.searchNotes, subjectsById],
+    [
+      items,
+      now,
+      settings.fuzzySearch,
+      settings.searchNotes,
+      settings.timezone,
+      subjectsById,
+    ],
   );
-  const matches = useMemo(
+  const matchedItems = useMemo(
     () => (searchOpen ? findItems(deferredQuery) : []),
     [deferredQuery, findItems, searchOpen],
   );
   if (!searchOpen) return null;
+  const matches = matchedItems.slice(0, itemLimit);
+  const remaining = matchedItems.length - matches.length;
   const resultCount = matches.length + historyHits.length;
   const selectedIndex = Math.min(activeIndex, resultCount - 1);
   const optionId = (index: number) => `search-option-${index}`;
-  function moveSelection(delta: number) {
-    if (!resultCount) return;
-    const index = Math.max(0, Math.min(selectedIndex + delta, resultCount - 1));
-    setActiveIndex(index);
+  function revealOption(index: number) {
     resultsRef.current
       ?.querySelector(`#${optionId(index)}`)
       ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
+  function moveSelection(delta: number) {
+    if (!resultCount) return;
+    const index = Math.max(0, Math.min(selectedIndex + delta, resultCount - 1));
+    setActiveIndex(index);
+    revealOption(index);
+  }
+
+  function showMoreItems() {
+    setItemLimit((limit) => limit + itemPageSize);
+    setActiveIndex(matches.length);
+    inputRef.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => revealOption(matches.length));
+  }
+
   function changeQuery(value: string) {
     setQuery(value);
     setActiveIndex(0);
+    setItemLimit(itemPageSize);
+    resultsPosition.current = 0;
     if (resultsRef.current) resultsRef.current.scrollTop = 0;
   }
-  const openItem = (item: OrganatoItem) => {
+  const openSearchItem = (id: string) => {
     rememberSearch();
-    dispatch({ type: "select", id: item.id });
+    resultInDetails.current = {
+      id,
+      route,
+      scrollTop: resultsRef.current?.scrollTop ?? resultsPosition.current,
+    };
+    dispatch({ type: "select", id });
     dispatch({ type: "search", open: false });
   };
   const openResult = (index: number) => {
     const item = matches[index];
     if (item) {
-      openItem(item);
+      openSearchItem(item.id);
       return;
     }
     const history = historyHits[index - matches.length];
-    if (history) {
-      rememberSearch();
-      dispatch({ type: "select", id: history.item_id });
-      dispatch({ type: "search", open: false });
-    }
+    if (history) openSearchItem(history.item_id);
   };
   return (
     <div
@@ -235,7 +302,7 @@ export function SearchOverlay() {
                 event.preventDefault();
                 if (query !== deferredQuery) {
                   const first = findItems(query)[0];
-                  if (first) openItem(first);
+                  if (first) openSearchItem(first.id);
                 } else if (selectedIndex >= 0) {
                   openResult(selectedIndex);
                 }
@@ -244,23 +311,31 @@ export function SearchOverlay() {
             placeholder="Search assignments, to-dos, subjects, and notes…"
           />
         </label>
+        {!query && settings.recentSearches && recent.length ? (
+          <div className="recent-searches" aria-label="Recent searches">
+            {recent.map((entry) => (
+              <button key={entry} onClick={() => changeQuery(entry)}>
+                {entry}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div
           className="search-results"
           ref={resultsRef}
+          onScroll={(event) => {
+            resultsPosition.current = event.currentTarget.scrollTop;
+          }}
           role="listbox"
+          tabIndex={-1}
           id="organato-search-listbox"
           aria-label="Search results"
         >
-          {!query && settings.recentSearches && recent.length ? (
-            <div className="recent-searches" aria-label="Recent searches">
-              {recent.map((entry) => (
-                <button key={entry} onClick={() => changeQuery(entry)}>
-                  {entry}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <div className="search-group-label">Items</div>
+          <div className="search-group-label">
+            {remaining
+              ? `Items · ${matches.length} of ${matchedItems.length}`
+              : `Items · ${matches.length}`}
+          </div>
           {matches.map((item, index) => (
             <button
               key={item.id}
@@ -270,14 +345,14 @@ export function SearchOverlay() {
               aria-selected={index === selectedIndex}
               className={index === selectedIndex ? "is-active" : ""}
               onPointerMove={() => setActiveIndex(index)}
-              onClick={() => openItem(item)}
+              onClick={() => openSearchItem(item.id)}
             >
               <SubjectDot subjectId={item.subjectId} />
               <span>
                 <strong>{item.displayName}</strong>
                 <small>
                   {itemKindLabel(item)} ·{" "}
-                  {visibleStatus(item).replaceAll("_", " ")}
+                  {itemStatusLabel(visibleStatus(item, now, settings.timezone))}
                 </small>
               </span>
             </button>
@@ -299,11 +374,7 @@ export function SearchOverlay() {
                     aria-selected={optionIndex === selectedIndex}
                     className={optionIndex === selectedIndex ? "is-active" : ""}
                     onPointerMove={() => setActiveIndex(optionIndex)}
-                    onClick={() => {
-                      rememberSearch();
-                      dispatch({ type: "select", id: entry.item_id });
-                      dispatch({ type: "search", open: false });
-                    }}
+                    onClick={() => openSearchItem(entry.item_id)}
                   >
                     <History size={15} aria-hidden="true" />
                     <span>
@@ -319,19 +390,37 @@ export function SearchOverlay() {
               History search is unavailable — item results above still work.
             </p>
           ) : null}
+        </div>
+        <footer className="search-footer">
+          {remaining ? (
+            <button
+              type="button"
+              className="search-more"
+              onClick={showMoreItems}
+            >
+              Show {Math.min(itemPageSize, remaining)} more results
+            </button>
+          ) : null}
+          <p id="search-hint">
+            Use ↑ ↓ then Enter to open a result.
+            {!query ? (
+              <>
+                {" "}
+                Filter with <code>subject:english</code>,{" "}
+                <code>priority:high</code>, or <code>status:overdue</code>.
+              </>
+            ) : null}
+          </p>
           <button
+            type="button"
             className="settings-result"
             onClick={() => {
               navigate("/settings/search");
               dispatch({ type: "search", open: false });
             }}
           >
-            <Settings2 size={16} /> Search settings
+            <Settings2 size={16} aria-hidden="true" /> Search settings
           </button>
-        </div>
-        <footer id="search-hint">
-          Try <code>subject:english</code>, <code>priority:high</code>, or{" "}
-          <code>status:overdue</code>. Use ↑ ↓ then Enter to open a result.
         </footer>
       </section>
     </div>

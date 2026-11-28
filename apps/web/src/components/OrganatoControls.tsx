@@ -30,6 +30,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { focusableElements } from "./useDialogFocus";
 
 export interface OrganatoSelectOption {
   value: string;
@@ -657,9 +658,37 @@ export function OrganatoDatePicker({
               ref={menuRef}
               id={popoverId}
               className="organato-date-picker__popover"
+              data-dialog-popover
               role="dialog"
               aria-label={`${ariaLabel} calendar`}
               style={menuStyle(position, 400)}
+              onKeyDown={(event) => {
+                if (event.key !== "Tab") return;
+                const popup = event.currentTarget;
+                const controls = focusableElements(popup);
+                const boundary = event.shiftKey ? controls[0] : controls.at(-1);
+                if (document.activeElement !== boundary) return;
+                const trigger = triggerRef.current;
+                const dialog = trigger?.closest<HTMLElement>(
+                  "[data-modal-popovers]",
+                );
+                if (trigger && dialog) {
+                  const peers = focusableElements(dialog).filter(
+                    (element) => !popup.contains(element),
+                  );
+                  const anchorIndex = peers.indexOf(trigger);
+                  if (anchorIndex >= 0) {
+                    const nextIndex =
+                      (anchorIndex + (event.shiftKey ? -1 : 1) + peers.length) %
+                      peers.length;
+                    event.preventDefault();
+                    close();
+                    peers[nextIndex]?.focus();
+                    return;
+                  }
+                }
+                close();
+              }}
             >
               <header className="organato-date-picker__header">
                 <button
@@ -801,7 +830,7 @@ export function OrganatoDatePicker({
 }
 
 function timeLabel(value: string, timeFormat: "12h" | "24h"): string {
-  if (!value) return "No time";
+  if (!value) return "No set time";
   if (timeFormat === "24h") return value;
   const [hourPart = "0", minutePart = "0"] = value.split(":");
   const hourValue = Number(hourPart);
@@ -811,7 +840,7 @@ function timeLabel(value: string, timeFormat: "12h" | "24h"): string {
 }
 
 const quarterHourOptions: OrganatoSelectOption[] = [
-  { value: "", label: "All day" },
+  { value: "", label: "No set time" },
   ...Array.from({ length: 96 }, (_, index) => {
     const hour = Math.floor(index / 4);
     const minute = (index % 4) * 15;

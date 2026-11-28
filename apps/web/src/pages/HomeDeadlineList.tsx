@@ -117,7 +117,7 @@ export function HomeDeadlineList({
             }
           >
             <option value="all">All items</option>
-            <option value="work">Assignments</option>
+            <option value="work">Assignments and checkpoints</option>
             <option value="todo">To-dos</option>
           </select>
           {itemType !== "all" ? (
@@ -175,6 +175,7 @@ export function HomeDeadlineList({
                   <button
                     type="button"
                     className="home-deadline-open"
+                    data-dialog-item={item.id}
                     aria-haspopup="dialog"
                     onClick={() => dispatch({ type: "select", id: item.id })}
                   >

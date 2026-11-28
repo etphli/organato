@@ -8,18 +8,7 @@ import {
   type VisibilityState,
   type ColumnSizingState,
 } from "@tanstack/react-table";
-import {
-  ArrowDownUp,
-  Columns3,
-  Eye,
-  EyeOff,
-  Filter,
-  Link2,
-  MoreHorizontal,
-  Pin,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowDownUp, Filter, Search, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -45,6 +34,7 @@ import {
 
 import { priorityOptions } from "./assignmentPresentation";
 import { AssignmentTable } from "./AssignmentTable";
+import { AssignmentViewOptions } from "./AssignmentViewOptions";
 import { useAssignmentColumns } from "./useAssignmentColumns";
 import {
   defaultAssignmentPageSize,
@@ -110,7 +100,7 @@ export default function WorkPage() {
   const [deleteCandidate, setDeleteCandidate] = useState<OrganatoItem | null>(
     null,
   );
-  const viewOptionsRef = useRef<HTMLDetailsElement>(null);
+  const viewOptionsTrigger = useRef<HTMLElement>(null);
   const listControlsRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -135,28 +125,8 @@ export default function WorkPage() {
     sizes: ColumnSizingState;
   }>({ visible: {}, sizes: {} });
   const lastAppliedView = useRef<string | null>(null);
-  useEffect(() => {
-    const closeOutside = (event: PointerEvent) => {
-      const options = viewOptionsRef.current;
-      if (
-        options?.open &&
-        event.target instanceof Node &&
-        !options.contains(event.target)
-      ) {
-        options.open = false;
-      }
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, []);
   const itemNoun = "assignment";
   const now = usePlannerClock();
-  const closeViewOptions = () => {
-    const details = viewOptionsRef.current;
-    if (!details?.open) return;
-    details.open = false;
-    details.querySelector("summary")?.focus();
-  };
   const pageViews = useMemo(
     () =>
       views.filter(
@@ -392,7 +362,6 @@ export default function WorkPage() {
     Number(Boolean(priorityFilter)) + Number(Boolean(subjectFilter));
   const openListPanel = (panel: "sort" | "columns" | "filter" | "save") => {
     setListPanel((current) => (current === panel ? null : panel));
-    closeViewOptions();
   };
   const createAssignment = (
     <CreateWorkControl
@@ -405,7 +374,7 @@ export default function WorkPage() {
     />
   );
   return (
-    <div className="page work-page">
+    <div className="page work-page" data-dialog-list>
       <PageHeader
         title="Assignments"
         meta={
@@ -482,10 +451,11 @@ export default function WorkPage() {
                 <Search size={16} aria-hidden="true" />
                 <input
                   type="search"
+                  data-dialog-list-fallback
                   aria-label="Search assignments"
                   value={query}
                   onChange={(event) => setFilter("query", event.target.value)}
-                  placeholder="Find by name"
+                  placeholder="Name or subject"
                 />
                 {query ? (
                   <button
@@ -538,106 +508,22 @@ export default function WorkPage() {
               >
                 Done
               </button>
-              <details
-                ref={viewOptionsRef}
-                className="work-view-options"
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape" || !event.currentTarget.open)
-                    return;
-                  event.stopPropagation();
-                  closeViewOptions();
-                }}
-              >
-                <summary aria-label="Assignment options">
-                  <MoreHorizontal size={18} aria-hidden="true" />
-                  <span className="work-options-label">Options</span>
-                </summary>
-                <div className="work-options-panel">
-                  {!selecting ? (
-                    <button
-                      type="button"
-                      className="work-start-selecting"
-                      onClick={() => {
-                        setSelecting(true);
-                        closeViewOptions();
-                      }}
-                    >
-                      Select assignments
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => openListPanel("columns")}
-                  >
-                    <Columns3 size={16} aria-hidden="true" /> Columns
-                  </button>
-                  <button type="button" onClick={() => openListPanel("save")}>
-                    Save current view
-                  </button>
-                  {activeView === "active" ? (
-                    <button
-                      type="button"
-                      aria-pressed={showCompleted}
-                      onClick={toggleCompleted}
-                    >
-                      {showCompleted ? (
-                        <EyeOff size={16} aria-hidden="true" />
-                      ) : (
-                        <Eye size={16} aria-hidden="true" />
-                      )}
-                      {showCompleted ? "Hide completed" : "Show completed"}
-                    </button>
-                  ) : null}
-                  {activeSavedView ? (
-                    <>
-                      <button
-                        type="button"
-                        aria-pressed={activeSavedView.isDefault}
-                        onClick={() =>
-                          dispatch({
-                            type: "saveView",
-                            view: {
-                              ...activeSavedView,
-                              isDefault: !activeSavedView.isDefault,
-                            },
-                          })
-                        }
-                      >
-                        <Pin size={16} aria-hidden="true" />
-                        {activeSavedView.isDefault
-                          ? "Unpin saved view"
-                          : "Pin saved view"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(
-                              window.location.href,
-                            );
-                            dispatch({
-                              type: "toast",
-                              message: "View link copied",
-                            });
-                          } catch {
-                            dispatch({
-                              type: "toast",
-                              message: "Copy the link from the address bar.",
-                            });
-                          }
-                        }}
-                      >
-                        <Link2 size={16} aria-hidden="true" /> Copy view link
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              </details>
+              <AssignmentViewOptions
+                triggerRef={viewOptionsTrigger}
+                canSelect={!selecting}
+                completedVisible={
+                  activeView === "active" ? showCompleted : undefined
+                }
+                savedView={activeSavedView}
+                onSelect={() => setSelecting(true)}
+                onToggleCompleted={toggleCompleted}
+                onOpenPanel={openListPanel}
+              />
             </div>
           </div>
         ) : null}
         {(query || activeFilterCount > 0) && !showFilters ? (
-          <p className="work-filter-summary">
+          <p className="work-filter-summary" role="status">
             <strong>
               {filteredRowCount} {filteredRowCount === 1 ? "match" : "matches"}
             </strong>
@@ -852,7 +738,7 @@ export default function WorkPage() {
                 );
                 setViewName("");
                 setListPanel(null);
-                viewOptionsRef.current?.querySelector("summary")?.focus();
+                viewOptionsTrigger.current?.focus();
               }}
             >
               Save view

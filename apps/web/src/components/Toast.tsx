@@ -6,13 +6,19 @@ import {
   TOAST_UNDO_DISMISS_MS,
 } from "../lib/timing";
 
-export function Toast({ inline = false }: { inline?: boolean }) {
+export function Toast({
+  inline = false,
+  covered = false,
+}: {
+  inline?: boolean;
+  covered?: boolean;
+}) {
   const { toast, toastSeq, undo } = useOrganatoUi();
   const { dispatch } = useOrganatoActions();
   const [held, setHeld] = useState(false);
   const deadline = useRef(0);
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || covered) return;
     // Undoable actions get a longer window; plain notices dismiss faster.
     // The countdown pauses while the toast is hovered or focused so the
     // action never expires under the pointer or a screen reader.
@@ -24,8 +30,8 @@ export function Toast({ inline = false }: { inline?: boolean }) {
       }
     }, TOAST_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [dispatch, held, toast, toastSeq, undo]);
-  return toast ? (
+  }, [covered, dispatch, held, toast, toastSeq, undo]);
+  return toast && !covered ? (
     <div
       className={`toast${inline ? " toast--inline" : ""}`}
       role="status"

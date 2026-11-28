@@ -2,15 +2,12 @@ import { useLayoutEffect, useRef } from "react";
 import { flexRender, type Table } from "@tanstack/react-table";
 import type { OrganatoItem, WorkspaceSettings } from "@organato/domain/core";
 import { describeDeadline } from "../lib/deadlineDisplay";
+import { itemStatusLabel } from "../lib/itemDisplay";
 import {
   useOrganatoActions,
   useOrganatoWorkspace,
 } from "../state/OrganatoProvider";
-import {
-  deadlineEmphasis,
-  priorityOptions,
-  statusOptions,
-} from "./assignmentPresentation";
+import { deadlineEmphasis, priorityOptions } from "./assignmentPresentation";
 
 function CompactAssignmentDetails({
   item,
@@ -29,9 +26,7 @@ function CompactAssignmentDetails({
   const priority = item.priority
     ? priorityOptions.find(({ value }) => value === item.priority)?.label
     : null;
-  const statusText = statusOptions.find(
-    ({ value }) => value === item.workingStatus,
-  )?.label;
+  const statusText = itemStatusLabel(item.workingStatus);
   return (
     <td className="work-compact">
       <div className="work-compact-deadline">
@@ -62,7 +57,6 @@ function CompactAssignmentDetails({
           <span>{priority} priority</span>
         ) : null}
         {visibleColumns.has("status") &&
-        statusText &&
         item.workingStatus !== "not_started" ? (
           <span>{statusText}</span>
         ) : null}
