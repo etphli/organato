@@ -177,7 +177,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .ai-capture button {
   flex: 0 0 auto;

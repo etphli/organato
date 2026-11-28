@@ -909,40 +909,19 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
-.upcoming-overflow a {
+.upcoming-days .upcoming-overflow button {
   color: var(--secondary);
   display: inline-flex;
   align-items: center;
   min-height: 38px;
   font-size: 0.8125rem;
+  text-decoration: underline;
   text-underline-offset: 3px;
+  width: auto;
 }
 
-.upcoming-days .next-assignment button {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  min-height: 82px;
-  padding: 10px 12px;
-  font-weight: 650;
-}
-
-.upcoming-days .next-assignment button > span:not(.subject-dot) {
-  font-size: 1.125rem;
-  letter-spacing: -0.015em;
-  line-height: 1.3;
-}
-
-.upcoming-days .next-assignment .subject-dot {
-  border-radius: 2px;
-  width: 3px;
-  height: 32px;
-}
-
-.upcoming-days .next-assignment small {
-  font-weight: 450;
-}
-
-.upcoming-days .deadline-note {
+.upcoming-days .deadline-note,
+.home-deadline-copy .deadline-note {
   color: var(--warning);
 }
 
@@ -1102,6 +1081,13 @@ textarea::placeholder {
 .today-row {
   grid-template-columns: 20px minmax(0, 1fr) auto;
   min-height: 48px;
+}
+
+.today-row button time {
+  color: var(--secondary);
+  display: block;
+  font-size: 0.8125rem;
+  margin-top: 2px;
 }
 
 .today-row > button,
@@ -2134,8 +2120,7 @@ textarea::placeholder {
     padding: 9px 0 2px;
   }
 
-  .upcoming-days button,
-  .upcoming-days .next-assignment button {
+  .upcoming-days button {
     column-gap: 8px;
     grid-template-columns: 8px minmax(0, 1fr);
     row-gap: 2px;

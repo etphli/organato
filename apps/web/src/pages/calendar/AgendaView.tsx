@@ -140,7 +140,10 @@ export function AgendaView({
           <button
             type="button"
             ref={dateKey === selectedDateKey ? selectedHeading : undefined}
-            onClick={() => onSelectDate(dateKey)}
+            onClick={() => {
+              if (!selected) setSearch(null);
+              onSelectDate(dateKey);
+            }}
             aria-current={isToday ? "date" : undefined}
           >
             <strong>{isToday ? "Today" : format(date, "EEEE")}</strong>
@@ -243,6 +246,7 @@ export function AgendaView({
                 return;
               }
               requestedDay.current = dateKey;
+              setSearch(null);
               onSelectDate(dateKey);
             }}
           />

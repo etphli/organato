@@ -111,9 +111,7 @@ export function CalendarEvent({
             <small>
               {entry.visibleStatus === "submitted"
                 ? "Submitted"
-                : isDeadline && !entry.isAllDay
-                  ? `Due ${entry.timeLabel}`
-                  : entry.timeLabel}
+                : entry.timeLabel}
             </small>
           ) : null}
         </span>

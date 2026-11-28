@@ -208,6 +208,8 @@ export function MonthView({
         ))}
       </div>
       <SelectedCalendarDay
+        key={selectedDateKey}
+        dragEnabled={dragEnabled}
         searchReset={searchReset}
         ref={selectedDayRef}
         dateKey={selectedDateKey}

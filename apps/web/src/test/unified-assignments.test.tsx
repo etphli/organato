@@ -133,7 +133,7 @@ describe("unified assignments", () => {
     expect(screen.queryByText("Classification")).toBeNull();
   });
 
-  it("shows one upcoming list including legacy Both work even with the old panel toggle off", () => {
+  it("shows each upcoming legacy item once even with the old panel toggle off", () => {
     render(
       <MemoryRouter>
         <OrganatoProvider>
@@ -143,8 +143,8 @@ describe("unified assignments", () => {
     );
     const panel = screen
       .getByRole("heading", { name: "Upcoming assignments" })
-      .closest("section");
-    if (!panel) throw new Error("Upcoming list did not render");
+      .closest<HTMLElement>(".home-schedule");
+    if (!panel) throw new Error("Home schedule did not render");
     for (const item of legacyItems)
       expect(within(panel).getAllByText(item.displayName)).toHaveLength(1);
     expect(

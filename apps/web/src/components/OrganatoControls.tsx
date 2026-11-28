@@ -218,6 +218,7 @@ export function OrganatoSelect({
   className = "",
   disabled = false,
   options,
+  initialOption,
   placeholder = "Select…",
   value,
   onChange,
@@ -226,6 +227,7 @@ export function OrganatoSelect({
   className?: string;
   disabled?: boolean;
   options: OrganatoSelectOption[];
+  initialOption?: string;
   placeholder?: ReactNode;
   value: string;
   onChange(value: string): void;
@@ -253,7 +255,9 @@ export function OrganatoSelect({
 
   const openMenu = useCallback(() => {
     if (disabled) return;
-    const selectedIndex = options.findIndex((option) => option.value === value);
+    const selectedIndex = options.findIndex(
+      (option) => option.value === (initialOption ?? value),
+    );
     setHighlightedIndex(
       selectedIndex >= 0 && !options[selectedIndex]?.disabled
         ? selectedIndex
@@ -263,7 +267,7 @@ export function OrganatoSelect({
           ),
     );
     setOpen(true);
-  }, [disabled, options, value]);
+  }, [disabled, initialOption, options, value]);
 
   useLayoutEffect(() => {
     if (!open || !position) return;
@@ -602,10 +606,11 @@ export function OrganatoDatePicker({
   const weekdays = dates.slice(0, 7);
   const todayKey = format(new Date(), "yyyy-MM-dd");
 
-  useEffect(() => {
-    if (!open) return;
-    dateButtonRefs.current[activeDateKey]?.focus();
-  }, [activeDateKey, open, month]);
+  const pickerReady = open && position !== null;
+  useLayoutEffect(() => {
+    if (!pickerReady) return;
+    dateButtonRefs.current[activeDateKey]?.focus({ preventScroll: true });
+  }, [activeDateKey, month, pickerReady]);
 
   const moveActiveDate = (dateKey: string, amount: number) => {
     const current = parseDateKey(dateKey) ?? new Date();
@@ -872,9 +877,10 @@ export function OrganatoTimeField({
     <OrganatoSelect
       ariaLabel={ariaLabel}
       disabled={Boolean(disabled)}
+      initialOption="manual"
       options={[
-        ...(allowAllDay ? options : options.filter((option) => option.value)),
         { value: "manual", label: "Enter an exact time…" },
+        ...(allowAllDay ? options : options.filter((option) => option.value)),
       ]}
       value={value}
       onChange={(next) => {

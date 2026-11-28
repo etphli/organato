@@ -387,6 +387,7 @@ export function WeekView({
         </div>
       </div>
       <SelectedCalendarDay
+        key={selectedDateKey}
         ref={dayListRef}
         timeJump={timeJump}
         searchReset={searchReset}

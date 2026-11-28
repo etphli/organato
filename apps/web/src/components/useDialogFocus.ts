@@ -1,7 +1,8 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 
 const focusableSelector = [
   "a[href]",
+  "summary",
   "button:not([disabled])",
   "input:not([disabled]):not([type='hidden'])",
   "select:not([disabled])",
@@ -10,13 +11,26 @@ const focusableSelector = [
 ].join(",");
 
 function focusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(focusableSelector),
-  ).filter(
-    (element) =>
-      !element.hidden &&
-      element.getAttribute("aria-hidden") !== "true" &&
-      !element.closest("[hidden]"),
+  return [...container.querySelectorAll<HTMLElement>(focusableSelector)].filter(
+    (element) => {
+      if (
+        element.getAttribute("tabindex") === "-1" ||
+        element.closest('[hidden], [inert], [aria-hidden="true"]')
+      ) {
+        return false;
+      }
+      for (
+        let disclosure = element.closest("details:not([open])");
+        disclosure;
+        disclosure =
+          disclosure.parentElement?.closest("details:not([open])") ?? null
+      ) {
+        if (!disclosure.querySelector(":scope > summary")?.contains(element)) {
+          return false;
+        }
+      }
+      return true;
+    },
   );
 }
 
@@ -25,20 +39,27 @@ export function useDialogFocus(
   containerRef: RefObject<HTMLElement | null>,
   initialFocusRef: RefObject<HTMLElement | null>,
   focusKey: string,
+  backgroundSelector?: string,
 ) {
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-
   useEffect(() => {
     if (!open || !containerRef.current) return;
     const container = containerRef.current;
-    previousFocusRef.current =
+    const previousFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
+    const fallback = previousFocus?.closest<HTMLElement>(
+      'section[tabindex="-1"]',
+    );
+    const background = backgroundSelector
+      ? document.querySelector<HTMLElement>(backgroundSelector)
+      : null;
+    const wasInert = background?.inert ?? false;
 
     const initial =
       initialFocusRef.current ?? focusableElements(container)[0] ?? container;
     initial.focus();
+    if (background) background.inert = true;
 
     const containFocus = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
@@ -66,8 +87,9 @@ export function useDialogFocus(
     container.addEventListener("keydown", containFocus);
     return () => {
       container.removeEventListener("keydown", containFocus);
-      const previous = previousFocusRef.current;
-      if (previous?.isConnected) previous.focus();
+      if (background) background.inert = wasInert;
+      if (previousFocus?.isConnected) previousFocus.focus();
+      else if (fallback?.isConnected) fallback.focus();
     };
-  }, [containerRef, focusKey, initialFocusRef, open]);
+  }, [backgroundSelector, containerRef, focusKey, initialFocusRef, open]);
 }

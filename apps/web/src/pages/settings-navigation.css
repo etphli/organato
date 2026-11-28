@@ -75,3 +75,14 @@
     padding-bottom: 16px;
   }
 }
+
+@media (max-width: 360px) {
+  #setting-theme {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #setting-theme > .organato-select {
+    width: 100%;
+  }
+}

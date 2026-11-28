@@ -796,6 +796,7 @@ export function Inspector() {
     inspectorRef,
     closeButtonRef,
     item?.id ?? "inspector-closed",
+    ".app-shell",
   );
   useEffect(() => {
     if (selectedItem) {

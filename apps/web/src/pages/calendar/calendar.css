@@ -941,7 +941,7 @@
   display: none;
 }
 
-.oc-week-event-slot > .oc-event--week strong {
+.oc-week-event-slot > .oc-event--week .oc-event__primary strong {
   display: -webkit-box;
   line-height: 1.1;
   overflow: hidden;

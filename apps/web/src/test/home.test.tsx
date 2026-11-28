@@ -137,11 +137,8 @@ describe("Home", () => {
 
     const attention = screen.getByRole("region", { name: "Overdue" });
     expect(within(attention).getAllByText("Overdue essay")).toHaveLength(1);
-    const upcoming = screen.getByRole("region", {
-      name: "Upcoming assignments",
-    });
-    expect(
-      within(upcoming).getByText("Due soon, not started"),
-    ).toBeInTheDocument();
+    const next = screen.getByRole("region", { name: "Next due" });
+    expect(within(next).getByText("Stalled essay")).toBeInTheDocument();
+    expect(within(next).getByText("Due soon, not started")).toBeInTheDocument();
   });
 });

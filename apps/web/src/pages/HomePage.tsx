@@ -10,7 +10,11 @@ import {
   type OrganatoItem,
   type WorkspaceSettings,
 } from "@organato/domain/core";
-import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
+import {
+  deadlineStatusLabel,
+  deadlineTime,
+  describeDeadline,
+} from "../lib/deadlineDisplay";
 import { itemKindLabel } from "../lib/itemDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
@@ -139,11 +143,13 @@ function attentionItems(
     item: OrganatoItem;
     label: string;
     overdue: boolean;
+    dateLabel?: string;
   }> = [];
   const missedToday: typeof overdue = [];
   const approaching: typeof overdue = [];
   const dueToday: typeof overdue = [];
   const todayKey = localDateKey(today, timezone);
+  let next: { item: OrganatoItem; due: Date } | undefined;
   for (const item of items.toSorted(compare)) {
     if (
       item.archivedAt ||
@@ -153,6 +159,9 @@ function attentionItems(
     const due = itemDeadline(item, timezone);
     if (!due) continue;
     const isDueToday = localDateKey(due, timezone) === todayKey;
+    if (!isDueToday && due > today && (!next || due < next.due)) {
+      next = { item, due };
+    }
     if (visibleStatus(item, today, timezone) === "overdue") {
       const missed = isDueToday ? missedToday : overdue;
       missed.push({
@@ -186,7 +195,25 @@ function attentionItems(
       });
     }
   }
-  return { overdue: [...missedToday, ...overdue], approaching, dueToday };
+  const nextDue = next
+    ? {
+        item: next.item,
+        label: next.item.dueHasExplicitTime
+          ? deadlineTime(next.due, settings)
+          : "No set time",
+        dateLabel: format(
+          dateFromKey(localDateKey(next.due, timezone)),
+          "EEE d MMM",
+        ),
+        overdue: false,
+      }
+    : null;
+  return {
+    overdue: [...missedToday, ...overdue],
+    approaching,
+    dueToday,
+    nextDue,
+  };
 }
 
 function DeadlineList({
@@ -194,12 +221,14 @@ function DeadlineList({
   kind,
   previewSize,
   reviewLink,
+  note,
   showHeading = true,
 }: {
   deadlines: ReturnType<typeof attentionItems>["overdue"];
-  kind: "today" | "overdue";
+  kind: "today" | "overdue" | "next";
   previewSize?: number;
   reviewLink?: string;
+  note?: string | undefined;
   showHeading?: boolean;
 }) {
   const { settings, subjectsById } = useOrganatoData();
@@ -207,11 +236,13 @@ function DeadlineList({
   const [itemType, setItemType] = useState<"all" | OrganatoItem["kind"]>("all");
   const headingId = useId();
   const fullList = previewSize === undefined;
-  const title = kind === "today" ? "Due today" : "Overdue";
-  const showExactTime = kind === "today" && !fullList;
+  const title =
+    kind === "today" ? "Due today" : kind === "next" ? "Next due" : "Overdue";
+  const showExactTime = kind !== "overdue" && !fullList;
   const section = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const showType =
+    kind === "next" ||
     fullList ||
     (deadlines.some(({ item }) => item.kind === "todo") &&
       deadlines.some(({ item }) => item.kind === "work"));
@@ -239,7 +270,7 @@ function DeadlineList({
 
   return (
     <section
-      className={`home-deadlines${kind === "today" && !fullList ? " home-deadlines--featured" : ""}`}
+      className={`home-deadlines${showExactTime ? " home-deadlines--featured" : ""}`}
       ref={section}
       tabIndex={-1}
       aria-labelledby={showHeading ? headingId : undefined}
@@ -250,9 +281,11 @@ function DeadlineList({
           <h2 id={headingId} ref={headingRef} tabIndex={-1}>
             {title}
           </h2>
-          <span className={kind === "overdue" ? "danger-text" : undefined}>
-            {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
-          </span>
+          {kind !== "next" ? (
+            <span className={kind === "overdue" ? "danger-text" : undefined}>
+              {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
+            </span>
+          ) : null}
         </header>
       ) : null}
       {fullList &&
@@ -281,7 +314,7 @@ function DeadlineList({
         <div className="home-deadline-group" key={heading}>
           {heading ? <h3>{heading}</h3> : null}
           <ul>
-            {group.map(({ item, label, overdue }) => {
+            {group.map(({ item, label, overdue, dateLabel }) => {
               const itemLabel = itemKindLabel(item);
               const subject = subjectsById.get(
                 item.subjectId ?? "",
@@ -303,8 +336,11 @@ function DeadlineList({
                         );
                         (
                           details ??
-                          headingRef.current ??
-                          section.current
+                          (deadlines.length > 1 || fullList
+                            ? (headingRef.current ?? section.current)
+                            : document.querySelector<HTMLElement>(
+                                ".home-page h1",
+                              ))
                         )?.focus();
                         dispatch({
                           type: "patchItem",
@@ -329,6 +365,7 @@ function DeadlineList({
                     <span className="home-deadline-copy">
                       <strong>{item.displayName}</strong>
                       <small>
+                        {dateLabel ? <span>{dateLabel} ·</span> : null}
                         <span>
                           {subject
                             ? showType
@@ -345,6 +382,9 @@ function DeadlineList({
                               {label}
                             </span>
                           </>
+                        ) : null}
+                        {note ? (
+                          <span className="deadline-note">{note}</span>
                         ) : null}
                       </small>
                     </span>
@@ -542,36 +582,45 @@ function HomeTodoList({
         </h2>
         <Link to="/todo">All to-dos</Link>
       </header>
-      {todos.map((todo) => (
-        <div className="today-row" key={todo.id}>
-          <input
-            type="checkbox"
-            checked={todo.workingStatus === "completed"}
-            onChange={(event) =>
-              dispatch({
-                type: "patchItem",
-                id: todo.id,
-                patch: {
-                  workingStatus: event.target.checked
-                    ? "completed"
-                    : "not_started",
-                  completedAt: event.target.checked
-                    ? new Date().toISOString()
-                    : null,
-                },
-              })
-            }
-            aria-label={`Complete ${todo.displayName}`}
-          />
-          <button onClick={() => dispatch({ type: "select", id: todo.id })}>
-            {todo.displayName}
-          </button>
-          <span>
-            <SubjectDot subjectId={todo.subjectId} />
-            {subjectsById.get(todo.subjectId ?? "")?.displayName}
-          </span>
-        </div>
-      ))}
+      {todos.map((todo) => {
+        const deadline = describeDeadline(todo, today, settings);
+        return (
+          <div className="today-row" key={todo.id}>
+            <input
+              type="checkbox"
+              checked={todo.workingStatus === "completed"}
+              onChange={(event) =>
+                dispatch({
+                  type: "patchItem",
+                  id: todo.id,
+                  patch: {
+                    workingStatus: event.target.checked
+                      ? "completed"
+                      : "not_started",
+                    completedAt: event.target.checked
+                      ? new Date().toISOString()
+                      : null,
+                  },
+                })
+              }
+              aria-label={`Complete ${todo.displayName}`}
+            />
+            <button onClick={() => dispatch({ type: "select", id: todo.id })}>
+              {todo.displayName}
+              {deadline ? (
+                <time dateTime={deadline.iso}>
+                  {deadline.shortDate}
+                  {deadline.time ? ` · ${deadline.time}` : ""}
+                </time>
+              ) : null}
+            </button>
+            <span>
+              <SubjectDot subjectId={todo.subjectId} />
+              {subjectsById.get(todo.subjectId ?? "")?.displayName}
+            </span>
+          </div>
+        );
+      })}
       {!todos.length ? (
         <p className="home-empty-state">
           {items.some(
@@ -588,20 +637,22 @@ function HomeTodoList({
 function UpcomingList({
   today,
   risks,
-  emphasizeNext,
+  featuredAssignmentId,
 }: {
   today: Date;
   risks: Map<string, string>;
-  emphasizeNext: boolean;
+  featuredAssignmentId?: string | undefined;
 }) {
   const { items, subjectsById, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const limit = settings.upcomingAssignmentCount;
   const [expanded, setExpanded] = useState(false);
+  const [expandedDays, setExpandedDays] = useState(new Set<string>());
   const groups = useMemo(() => {
     const active = items.filter(
       (item) =>
         item.kind === "work" &&
+        item.id !== featuredAssignmentId &&
         !item.archivedAt &&
         item.workingStatus !== "completed" &&
         item.workingStatus !== "submitted",
@@ -625,11 +676,12 @@ function UpcomingList({
       else byDay.set(key, [entry]);
     }
     return [...byDay];
-  }, [items, settings.timezone, today]);
+  }, [featuredAssignmentId, items, settings.timezone, today]);
 
   const previewDays = Math.min(3, limit);
   const itemsPerDay = Math.max(1, Math.floor(limit / Math.max(1, previewDays)));
   const visibleGroups = groups.slice(0, expanded ? limit : previewDays);
+  if (!groups.length && featuredAssignmentId) return null;
   return (
     <section className="upcoming-list" aria-labelledby="home-upcoming-title">
       <header>
@@ -638,23 +690,19 @@ function UpcomingList({
       </header>
       {groups.length ? (
         <ol className="upcoming-days" id="home-upcoming-days">
-          {visibleGroups.map(([key, entries], groupIndex) => (
+          {visibleGroups.map(([key, entries]) => (
             <li key={key}>
               <time dateTime={key}>
                 {format(dateFromKey(key), "EEE d MMM")}
               </time>
               <ul>
                 {entries
-                  .slice(0, itemsPerDay)
-                  .map(({ item, due }, entryIndex) => (
-                    <li
-                      className={
-                        emphasizeNext && groupIndex === 0 && entryIndex === 0
-                          ? "next-assignment"
-                          : undefined
-                      }
-                      key={item.id}
-                    >
+                  .slice(
+                    0,
+                    expandedDays.has(key) ? entries.length : itemsPerDay,
+                  )
+                  .map(({ item, due }) => (
+                    <li key={item.id}>
                       <button
                         type="button"
                         aria-haspopup="dialog"
@@ -687,10 +735,23 @@ function UpcomingList({
                   ))}
                 {entries.length > itemsPerDay ? (
                   <li className="upcoming-overflow">
-                    <Link to={`/calendar?date=${key}`}>
-                      {entries.length - itemsPerDay} more on{" "}
-                      {format(dateFromKey(key), "d MMM")}
-                    </Link>
+                    <button
+                      type="button"
+                      aria-expanded={expandedDays.has(key)}
+                      onClick={() =>
+                        setExpandedDays((days) => {
+                          const next = new Set(days);
+                          if (next.has(key)) next.delete(key);
+                          else next.add(key);
+                          return next;
+                        })
+                      }
+                    >
+                      {expandedDays.has(key)
+                        ? "Show fewer"
+                        : `Show ${entries.length - itemsPerDay} more`}{" "}
+                      on {format(dateFromKey(key), "d MMM")}
+                    </button>
                   </li>
                 ) : null}
               </ul>
@@ -745,14 +806,17 @@ export default function HomePage() {
       }),
     [items, today, settings.timezone, settings.timeFormat],
   );
+  const featured = deadlines.dueToday.length ? null : deadlines.nextDue;
   const attentionIds = useMemo(
     () =>
       new Set(
-        [...deadlines.overdue, ...deadlines.dueToday].map(
-          ({ item }) => item.id,
-        ),
+        [
+          ...deadlines.overdue,
+          ...deadlines.dueToday,
+          ...(featured ? [featured] : []),
+        ].map(({ item }) => item.id),
       ),
-    [deadlines],
+    [deadlines, featured],
   );
   const risks = useMemo(
     () =>
@@ -813,8 +877,18 @@ export default function HomePage() {
       ) : (
         <div className="home-overview">
           <div className="home-schedule">
-            {deadlines.overdue.length || deadlines.dueToday.length ? (
+            {deadlines.overdue.length ||
+            deadlines.dueToday.length ||
+            featured ? (
               <div className="home-priority">
+                {featured ? (
+                  <DeadlineList
+                    kind="next"
+                    deadlines={[featured]}
+                    note={risks.get(featured.item.id)}
+                    previewSize={1}
+                  />
+                ) : null}
                 {deadlines.dueToday.length ? (
                   <DeadlineList
                     kind="today"
@@ -836,7 +910,9 @@ export default function HomePage() {
             <UpcomingList
               today={today}
               risks={risks}
-              emphasizeNext={!deadlines.dueToday.length}
+              featuredAssignmentId={
+                featured?.item.kind === "work" ? featured.item.id : undefined
+              }
             />
           </div>
           <div className="home-support">
