@@ -2,7 +2,6 @@ import { Pencil } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { OrganatoItem } from "@organato/domain/core";
 import { useOrganatoActions } from "../state/OrganatoProvider";
-import { SubjectDot } from "./SubjectDot";
 
 export function InspectorTitle({ item }: { item: OrganatoItem }) {
   const { dispatch } = useOrganatoActions();
@@ -35,7 +34,6 @@ export function InspectorTitle({ item }: { item: OrganatoItem }) {
 
   return (
     <div className="inspector-title">
-      <SubjectDot subjectId={item.subjectId} />
       {editing ? (
         <textarea
           ref={editor}

@@ -84,7 +84,7 @@ describe("unified assignments", () => {
     for (const item of legacyItems)
       expect(screen.getAllByText(item.displayName)).toHaveLength(1);
     expect(
-      screen.getAllByRole("button", { name: "Assignment view" })[0],
+      screen.getByRole("button", { name: "More assignment views" }),
     ).toHaveTextContent(legacyView.name);
     expect(screen.queryByLabelText("Both")).toBeNull();
   });
@@ -127,7 +127,9 @@ describe("unified assignments", () => {
       { timeout: 15_000 },
     );
     fireEvent.click(row);
-    await screen.findByLabelText("Notes");
+    await screen.findByRole("dialog", {
+      name: `Details for ${pending.displayName}`,
+    });
     expect(screen.queryByRole("button", { name: "Classification" })).toBeNull();
     expect(screen.queryByText("Decide later")).toBeNull();
     expect(screen.queryByText("Classification")).toBeNull();

@@ -63,9 +63,13 @@ export function SelectedCalendarDay({
     const list = dayList.current;
     const target = focusedTime.current;
     if (!list || !target || timeJump?.dateKey !== dateKey) return;
-    list.scrollTop +=
-      target.getBoundingClientRect().top - list.getBoundingClientRect().top;
-    target.scrollIntoView?.({ block: "nearest" });
+    if (list.scrollHeight > list.clientHeight) {
+      list.scrollTop +=
+        target.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      target.scrollIntoView?.({ block: "nearest" });
+    } else {
+      target.scrollIntoView?.({ block: "center" });
+    }
     target.focus({ preventScroll: true });
   }, [dateKey, timeJump]);
   const overdueCount = entries.filter(

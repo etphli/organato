@@ -203,34 +203,24 @@ export function AssignmentTable({
           {table.getRowModel().rows.map((row) => (
             <tr
               key={row.id}
-              tabIndex={0}
               aria-label={`Open details for ${row.original.displayName}`}
               onKeyDown={(event) => {
-                // Let embedded controls handle their own keys.
-                const target = event.target as HTMLElement;
                 if (
-                  target !== event.currentTarget &&
-                  !["TR"].includes(target.tagName)
-                ) {
+                  !(event.target instanceof HTMLButtonElement) ||
+                  !event.target.classList.contains("work-title")
+                )
                   return;
-                }
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  dispatch({ type: "select", id: row.original.id });
-                }
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  (
-                    event.currentTarget.nextElementSibling as HTMLElement | null
-                  )?.focus();
-                }
-                if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  (
-                    event.currentTarget
-                      .previousElementSibling as HTMLElement | null
-                  )?.focus();
-                }
+                const sibling =
+                  event.key === "ArrowDown"
+                    ? event.currentTarget.nextElementSibling
+                    : event.key === "ArrowUp"
+                      ? event.currentTarget.previousElementSibling
+                      : null;
+                if (!sibling) return;
+                event.preventDefault();
+                sibling
+                  .querySelector<HTMLButtonElement>(".work-title")
+                  ?.focus();
               }}
               onClick={(event) => {
                 // Clicks on inline selects/menus must not open the inspector.

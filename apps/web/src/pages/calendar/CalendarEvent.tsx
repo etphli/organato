@@ -67,6 +67,7 @@ export function CalendarEvent({
   return (
     <button
       type="button"
+      data-calendar-entry={entry.item.id}
       className={`oc-event oc-event--${variant}${
         isDeadline ? " oc-event--deadline" : ""
       }${entry.isCompleted ? " is-completed" : ""}${entry.overdueLabel ? " is-overdue" : ""}`}

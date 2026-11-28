@@ -27,6 +27,8 @@ import {
   OrganatoTimeField,
 } from "./OrganatoControls";
 import { InspectorTitle } from "./InspectorTitle";
+import { InspectorPlanFields } from "./InspectorPlanFields";
+import "./inspector-detail.css";
 import { InspectorNotes } from "./InspectorNotes";
 import { itemKindLabel } from "../lib/itemDisplay";
 import { InspectorAttachments } from "./InspectorAttachments";
@@ -666,19 +668,19 @@ function InspectorDeadline({
         <dt>Canvas deadline</dt>
         <dd>{deadlineDateTime(canvasDeadline, settings, true)}</dd>
       </dl>
+      <details className="inspector-edit-deadline">
+        <summary>Edit planner deadline</summary>
+        {fields}
+      </details>
       <button
         type="button"
-        className="text-button"
+        className="text-button inspector-canvas-reset"
         onClick={() =>
           dispatch({ type: "resetOverride", id: item.id, fieldName: "due" })
         }
       >
         Use Canvas due date
       </button>
-      <details>
-        <summary>Edit planner deadline</summary>
-        {fields}
-      </details>
     </section>
   );
 }
@@ -1150,104 +1152,12 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
               ))}
             </details>
           ) : null}
+          <InspectorPlanFields item={item} subjects={subjects} />
           <InspectorNotes key={`notes-${item.id}`} item={item} />
           <SubtaskSection item={item} />
           {selectedItem ? (
             <InspectorAttachments key={`attachments-${item.id}`} item={item} />
           ) : null}
-          <dl className="property-list">
-            <div>
-              <dt>Subject</dt>
-              <dd>
-                <OrganatoSelect
-                  ariaLabel="Subject"
-                  options={[
-                    { value: "", label: "No subject" },
-                    ...subjects.map((subject) => ({
-                      value: subject.id,
-                      label: subject.displayName,
-                    })),
-                  ]}
-                  value={item.subjectId ?? ""}
-                  onChange={(value) =>
-                    dispatch({
-                      type: "patchItem",
-                      id: item.id,
-                      patch: { subjectId: value || null },
-                    })
-                  }
-                />
-              </dd>
-            </div>
-            <div>
-              <dt>Priority</dt>
-              <dd>
-                <OrganatoSelect
-                  ariaLabel="Priority"
-                  options={[
-                    { value: "", label: "No priority" },
-                    { value: "low", label: "Low" },
-                    { value: "medium", label: "Medium" },
-                    { value: "high", label: "High" },
-                    { value: "urgent", label: "Urgent" },
-                  ]}
-                  value={item.priority ?? ""}
-                  onChange={(value) =>
-                    dispatch({
-                      type: "patchItem",
-                      id: item.id,
-                      patch: {
-                        priority: (value || null) as typeof item.priority,
-                      },
-                    })
-                  }
-                />
-              </dd>
-            </div>
-            {item.kind === "todo" ? (
-              <div>
-                <dt>Repeat</dt>
-                <dd>
-                  <OrganatoSelect
-                    ariaLabel="Repeat"
-                    options={[
-                      { value: "", label: "Does not repeat" },
-                      { value: "daily", label: "Daily" },
-                      { value: "weekdays", label: "Weekdays" },
-                      { value: "weekly", label: "Weekly" },
-                      { value: "biweekly", label: "Every two weeks" },
-                      { value: "monthly", label: "Monthly" },
-                    ]}
-                    value={item.recurrenceRule?.frequency ?? ""}
-                    onChange={(value) => {
-                      const frequency = value as NonNullable<
-                        typeof item.recurrenceRule
-                      >["frequency"];
-                      const seriesId =
-                        item.recurrenceSeriesId ?? crypto.randomUUID();
-                      dispatch({
-                        type: "patchItem",
-                        id: item.id,
-                        patch: value
-                          ? {
-                              recurrenceRule: {
-                                frequency,
-                                interval: 1,
-                                seriesId,
-                              },
-                              recurrenceSeriesId: seriesId,
-                            }
-                          : {
-                              recurrenceRule: null,
-                              recurrenceSeriesId: null,
-                            },
-                      });
-                    }}
-                  />
-                </dd>
-              </div>
-            ) : null}
-          </dl>
           <details className="inspector-section activity">
             <summary>
               <h2>Recent activity</h2>

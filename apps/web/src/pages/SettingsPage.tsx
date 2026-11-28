@@ -410,8 +410,10 @@ export default function SettingsPage() {
     if (typeof settingsTarget !== "string") return;
     const target = document.getElementById(`setting-${settingsTarget}`);
     if (settingsTarget === "section" || settingsTarget === "navigation") {
-      if (navigationType !== "POP" && document.scrollingElement) {
-        document.scrollingElement.scrollTop = 0;
+      if (navigationType !== "POP") {
+        const content = target?.closest("main");
+        if (content) content.scrollTop = 0;
+        if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
       }
       target?.focus({ preventScroll: true });
     } else {

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Flag, Pin, Repeat2 } from "lucide-react";
+import { format } from "date-fns";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -7,29 +7,19 @@ import {
   localDateKey,
   type OrganatoItem,
   visibleStatus,
-  type Priority,
 } from "@organato/domain/core";
-import { describeDeadline } from "../lib/deadlineDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import { TodoQuickCapture } from "../components/TodoQuickCapture";
-import { OrganatoSelect } from "../components/OrganatoControls";
-import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { CreateTodoControl, type NewTodoItem } from "./CreateWorkForm";
+import { dateFromKey } from "./calendar/model";
+import { TodoRow } from "./TodoRow";
 
 import "./todo.css";
 
 const todoPageSize = 50;
 const todoShowCompletedKey = "organato-todo-show-completed-v1";
-
-const priorityOptions: Array<{ value: NonNullable<Priority>; label: string }> =
-  [
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
-    { value: "urgent", label: "Urgent" },
-  ];
 
 function loadShowCompletedPreference(): boolean {
   try {
@@ -96,10 +86,6 @@ export default function TodoPage() {
   const [showCompleted, setShowCompleted] = useState(
     loadShowCompletedPreference,
   );
-  const openItem = useCallback(
-    (id: string) => dispatch({ type: "select", id }),
-    [dispatch],
-  );
   const todos = useMemo(() => {
     const compare = createItemComparator(now, settings.timezone);
     return items
@@ -110,17 +96,23 @@ export default function TodoPage() {
       })
       .map((todo) => {
         const group = todoGroup(todo, now, settings.timezone);
-        const dueToday =
-          group === "today"
-            ? (itemDeadline(todo, settings.timezone)?.getTime() ?? 0)
-            : 0;
-        return { todo, group, dueToday };
+        const due = itemDeadline(todo, settings.timezone);
+        return {
+          todo,
+          group,
+          dueToday: group === "today" ? (due?.getTime() ?? 0) : 0,
+          upcomingDay:
+            group === "upcoming" && due
+              ? localDateKey(due, settings.timezone)
+              : "",
+        };
       })
       .toSorted(
         (first, second) =>
           todoGroupOrder.indexOf(first.group) -
             todoGroupOrder.indexOf(second.group) ||
           first.dueToday - second.dueToday ||
+          first.upcomingDay.localeCompare(second.upcomingDay) ||
           Number(second.todo.pinned) - Number(first.todo.pinned) ||
           compare(first.todo, second.todo),
       );
@@ -227,6 +219,13 @@ export default function TodoPage() {
     },
     [dispatch],
   );
+  const advanceFocus = (index: number) => {
+    if (showCompleted) return;
+    const controls =
+      listRef.current?.querySelectorAll<HTMLButtonElement>(".todo-check");
+    const next = controls?.[index + 1] ?? controls?.[index - 1];
+    (next ?? listRef.current)?.focus();
+  };
   const movePage = (page: number) => {
     setPageIndex(page);
     listRef.current?.focus({ preventScroll: true });
@@ -333,163 +332,35 @@ export default function TodoPage() {
         {groups.map(({ label, key: group, count }) => {
           const rows = visibleTodos.filter((record) => record.group === group);
           if (!rows.length) return null;
+          const sections = new Map<string, typeof rows>();
+          for (const row of rows) {
+            const day = sections.get(row.upcomingDay);
+            if (day) day.push(row);
+            else sections.set(row.upcomingDay, [row]);
+          }
           return (
             <section className="todo-group" key={group}>
               <h2 className="todo-group-heading">
                 {label} <span>{count}</span>
               </h2>
-              <ul className="todo-group-rows">
-                {rows.map(({ todo, index }) => {
-                  const status = visibleStatus(todo, now, settings.timezone);
-                  const deadline = describeDeadline(todo, now, settings);
-                  return (
-                    <li
-                      key={todo.id}
-                      className={`todo-record${status === "completed" ? " completed" : ""}`}
-                    >
-                      <button
-                        className="todo-check"
-                        onClick={(event) => {
-                          if (
-                            !showCompleted &&
-                            event.currentTarget === document.activeElement
-                          ) {
-                            const controls =
-                              listRef.current?.querySelectorAll<HTMLButtonElement>(
-                                ".todo-check",
-                              );
-                            const next =
-                              controls?.[index + 1] ?? controls?.[index - 1];
-                            (next ?? listRef.current)?.focus();
-                          }
-                          dispatch({
-                            type: "patchItem",
-                            id: todo.id,
-                            patch: {
-                              workingStatus:
-                                status === "completed"
-                                  ? "not_started"
-                                  : "completed",
-                              completedAt:
-                                status === "completed"
-                                  ? null
-                                  : new Date().toISOString(),
-                            },
-                          });
-                        }}
-                        aria-label={
-                          status === "completed"
-                            ? `Reopen ${todo.displayName}`
-                            : `Complete ${todo.displayName}`
-                        }
-                      >
-                        {status === "completed" ? <Check size={15} /> : null}
-                      </button>
-                      <button
-                        className="todo-name"
-                        id={`todo-title-${todo.id}`}
-                        type="button"
-                        aria-haspopup="dialog"
-                        onClick={() => openItem(todo.id)}
-                      >
-                        {todo.pinned ? (
-                          <Pin size={14} aria-label="Pinned" />
-                        ) : null}
-                        <span>{todo.displayName}</span>
-                        <ChevronRight size={14} aria-hidden="true" />
-                      </button>
-                      <div className="todo-context">
-                        {deadline ? (
-                          <span className="todo-due">
-                            {deadline.relative ? (
-                              <strong
-                                className={
-                                  status === "overdue"
-                                    ? "danger-text"
-                                    : undefined
-                                }
-                              >
-                                {deadline.relative}
-                              </strong>
-                            ) : null}
-                            <time dateTime={deadline.iso}>
-                              {[deadline.shortDate, deadline.time]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </time>
-                          </span>
-                        ) : null}
-                        <div className="todo-properties">
-                          {todo.subjectId ? (
-                            <SubjectDot subjectId={todo.subjectId} />
-                          ) : null}
-                          <OrganatoSelect
-                            ariaLabel={`Subject for ${todo.displayName}`}
-                            className={
-                              todo.subjectId ? "" : "todo-subject-empty"
-                            }
-                            options={[
-                              {
-                                value: "",
-                                label: "No subject",
-                                triggerLabel: "Add subject",
-                              },
-                              ...subjects.map((subject) => ({
-                                value: subject.id,
-                                label: subject.displayName,
-                              })),
-                            ]}
-                            value={todo.subjectId ?? ""}
-                            onChange={(value) =>
-                              dispatch({
-                                type: "patchItem",
-                                id: todo.id,
-                                patch: { subjectId: value || null },
-                              })
-                            }
-                          />
-                          {todo.recurrenceRule ? (
-                            <span className="todo-repeat">
-                              <Repeat2 size={14} aria-hidden="true" />
-                              Repeats {todo.recurrenceRule.frequency}
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="todo-priority-control">
-                          {!todo.priority ? (
-                            <Flag size={15} aria-hidden="true" />
-                          ) : null}
-                          <OrganatoSelect
-                            ariaLabel={`Priority for ${todo.displayName}`}
-                            className={`todo-priority${todo.priority ? ` priority-${todo.priority}` : ""}`}
-                            options={[
-                              {
-                                value: "",
-                                label: "No priority",
-                                triggerLabel: "",
-                              },
-                              ...priorityOptions,
-                            ]}
-                            value={todo.priority ?? ""}
-                            onChange={(value) =>
-                              dispatch({
-                                type: "patchItem",
-                                id: todo.id,
-                                patch: {
-                                  priority:
-                                    priorityOptions.find(
-                                      (option) => option.value === value,
-                                    )?.value ?? null,
-                                },
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              {[...sections].map(([dateKey, entries]) => (
+                <div className="todo-day" key={dateKey}>
+                  {dateKey ? (
+                    <h3>{format(dateFromKey(dateKey), "EEEE d MMMM")}</h3>
+                  ) : null}
+                  <ul className="todo-group-rows">
+                    {entries.map(({ todo, index }) => (
+                      <TodoRow
+                        key={todo.id}
+                        todo={todo}
+                        now={now}
+                        dateHeading={group === "today" || Boolean(dateKey)}
+                        beforeComplete={() => advanceFocus(index)}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </section>
           );
         })}

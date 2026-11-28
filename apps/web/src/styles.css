@@ -1723,70 +1723,6 @@ kbd {
   font-size: 0.875rem;
 }
 
-.inspector-title {
-  align-items: center;
-  display: flex;
-  flex: 1;
-  gap: 9px;
-  margin: 2px 0 10px;
-  min-width: 0;
-}
-
-.inspector-title h2,
-.inspector-title textarea {
-  flex: 1;
-  font-family: ui-serif, Georgia, serif;
-  font-size: 1.5rem;
-  font-weight: 620;
-  line-height: 1.2;
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.inspector-title textarea {
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  field-sizing: content;
-  min-height: 2.25em;
-  padding: 6px;
-  resize: none;
-  width: 100%;
-}
-
-@media (max-width: 480px) {
-  .inspector-title h2,
-  .inspector-title textarea {
-    font-size: 1.375rem;
-  }
-}
-
-.inspector-rename {
-  align-items: center;
-  color: var(--secondary);
-  display: flex;
-  flex: 0 0 36px;
-  justify-content: center;
-  min-height: 36px;
-}
-
-.inspector-title textarea:is(:hover, :focus) {
-  background: var(--surface-hover);
-}
-
-.inspector-checklist-tools > summary {
-  color: var(--secondary);
-  cursor: pointer;
-  font-size: 0.875rem;
-  min-height: 34px;
-  padding-block: 7px;
-}
-
-.inspector-checklist-tools > button {
-  margin-top: 4px;
-}
-
 .inspector-planner-date {
   color: var(--text);
   font-weight: 650;
@@ -2213,12 +2149,6 @@ details.inspector-section > summary::marker {
   margin: 0 0 6px;
 }
 
-.inspector-deadline-comparison > details summary {
-  cursor: pointer;
-  font-size: 0.8125rem;
-  padding: 8px 0 0;
-}
-
 .activity > div {
   align-items: flex-start;
   display: flex;
@@ -2358,14 +2288,6 @@ details.inspector-section > summary::marker {
     --header-height: 65px;
   }
 
-  body {
-    padding-bottom: 68px;
-  }
-
-  .app-shell {
-    padding: 0 14px 72px;
-  }
-
   .sidebar {
     display: none;
   }
@@ -2373,15 +2295,10 @@ details.inspector-section > summary::marker {
   .bottom-nav {
     background: color-mix(in srgb, var(--bg) 96%, transparent);
     border-top: 1px solid var(--border-strong);
-    bottom: 0;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    left: 0;
     min-height: 65px;
     padding: 6px 3px max(6px, env(safe-area-inset-bottom));
-    position: fixed;
-    right: 0;
-    z-index: 40;
   }
 
   .bottom-nav a {

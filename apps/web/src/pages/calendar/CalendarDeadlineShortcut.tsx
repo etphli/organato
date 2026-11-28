@@ -8,9 +8,8 @@ export function CalendarDeadlineShortcut({
   entries: CalendarEntry[];
   onOpenEntry(entry: CalendarEntry): void;
 }) {
-  if (entries.filter(({ isAllDay }) => isAllDay).length < 3) return null;
   const next = nextTimedCalendarEntry(entries);
-  if (!next) return null;
+  if (!next || entries.length < 4 || entries.indexOf(next) < 2) return null;
   return (
     <div className="oc-deadline-shortcut">
       <span>Next timed deadline</span>

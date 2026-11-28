@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Flag } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -11,7 +11,7 @@ import { itemKindLabel } from "../lib/itemDisplay";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { dateFromKey } from "./calendar/model";
-import { previewTodayDeadlines, type HomeDeadline } from "./homeDeadlines";
+import type { HomeDeadline } from "./homeDeadlines";
 
 export function HomeDeadlineList({
   deadlines,
@@ -50,9 +50,16 @@ export function HomeDeadlineList({
     ? deadlines.filter(
         ({ item }) => itemType === "all" || item.kind === itemType,
       )
-    : kind === "today"
-      ? previewTodayDeadlines(deadlines, previewSize)
-      : deadlines.slice(0, previewSize);
+    : deadlines.slice(0, previewSize);
+  const urgentOutsidePreview =
+    kind === "today" && !fullList
+      ? deadlines
+          .slice(previewSize)
+          .find(({ item }) => item.priority === "urgent")
+      : undefined;
+  const urgentChoice = visible.some(({ item }) => item.priority === "urgent")
+    ? undefined
+    : urgentOutsidePreview;
   const groups = new Map<string, typeof visible>();
   for (const deadline of visible) {
     const due = itemDeadline(deadline.item, settings.timezone);
@@ -216,6 +223,19 @@ export function HomeDeadlineList({
           </ul>
         </div>
       ))}
+      {urgentChoice ? (
+        <button
+          type="button"
+          className="home-urgent-deadline"
+          aria-haspopup="dialog"
+          onClick={() => dispatch({ type: "select", id: urgentChoice.item.id })}
+        >
+          <Flag size={15} aria-hidden="true" />
+          <strong>Urgent</strong>
+          <span>{urgentChoice.item.displayName}</span>
+          <time>{urgentChoice.label}</time>
+        </button>
+      ) : null}
       {!visible.length ? (
         <p className="home-empty-state">No items match this view.</p>
       ) : null}

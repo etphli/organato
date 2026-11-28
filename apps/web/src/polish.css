@@ -875,6 +875,37 @@ textarea::placeholder {
   }
 }
 
+.home-urgent-deadline {
+  align-items: baseline;
+  border-top: 1px solid var(--border-strong);
+  color: var(--text);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  gap: 1px 7px;
+  min-height: 44px;
+  padding: 8px 4px;
+  text-align: left;
+  width: 100%;
+}
+
+.home-urgent-deadline :is(strong, svg) {
+  color: var(--warning);
+}
+
+.home-urgent-deadline > svg {
+  align-self: center;
+}
+
+.home-urgent-deadline > span {
+  overflow-wrap: anywhere;
+}
+
+.home-urgent-deadline time {
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
 .home-deadlines header > a {
   align-items: center;
   color: var(--focus);
@@ -2092,23 +2123,26 @@ textarea::placeholder {
     --mobile-nav-height: 66px;
   }
 
-  html {
-    scroll-padding-bottom: calc(
-      var(--mobile-nav-height) + env(safe-area-inset-bottom) + 10px
-    );
-  }
-
-  body {
-    padding-bottom: calc(
-      var(--mobile-nav-height) + env(safe-area-inset-bottom) + 2px
-    );
-  }
-
   .app-shell {
-    padding: 0 15px calc(74px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .app-shell > .main-content {
+    margin: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-inline: 15px;
+    scroll-padding-block: 8px 18px;
   }
 
   .page {
+    min-height: 100%;
     padding-bottom: 38px;
   }
 
@@ -2166,8 +2200,7 @@ textarea::placeholder {
   }
 
   .bottom-nav {
-    background: color-mix(in srgb, var(--bg) 94%, transparent);
-    backdrop-filter: blur(18px);
+    background: var(--bg);
     min-height: var(--mobile-nav-height);
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }

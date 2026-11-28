@@ -44,6 +44,9 @@ describe("Inspector planning sections", () => {
         </OrganatoProvider>
       </MemoryRouter>,
     );
+    fireEvent.click(
+      await screen.findByRole("button", { name: /add notes|edit notes/i }),
+    );
     const notes = await screen.findByRole("textbox", { name: "Notes" });
     act(() => notes.focus());
     act(() => update?.("Latest server notes"));

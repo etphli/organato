@@ -997,9 +997,12 @@
   width: 5px;
 }
 
-.oc-week.is-empty .oc-week__all-day,
-.oc-week.is-empty .oc-week__scroll {
+.oc-week.is-empty .oc-week__all-day {
   display: none;
+}
+
+.oc-week.is-empty .oc-week__scroll {
+  height: min(330px, calc(100dvh - 235px));
 }
 
 .oc-agenda {
@@ -1582,7 +1585,7 @@
     font-weight: 650;
     gap: 2px;
     justify-content: center;
-    min-height: 28px;
+    min-height: 36px;
     padding: 0;
     text-decoration: underline;
     text-underline-offset: 2px;

@@ -36,10 +36,6 @@ function renderAssignments({
   );
 }
 
-function assignmentViewButton() {
-  return screen.getAllByRole("button", { name: "Assignment view" })[0]!;
-}
-
 describe("Assignment controls", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -101,7 +97,9 @@ describe("Assignment controls", () => {
     expect(screen.getByText("Group lab report")).toBeInTheDocument();
     expect(screen.queryByText("Scene rehearsal")).not.toBeInTheDocument();
 
-    fireEvent.click(assignmentViewButton());
+    fireEvent.click(
+      screen.getByRole("button", { name: "More assignment views" }),
+    );
     fireEvent.click(screen.getByRole("option", { name: "All assignments" }));
 
     const count = seedItems.filter(
@@ -111,8 +109,7 @@ describe("Assignment controls", () => {
     expect(screen.getByText("Poetry analysis checkpoint")).toBeInTheDocument();
     expect(screen.getByText("Scene rehearsal")).toBeInTheDocument();
 
-    fireEvent.click(assignmentViewButton());
-    fireEvent.click(screen.getByRole("option", { name: "Active assignments" }));
+    fireEvent.click(screen.getByRole("button", { name: "Active assignments" }));
     expect(screen.queryByText("Scene rehearsal")).not.toBeInTheDocument();
   });
 
@@ -163,17 +160,13 @@ describe("Assignment controls", () => {
     renderAssignments();
 
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-    fireEvent.change(
-      screen.getByRole("textbox", { name: "Filter this view" }),
-      {
-        target: { value: "essay" },
-      },
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Filter by priority" }));
+    fireEvent.click(screen.getByRole("option", { name: "Urgent" }));
     const filterButton = screen.getByRole("button", { name: "Filter (1)" });
     fireEvent.click(filterButton);
     expect(filterButton).toHaveAttribute("aria-expanded", "false");
     expect(
-      screen.queryByRole("textbox", { name: "Filter this view" }),
+      screen.queryByRole("button", { name: "Filter by priority" }),
     ).toBeNull();
   });
 

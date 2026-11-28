@@ -9,6 +9,7 @@ import {
   type ColumnSizingState,
 } from "@tanstack/react-table";
 import {
+  ArrowDownUp,
   Columns3,
   Eye,
   EyeOff,
@@ -16,6 +17,8 @@ import {
   Link2,
   MoreHorizontal,
   Pin,
+  Search,
+  X,
 } from "lucide-react";
 import {
   useCallback,
@@ -161,7 +164,6 @@ export default function WorkPage() {
       ),
     [views],
   );
-  const pinnedViews = pageViews.filter((view) => view.isDefault);
   const createWork = useCallback(
     (item: NewWorkItem) => {
       dispatch({ type: "addWork", ...item, onCreated: setCreatedAssignmentId });
@@ -176,14 +178,14 @@ export default function WorkPage() {
     },
     [dispatch],
   );
-  const viewOptions = useMemo(
+  const savedViewOptions = useMemo(
     () => [
-      ...assignmentViewOptions,
+      { value: "all", label: "All assignments", triggerLabel: "All" },
       ...pageViews
         .toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault))
         .map((view) => ({
           value: view.id,
-          label: `${view.name} · saved view`,
+          label: view.isDefault ? `${view.name} · pinned` : view.name,
           triggerLabel: view.name,
         })),
     ],
@@ -387,9 +389,7 @@ export default function WorkPage() {
     query || priorityFilter || subjectFilter || activeView !== "active",
   );
   const activeFilterCount =
-    Number(Boolean(query)) +
-    Number(Boolean(priorityFilter)) +
-    Number(Boolean(subjectFilter));
+    Number(Boolean(priorityFilter)) + Number(Boolean(subjectFilter));
   const openListPanel = (panel: "sort" | "columns" | "filter" | "save") => {
     setListPanel((current) => (current === panel ? null : panel));
     closeViewOptions();
@@ -429,45 +429,46 @@ export default function WorkPage() {
               role="group"
               aria-label="Assignment deadline views"
             >
-              <button
-                type="button"
-                aria-pressed={activeView === "due-today"}
-                onClick={() =>
-                  applySavedView(
-                    activeView === "due-today" ? "active" : "due-today",
-                  )
+              {assignmentViewOptions
+                .filter(({ value }) => value !== "all")
+                .map(({ value, label, triggerLabel }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-label={label}
+                    aria-description={
+                      value === "due-today"
+                        ? `${todayCount} remaining`
+                        : value === "past-due"
+                          ? `${overdueCount} items`
+                          : undefined
+                    }
+                    aria-pressed={activeView === value}
+                    onClick={() => applySavedView(value)}
+                  >
+                    {triggerLabel ?? label}
+                    {value === "due-today" ? (
+                      <strong>{todayCount}</strong>
+                    ) : null}
+                    {value === "past-due" ? (
+                      <strong
+                        className={overdueCount ? "danger-text" : undefined}
+                      >
+                        {overdueCount}
+                      </strong>
+                    ) : null}
+                  </button>
+                ))}
+              <OrganatoSelect
+                ariaLabel="More assignment views"
+                className="work-saved-view-picker"
+                options={savedViewOptions}
+                placeholder="Views"
+                value={
+                  activeSavedView?.id ?? (activeView === "all" ? "all" : "")
                 }
-              >
-                <span>Due today</span>
-                <strong>{todayCount}</strong>
-              </button>
-              <button
-                type="button"
-                aria-pressed={activeView === "past-due"}
-                onClick={() =>
-                  applySavedView(
-                    activeView === "past-due" ? "active" : "past-due",
-                  )
-                }
-              >
-                <span>Overdue</span>
-                <strong className={overdueCount ? "danger-text" : undefined}>
-                  {overdueCount}
-                </strong>
-              </button>
-              {pinnedViews.map((view) => (
-                <button
-                  type="button"
-                  key={view.id}
-                  className="work-pinned-view"
-                  aria-pressed={activeView === view.id}
-                  onClick={() =>
-                    applySavedView(activeView === view.id ? "active" : view.id)
-                  }
-                >
-                  <Pin size={14} aria-hidden="true" /> <span>{view.name}</span>
-                </button>
-              ))}
+                onChange={applySavedView}
+              />
             </div>
             <div
               ref={listControlsRef}
@@ -475,20 +476,38 @@ export default function WorkPage() {
               role="group"
               aria-label="Assignment list controls"
             >
-              <OrganatoSelect
-                ariaLabel="Assignment view"
-                className="view-picker"
-                options={viewOptions}
-                value={activeView}
-                onChange={applySavedView}
-              />
+              <div className="work-search">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Search assignments"
+                  value={query}
+                  onChange={(event) => setFilter("query", event.target.value)}
+                  placeholder="Find by name"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => setFilter("query", "")}
+                    aria-label="Clear assignment search"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
               <button
                 className="text-button work-filter-button"
                 aria-expanded={showFilters}
+                aria-label={
+                  activeFilterCount ? `Filter (${activeFilterCount})` : "Filter"
+                }
                 onClick={() => openListPanel("filter")}
               >
                 <Filter size={16} aria-hidden="true" />
-                Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                <span className="work-filter-label">Filter</span>
+                {activeFilterCount > 0 ? (
+                  <span className="work-filter-count">{activeFilterCount}</span>
+                ) : null}
               </button>
               <button
                 type="button"
@@ -498,7 +517,8 @@ export default function WorkPage() {
                 aria-description={sortLabel}
                 onClick={() => openListPanel("sort")}
               >
-                Sort
+                <ArrowDownUp size={16} aria-hidden="true" />
+                <span className="work-sort-trigger-label">Sort</span>
                 <span className="work-sort-label" aria-hidden="true">
                   {" "}
                   · {sortLabel}
@@ -614,12 +634,11 @@ export default function WorkPage() {
             </div>
           </div>
         ) : null}
-        {activeFilterCount > 0 && !showFilters ? (
+        {(query || activeFilterCount > 0) && !showFilters ? (
           <p className="work-filter-summary">
             <strong>
               {filteredRowCount} {filteredRowCount === 1 ? "match" : "matches"}
             </strong>
-            {query ? <span>“{query}”</span> : null}
             {subjectFilter ? (
               <span>
                 {subjectsById.get(subjectFilter)?.displayName ?? "Subject"}
@@ -721,13 +740,6 @@ export default function WorkPage() {
         ) : null}
         {showFilters ? (
           <div className="filter-bar">
-            <input
-              aria-label="Filter this view"
-              autoFocus
-              value={query}
-              onChange={(event) => setFilter("query", event.target.value)}
-              placeholder="Filter this view…"
-            />
             <OrganatoSelect
               ariaLabel="Filter by subject"
               options={[

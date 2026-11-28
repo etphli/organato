@@ -19,23 +19,6 @@
   }
 }
 
-.view-picker {
-  background-color: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  color: var(--secondary);
-  font-size: 0.8125rem;
-  max-width: 132px;
-  min-height: var(--control-height);
-  padding-left: 9px;
-}
-
-.view-picker:hover {
-  background-color: var(--surface-hover);
-  border-color: var(--border);
-  color: var(--text);
-}
-
 .work-table-toolbar {
   align-items: center;
   border-bottom: 1px solid var(--border);
@@ -96,9 +79,50 @@
   min-width: 0;
 }
 
-.work-view-controls .view-picker {
-  border-color: var(--border-strong);
-  min-width: min(10em, 100%);
+.work-deadline-views .work-saved-view-picker {
+  max-width: min(180px, 100%);
+  min-height: 40px;
+}
+
+.work-search {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+  display: flex;
+  flex: 1 1 9rem;
+  gap: 6px;
+  min-width: 7.5rem;
+  padding-inline-start: 8px;
+}
+
+.work-search > svg {
+  flex: 0 0 auto;
+}
+
+.work-search input {
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  min-height: 38px;
+  min-width: 0;
+  padding: 0 6px 0 0;
+  width: 100%;
+}
+
+.work-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.work-search > button {
+  align-items: center;
+  display: grid;
+  justify-content: center;
+  min-height: 35px;
+  min-width: 31px;
+  padding: 0;
 }
 
 .work-view-options {
@@ -167,17 +191,17 @@
 
 @media (max-width: 760px) {
   .work-view-controls {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 4px;
   }
 
-  .work-view-controls > .organato-select {
-    min-width: 0;
+  .work-deadline-views {
+    gap: 4px;
   }
 
-  .work-view-controls .organato-select__trigger.view-picker {
-    min-width: 0;
-    width: 100%;
+  .work-deadline-views button {
+    gap: 5px;
+    padding-inline: 7px;
   }
 
   .work-view-controls > button,
@@ -230,17 +254,13 @@
 
   .work-deadline-views button {
     font-size: 0.75rem;
-    gap: 5px;
+    gap: 4px;
     min-height: 44px;
     padding-inline: 6px;
   }
 
-  .work-view-controls:has(.work-select-mode:not([hidden])) {
-    flex-wrap: wrap;
-  }
-
-  .work-view-controls:has(.work-select-mode:not([hidden])) > .organato-select {
-    flex-shrink: 0;
+  .work-deadline-views .work-saved-view-picker {
+    max-width: 4.8rem;
   }
 }
 
@@ -574,6 +594,7 @@
     grid-column: 2;
     grid-row: 1;
     align-self: center;
+    background: transparent;
     position: static;
   }
 
@@ -667,6 +688,11 @@
   font-weight: 650;
 }
 
+.work-filter-count {
+  color: var(--focus);
+  font-variant-numeric: tabular-nums;
+}
+
 .work-sort-label {
   color: var(--secondary);
   font-size: 0.8125rem;
@@ -675,6 +701,25 @@
 @media (max-width: 760px) {
   .work-sort-label {
     display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .work-filter-label,
+  .work-sort-trigger-label {
+    display: none;
+  }
+
+  .work-view-controls > :is(.work-filter-button, .work-sort-button) {
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 5px;
+  }
+
+  .work-search {
+    flex-basis: 6.65rem;
+    min-width: min(6.65rem, 100%);
   }
 }
 

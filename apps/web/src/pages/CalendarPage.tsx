@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { itemDeadline, localDateKey } from "@organato/domain/core";
 import { PageHeader } from "../components/PageHeader";
@@ -73,6 +73,8 @@ export default function CalendarPage() {
   const [searchReset, resetDaySearch] = useState(0);
   const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
   const [recentTodoId, setRecentTodoId] = useState<string | null>(null);
+  const surface = useRef<HTMLElement>(null);
+  const revealedTodo = useRef<string | null>(null);
   const [pendingMove, setPendingMove] = useState<{
     entry: CalendarEntry;
     patch: ReturnType<typeof rescheduleEntry>;
@@ -127,6 +129,28 @@ export default function CalendarPage() {
     [preferences.anchorKey, settings.firstDayOfWeek],
   );
   const filterCount = filtersActiveCount(preferences.filters);
+
+  useEffect(() => {
+    if (
+      quickCreate ||
+      !recentTodoId ||
+      newTodoHidden ||
+      recentTodoId === revealedTodo.current
+    )
+      return;
+    const rows = surface.current?.querySelectorAll<HTMLButtonElement>(
+      ".oc-event--agenda[data-calendar-entry]",
+    );
+    const row =
+      rows &&
+      Array.from(rows).find(
+        (event) => event.dataset.calendarEntry === recentTodoId,
+      );
+    if (!row) return;
+    revealedTodo.current = recentTodoId;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView?.({ block: "center" });
+  }, [quickCreate, recentTodoId, newTodoHidden, preferences.selectedDateKey]);
 
   useEffect(() => {
     if (!requestedDateKey) return;
@@ -239,7 +263,11 @@ export default function CalendarPage() {
           </button>
         </p>
       ) : null}
-      <section className="oc-calendar-surface" aria-label="Calendar surface">
+      <section
+        className="oc-calendar-surface"
+        ref={surface}
+        aria-label="Calendar surface"
+      >
         {preferences.view === "month" ? (
           <MonthView
             anchorKey={preferences.anchorKey}

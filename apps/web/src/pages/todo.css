@@ -51,6 +51,13 @@
   font-weight: 500;
 }
 
+.todo-day h3 {
+  color: var(--secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 14px 0 5px;
+}
+
 .todo-group-rows {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -234,8 +241,18 @@
 }
 
 .todo-priority-control .priority-high,
-.todo-priority-control .priority-urgent {
+.todo-priority-control .priority-urgent,
+.todo-priority-label.danger-text {
   color: var(--danger);
+}
+
+.todo-mobile-context {
+  display: none;
+}
+
+.todo-due--in-day {
+  color: var(--text);
+  font-weight: 600;
 }
 
 @media (max-width: 760px) {
@@ -250,8 +267,12 @@
   }
 
   .todo-name {
-    min-height: 38px;
+    min-height: 32px;
     width: 100%;
+  }
+
+  .todo-name svg:last-child {
+    margin-inline-start: auto;
   }
 
   .todo-context {
@@ -272,8 +293,19 @@
     gap: 2px 6px;
   }
 
-  .todo-priority-control:has(> svg),
-  .todo-context .todo-subject-empty {
+  .todo-context .organato-select,
+  .todo-priority-control,
+  .todo-properties:not(:has(.todo-mobile-context, .todo-repeat)) {
     display: none;
+  }
+
+  .todo-mobile-context {
+    display: inline;
+  }
+
+  .todo-priority-label {
+    color: var(--secondary);
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 }

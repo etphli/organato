@@ -83,19 +83,33 @@ export function getShellSyncStatus(
 
 export function AppShell({ children }: { children: ReactNode }) {
   useEffect(warmSidebarRoutes, []);
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const navigationType = useNavigationType();
   const destination = pathname.split("/")[1] ?? "";
-  const previousDestination = useRef(destination);
+  const main = useRef<HTMLElement>(null);
+  const mobilePositions = useRef(new Map<string, number>());
+  const previous = useRef({ destination, key });
   useLayoutEffect(() => {
-    if (
-      previousDestination.current !== destination &&
-      navigationType !== "POP"
+    const content = main.current;
+    const changedPage = previous.current.destination !== destination;
+    if (content && getComputedStyle(content).overflowY === "auto") {
+      const restored =
+        navigationType === "POP" ? mobilePositions.current.get(key) : undefined;
+      if (restored !== undefined || changedPage)
+        content.scrollTop = restored ?? 0;
+      mobilePositions.current.set(key, content.scrollTop);
+    } else if (
+      changedPage &&
+      navigationType !== "POP" &&
+      document.scrollingElement
     ) {
-      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      document.scrollingElement.scrollTop = 0;
     }
-    previousDestination.current = destination;
-  }, [destination, navigationType]);
+    if (navigationType === "REPLACE" && previous.current.key !== key) {
+      mobilePositions.current.delete(previous.current.key);
+    }
+    previous.current = { destination, key };
+  }, [destination, key, navigationType]);
   const owner = useAuthOwner();
   const { integrations } = useOrganatoWorkspace();
   const { syncing, revalidating } = useOrganatoUi();
@@ -197,7 +211,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </NavLink>
         </div>
       </aside>
-      <main className="main-content" id="main-content" tabIndex={-1}>
+      <main
+        ref={main}
+        className="main-content"
+        id="main-content"
+        tabIndex={-1}
+        onScroll={(event) =>
+          mobilePositions.current.set(key, event.currentTarget.scrollTop)
+        }
+      >
         {children}
       </main>
       <nav className="bottom-nav" aria-label="Primary navigation">

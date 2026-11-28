@@ -1,0 +1,161 @@
+.inspector-title {
+  align-items: flex-start;
+  display: flex;
+  flex: 1;
+  gap: 9px;
+  margin: 2px 0 10px;
+  min-width: 0;
+}
+
+.inspector-title h2,
+.inspector-title textarea {
+  flex: 1;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 620;
+  line-height: 1.2;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspector-title textarea {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  field-sizing: content;
+  min-height: 2.25em;
+  padding: 6px;
+  resize: none;
+  width: 100%;
+}
+
+@media (max-width: 480px) {
+  .inspector-title h2,
+  .inspector-title textarea {
+    font-size: clamp(1.16rem, 5.5vw, 1.375rem);
+  }
+}
+
+.inspector-rename {
+  align-items: center;
+  color: var(--secondary);
+  display: flex;
+  flex: 0 0 36px;
+  justify-content: center;
+  min-height: 36px;
+}
+
+.inspector-title textarea:is(:hover, :focus) {
+  background: var(--surface-hover);
+}
+
+.inspector-checklist-tools > summary {
+  color: var(--secondary);
+  cursor: pointer;
+  font-size: 0.875rem;
+  min-height: 34px;
+  padding-block: 7px;
+}
+
+.inspector-checklist-tools > button {
+  margin-top: 4px;
+}
+
+.inspector-plan-fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr));
+  margin: 0 0 13px;
+}
+
+.inspector-plan-fields dt {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  margin-block-end: 4px;
+}
+
+.inspector-plan-fields dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.inspector-plan-fields .organato-select {
+  display: block;
+  min-width: 0;
+}
+
+.inspector-plan-fields .organato-select__trigger {
+  min-width: 0;
+  width: 100%;
+}
+
+.inspector-edit-deadline > summary {
+  background: var(--surface-active);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 10px 9px;
+  width: fit-content;
+}
+
+.inspector-edit-deadline[open] > summary {
+  margin-bottom: 10px;
+}
+
+.inspector-deadline-comparison > .inspector-canvas-reset {
+  border-color: transparent;
+  margin-top: 3px;
+  padding-inline-start: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inspector-notes > header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.inspector-notes > header h2 {
+  margin: 0;
+  padding: 0;
+}
+
+.inspector-notes-preview {
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+.inspector-notes-preview :is(p, li) {
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.inspector-notes-preview > :first-child,
+.inspector-notes-preview h3 {
+  margin-top: 0;
+}
+
+.inspector-notes-preview > :last-child,
+.inspector-notes-preview > :last-child > :last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 360px) {
+  .inspector-deadline-comparison > dl {
+    gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inspector-deadline-comparison dt:not(:first-child) {
+    margin-top: 6px;
+  }
+}
