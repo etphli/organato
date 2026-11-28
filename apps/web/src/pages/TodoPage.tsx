@@ -1,8 +1,17 @@
 import { Check, ChevronRight, Repeat2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   createItemComparator,
   itemDeadline,
+  localDateKey,
+  type OrganatoItem,
   visibleStatus,
   type Priority,
 } from "@organato/domain/core";
@@ -34,6 +43,22 @@ function loadShowCompletedPreference(): boolean {
   }
 }
 
+const todoGroups = [
+  "Overdue",
+  "Due today",
+  "Upcoming",
+  "No due date",
+  "Completed",
+] as const;
+
+function todoGroup(todo: OrganatoItem, now: Date, timezone: string) {
+  if (todo.workingStatus === "completed") return 4;
+  if (visibleStatus(todo, now, timezone) === "overdue") return 0;
+  const due = itemDeadline(todo, timezone);
+  if (!due) return 3;
+  return localDateKey(due, timezone) === localDateKey(now, timezone) ? 1 : 2;
+}
+
 export default function TodoPage() {
   const { items, subjects, subjectsById, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
@@ -47,18 +72,20 @@ export default function TodoPage() {
     (id: string) => dispatch({ type: "select", id }),
     [dispatch],
   );
-  const todos = useMemo(
-    () =>
-      items
-        .filter((item) => {
-          if (item.kind !== "todo" || item.archivedAt) return false;
-          if (!showCompleted && item.workingStatus === "completed")
-            return false;
-          return true;
-        })
-        .toSorted(createItemComparator(now, settings.timezone)),
-    [items, now, settings.timezone, showCompleted],
-  );
+  const todos = useMemo(() => {
+    const compare = createItemComparator(now, settings.timezone);
+    return items
+      .filter((item) => {
+        if (item.kind !== "todo" || item.archivedAt) return false;
+        if (!showCompleted && item.workingStatus === "completed") return false;
+        return true;
+      })
+      .map((todo) => ({ todo, group: todoGroup(todo, now, settings.timezone) }))
+      .toSorted(
+        (first, second) =>
+          first.group - second.group || compare(first.todo, second.todo),
+      );
+  }, [items, now, settings.timezone, showCompleted]);
   const activeCount = useMemo(
     () =>
       items.filter(
@@ -69,9 +96,13 @@ export default function TodoPage() {
       ).length,
     [items],
   );
-  const hasTodos = items.some(
-    (item) => item.kind === "todo" && !item.archivedAt,
-  );
+  const completedCount = items.filter(
+    (item) =>
+      item.kind === "todo" &&
+      !item.archivedAt &&
+      item.workingStatus === "completed",
+  ).length;
+  const hasTodos = activeCount + completedCount > 0;
   const pageCount = Math.max(1, Math.ceil(todos.length / todoPageSize));
   const visibleTodos = todos.slice(
     pageIndex * todoPageSize,
@@ -115,7 +146,7 @@ export default function TodoPage() {
       <PageHeader
         title="To-do"
         creation={<AiQuickAdd variant="toolbar" />}
-        meta={`${activeCount} active${showCompleted ? ` · ${todos.length} shown` : ""}`}
+        meta={`${activeCount} active${showCompleted && completedCount ? ` · ${completedCount} completed` : ""}`}
         actions={
           <CreateTodoControl
             subjects={subjects}
@@ -145,6 +176,9 @@ export default function TodoPage() {
             </button>
           </div>
         ) : null}
+        {showCompleted && !completedCount && activeCount ? (
+          <p className="empty-line">No completed to-dos yet.</p>
+        ) : null}
         {visibleTodos.length > 0 ? (
           <div className="todo-list-head">
             <span>Task</span>
@@ -154,7 +188,7 @@ export default function TodoPage() {
             <span>Recurrence</span>
           </div>
         ) : null}
-        {visibleTodos.map((todo) => {
+        {visibleTodos.map(({ todo, group }, index) => {
           const status = visibleStatus(todo, now, settings.timezone);
           const due = itemDeadline(todo, settings.timezone);
           const priority = priorityOptions.find(
@@ -164,137 +198,152 @@ export default function TodoPage() {
             timeZone: settings.timezone,
             day: "numeric",
             month: "short",
+            ...(due &&
+            localDateKey(due, settings.timezone).slice(0, 4) !==
+              localDateKey(now, settings.timezone).slice(0, 4)
+              ? { year: "numeric" }
+              : {}),
           });
           const dueTime =
             due && todo.dueHasExplicitTime ? deadlineTime(due, settings) : null;
           return (
-            <div
-              className={`todo-record${status === "completed" ? " completed" : ""}`}
-              key={todo.id}
-            >
-              <button
-                className="todo-check"
-                onClick={(event) => {
-                  if (
-                    !showCompleted &&
-                    event.currentTarget === document.activeElement
-                  ) {
-                    const row = event.currentTarget.closest(".todo-record");
-                    const next =
-                      row?.nextElementSibling?.querySelector<HTMLButtonElement>(
-                        ".todo-check",
-                      ) ??
-                      row?.previousElementSibling?.querySelector<HTMLButtonElement>(
-                        ".todo-check",
-                      );
-                    (next ?? listRef.current)?.focus();
+            <Fragment key={todo.id}>
+              {visibleTodos[index - 1]?.group === group ? null : (
+                <h2 className="todo-group-heading">{todoGroups[group]}</h2>
+              )}
+              <div
+                className={`todo-record${status === "completed" ? " completed" : ""}`}
+              >
+                <button
+                  className="todo-check"
+                  onClick={(event) => {
+                    if (
+                      !showCompleted &&
+                      event.currentTarget === document.activeElement
+                    ) {
+                      const controls =
+                        listRef.current?.querySelectorAll<HTMLButtonElement>(
+                          ".todo-check",
+                        );
+                      const next =
+                        controls?.[index + 1] ?? controls?.[index - 1];
+                      (next ?? listRef.current)?.focus();
+                    }
+                    dispatch({
+                      type: "patchItem",
+                      id: todo.id,
+                      patch: {
+                        workingStatus:
+                          status === "completed" ? "not_started" : "completed",
+                        completedAt:
+                          status === "completed"
+                            ? null
+                            : new Date().toISOString(),
+                      },
+                    });
+                  }}
+                  aria-label={
+                    status === "completed"
+                      ? `Reopen ${todo.displayName}`
+                      : `Complete ${todo.displayName}`
                   }
-                  dispatch({
-                    type: "patchItem",
-                    id: todo.id,
-                    patch: {
-                      workingStatus:
-                        status === "completed" ? "not_started" : "completed",
-                      completedAt:
-                        status === "completed"
-                          ? null
-                          : new Date().toISOString(),
-                    },
-                  });
-                }}
-                aria-label={
-                  status === "completed"
-                    ? `Reopen ${todo.displayName}`
-                    : `Complete ${todo.displayName}`
-                }
-              >
-                {status === "completed" ? <Check size={15} /> : null}
-              </button>
-              <button
-                className="todo-name"
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => openItem(todo.id)}
-              >
-                <span>{todo.displayName}</span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-              <span
-                className={`todo-due${status === "overdue" ? " danger-text" : ""}`}
-              >
-                {due ? (
-                  <>
-                    {status === "completed"
-                      ? dueLabel
-                      : deadlineStatusLabel(todo, now, settings)}
-                    {status !== "completed" || dueTime ? (
-                      <small>
-                        {status === "completed"
-                          ? dueTime
-                          : [dueLabel, dueTime].filter(Boolean).join(" · ")}
-                      </small>
-                    ) : null}
-                  </>
-                ) : (
-                  "No due date"
-                )}
-              </span>
-              <OrganatoSelect
-                ariaLabel={`Subject for ${todo.displayName}`}
-                options={[
-                  { value: "", label: "No subject" },
-                  ...subjects.map((subject) => ({
-                    value: subject.id,
-                    label: subject.displayName,
-                  })),
-                ]}
-                value={todo.subjectId ?? ""}
-                onChange={(value) =>
-                  dispatch({
-                    type: "patchItem",
-                    id: todo.id,
-                    patch: { subjectId: value || null },
-                  })
-                }
-              />
-              <span className="todo-subject-mobile">
-                <SubjectDot subjectId={todo.subjectId} />
-                {subjectsById.get(todo.subjectId ?? "")?.displayName ??
-                  "No subject"}
-                {priority ? (
-                  <span className={`todo-priority priority-${priority.value}`}>
-                    {priority.label}
-                  </span>
-                ) : null}
-              </span>
-              <OrganatoSelect
-                ariaLabel={`Priority for ${todo.displayName}`}
-                options={[{ value: "", label: "—" }, ...priorityOptions]}
-                value={todo.priority ?? ""}
-                onChange={(value) =>
-                  dispatch({
-                    type: "patchItem",
-                    id: todo.id,
-                    patch: {
-                      priority:
-                        priorityOptions.find((option) => option.value === value)
-                          ?.value ?? null,
-                    },
-                  })
-                }
-              />
-              <span className="recurrence-label">
-                {todo.recurrenceRule ? (
-                  <>
-                    <Repeat2 size={14} /> {todo.recurrenceRule.frequency}
-                  </>
-                ) : (
-                  <span className="muted-text" aria-label="Does not repeat">
-                    —
-                  </span>
-                )}
-              </span>
-            </div>
+                >
+                  {status === "completed" ? <Check size={15} /> : null}
+                </button>
+                <button
+                  className="todo-name"
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => openItem(todo.id)}
+                >
+                  <span>{todo.displayName}</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+                <span
+                  className={`todo-due${status === "overdue" ? " danger-text" : ""}`}
+                >
+                  {due ? (
+                    <>
+                      {status === "completed"
+                        ? dueLabel
+                        : deadlineStatusLabel(todo, now, settings)}
+                      {status !== "completed" || dueTime ? (
+                        <small>
+                          {status === "completed"
+                            ? dueTime
+                            : [dueLabel, dueTime].filter(Boolean).join(" · ")}
+                        </small>
+                      ) : null}
+                    </>
+                  ) : (
+                    "No due date"
+                  )}
+                </span>
+                <OrganatoSelect
+                  ariaLabel={`Subject for ${todo.displayName}`}
+                  options={[
+                    { value: "", label: "No subject" },
+                    ...subjects.map((subject) => ({
+                      value: subject.id,
+                      label: subject.displayName,
+                    })),
+                  ]}
+                  value={todo.subjectId ?? ""}
+                  onChange={(value) =>
+                    dispatch({
+                      type: "patchItem",
+                      id: todo.id,
+                      patch: { subjectId: value || null },
+                    })
+                  }
+                />
+                <span className="todo-subject-mobile">
+                  <SubjectDot subjectId={todo.subjectId} />
+                  {subjectsById.get(todo.subjectId ?? "")?.displayName ??
+                    "No subject"}
+                  {priority ? (
+                    <span
+                      className={`todo-priority priority-${priority.value}`}
+                    >
+                      {priority.label}
+                    </span>
+                  ) : null}
+                  {todo.recurrenceRule ? (
+                    <span className="todo-recurring-mobile">
+                      Repeats {todo.recurrenceRule.frequency}
+                    </span>
+                  ) : null}
+                </span>
+                <OrganatoSelect
+                  ariaLabel={`Priority for ${todo.displayName}`}
+                  options={[{ value: "", label: "—" }, ...priorityOptions]}
+                  value={todo.priority ?? ""}
+                  onChange={(value) =>
+                    dispatch({
+                      type: "patchItem",
+                      id: todo.id,
+                      patch: {
+                        priority:
+                          priorityOptions.find(
+                            (option) => option.value === value,
+                          )?.value ?? null,
+                      },
+                    })
+                  }
+                />
+                <span className="recurrence-label">
+                  {todo.recurrenceRule ? (
+                    <>
+                      <Repeat2 size={14} /> {todo.recurrenceRule.frequency}
+                    </>
+                  ) : (
+                    <span className="muted-text" aria-label="Does not repeat">
+                      —
+                    </span>
+                  )}
+                </span>
+              </div>
+            </Fragment>
           );
         })}
         {!todos.length ? (

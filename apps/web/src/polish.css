@@ -650,7 +650,8 @@ textarea::placeholder {
   margin: 0 0 4px;
 }
 
-.work-select-mode {
+.work-select-mode,
+.work-options-panel > .work-start-selecting {
   display: none;
 }
 
@@ -701,8 +702,7 @@ textarea::placeholder {
 
 .classification-count h2,
 .mini-calendar h2,
-.today-list h2,
-.workload-strip h2 {
+.today-list h2 {
   font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -868,11 +868,6 @@ textarea::placeholder {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.home-deadlines-expanded {
-  max-height: 16rem;
-  overflow-y: auto;
 }
 
 .home-deadlines li:last-child > button {
@@ -1186,50 +1181,73 @@ textarea::placeholder {
   padding: 14px 6px;
 }
 
-.workload-strip {
+.planner-workload {
+  border-top: 1px solid var(--border-strong);
+  margin: 0 0 28px;
+  padding-top: 14px;
+}
+
+.planner-workload > header {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  justify-content: space-between;
+}
+
+.planner-workload h2 {
+  font-size: 1.0625rem;
+  margin: 0;
+}
+
+.planner-workload p,
+.planner-workload a {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  margin: 4px 0 0;
+}
+
+.planner-workload ul {
+  list-style: none;
+  margin: 12px 0 3px;
   padding: 0;
 }
 
-.workload-strip h2 {
-  padding-bottom: 10px;
-}
-
-.workload-strip > div > span {
-  border-right: 1px solid var(--border);
-  padding: 12px 8px 4px;
-}
-
-.workload-strip > div > span:last-child {
-  border-right: 0;
-}
-
-.workload-strip small,
-.workload-strip em {
-  font-size: 0.6875rem;
-}
-
-.workload-strip strong {
+.planner-workload li {
+  align-items: center;
+  border-top: 1px solid var(--border);
+  display: grid;
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  grid-template-columns: 6.25rem minmax(12px, 1fr) minmax(5.75rem, max-content);
+  min-height: 38px;
 }
 
-.workload-level {
-  background: var(--muted);
-  border-radius: 999px !important;
-  height: 3px !important;
-  width: 16px !important;
+.planner-workload li > span:last-child {
+  text-align: right;
 }
 
-.workload-low {
-  background: color-mix(in srgb, var(--focus) 42%, var(--muted));
+.planner-workload-track {
+  background: var(--surface-hover);
+  border-radius: 999px;
+  height: 6px;
 }
 
-.workload-medium {
-  background: color-mix(in srgb, var(--focus) 70%, var(--muted));
-}
-
-.workload-high {
+.planner-workload-track > span {
   background: var(--focus);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+}
+
+.planner-workload small {
+  color: var(--secondary);
+  font-size: inherit;
+}
+
+.planner-workload-busy {
+  color: var(--warning);
 }
 
 /* Tables and data-entry surfaces */
@@ -2277,11 +2295,6 @@ textarea::placeholder {
     grid-template-columns: 4.75rem minmax(0, 1fr);
   }
 
-  .workload-strip > div {
-    grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
-    min-width: 0;
-  }
-
   .classification-actions {
     gap: 3px;
     margin-left: 0;
@@ -2360,8 +2373,16 @@ textarea::placeholder {
     position: static;
   }
 
-  .work-select-mode {
+  .work-select-mode:not([hidden]) {
     display: inline-flex;
+  }
+
+  .work-options-panel > .work-start-selecting {
+    display: flex;
+  }
+
+  .work-view-controls:has(.work-select-mode:not([hidden])) .work-sort-button {
+    display: none;
   }
 
   .database-table:not(.is-selecting) .column-select {
@@ -3065,6 +3086,7 @@ textarea::placeholder {
 
 /* Let each deadline and assignment title keep its full meaning in the table. */
 .work-page .column-days > span,
+.work-page .date-cell,
 .work-page .work-name .work-title {
   overflow: visible;
   overflow-wrap: anywhere;
@@ -3077,4 +3099,15 @@ textarea::placeholder {
   flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
+}
+
+.work-page .date-cell small {
+  font-size: 0.8125rem;
+}
+
+.todo-group-heading {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  margin: 15px 0 4px;
 }

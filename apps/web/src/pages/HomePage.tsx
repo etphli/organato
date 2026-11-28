@@ -46,82 +46,84 @@ function effortMinutes(item: OrganatoItem): number {
   return 120;
 }
 
-function ForecastStrip({ today }: { today: Date }) {
+function WorkloadOverview({ today }: { today: Date }) {
   const { items, settings } = useOrganatoData();
+  const [expanded, setExpanded] = useState(false);
+  const start = localDateKey(today, settings.timezone);
   const days = useMemo(() => {
-    const buckets: Array<{ key: string; label: string; minutes: number }> = [];
-    // Key buckets by workspace-local dates: UTC ISO slices shift work around
-    // midnight for non-UTC timezones.
-    const [year = 0, month = 1, dayOfMonth = 1] = localDateKey(
-      today,
-      settings.timezone,
-    )
-      .split("-")
-      .map(Number);
-    const anchor = new Date(Date.UTC(year, month - 1, dayOfMonth, 12));
-    for (let offset = 0; offset < 14; offset += 1) {
-      const day = new Date(anchor.getTime() + offset * 86_400_000);
-      buckets.push({
-        key: localDateKey(day, settings.timezone),
-        label: day.toLocaleDateString("en-AU", {
-          timeZone: settings.timezone,
-          weekday: "narrow",
-        }),
-        minutes: 0,
-      });
-    }
+    const anchor = dateFromKey(start);
+    const buckets = Array.from({ length: 14 }, (_, offset) => {
+      const date = addDays(anchor, offset);
+      return { date, key: dateKeyFromDate(date), count: 0, minutes: 0 };
+    });
+    const byKey = new Map(buckets.map((day) => [day.key, day]));
     for (const item of items) {
       if (
         item.archivedAt ||
         item.workingStatus === "completed" ||
         item.workingStatus === "submitted"
-      ) {
+      )
         continue;
-      }
       const due = itemDeadline(item, settings.timezone);
-      if (!due) continue;
-      const key = localDateKey(due, settings.timezone);
-      const bucket = buckets.find((entry) => entry.key === key);
-      if (bucket) bucket.minutes += effortMinutes(item);
+      if (!due || due < today) continue;
+      const bucket = byKey.get(
+        item.dueDateLocal ?? localDateKey(due, settings.timezone),
+      );
+      if (!bucket) continue;
+      bucket.count += 1;
+      bucket.minutes += effortMinutes(item);
     }
     return buckets;
-  }, [items, settings.timezone, today]);
-  const max = Math.max(240, ...days.map((day) => day.minutes));
-  const overloaded = days.filter((day) => day.minutes > 240);
-  const total = days.reduce((sum, day) => sum + day.minutes, 0);
-  if (!total) return null;
+  }, [items, settings.timezone, today, start]);
+  if (days.every(({ count }) => !count)) return null;
+  const visible = expanded ? days : days.slice(0, 7);
+  const maxMinutes = Math.max(240, ...days.map(({ minutes }) => minutes));
   return (
-    <section className="forecast-strip" aria-label="Workload forecast">
-      <h2>Estimated work over the next 14 days</h2>
-      {overloaded.length ? (
-        <p className="forecast-warning" role="status">
-          More than four hours due on{" "}
-          {overloaded
-            .map(
-              (day) => `${day.key.slice(5)} (${Math.round(day.minutes / 60)}h)`,
-            )
-            .join(", ")}
-          . <Link to="/calendar">Open calendar</Link>
-        </p>
-      ) : null}
-      <div className="forecast-bars" role="list" aria-label="Daily effort">
-        {days.map((day) => (
-          <div
-            key={day.key}
-            role="listitem"
-            aria-label={`${day.key}: ${day.minutes} minutes estimated`}
-            title={`${day.key}: ${day.minutes} min`}
-          >
+    <section className="planner-workload" aria-label="Upcoming workload">
+      <header>
+        <div>
+          <h2>Upcoming workload</h2>
+          <p>Estimated time for the next {visible.length} days</p>
+        </div>
+        <Link to="/calendar">Open calendar</Link>
+      </header>
+      <ul>
+        {visible.map(({ date, key, count, minutes }) => (
+          <li key={key}>
+            <time dateTime={key}>{format(date, "EEE d MMM")}</time>
+            <span className="planner-workload-track" aria-hidden="true">
+              <span style={{ width: `${(minutes / maxMinutes) * 100}%` }} />
+            </span>
             <span
-              aria-hidden="true"
-              style={{ height: `${Math.max(2, (day.minutes / max) * 44)}px` }}
-            />
-            <small aria-hidden="true">{day.label}</small>
-          </div>
+              className={minutes > 240 ? "planner-workload-busy" : undefined}
+            >
+              {minutes ? formatEstimate(minutes) : "Free"}
+              {settings.showWorkloadStrip && count ? (
+                <small> · {count} due</small>
+              ) : null}
+            </span>
+          </li>
         ))}
-      </div>
+      </ul>
+      {days.slice(7).some(({ count }) => count > 0) ? (
+        <button
+          type="button"
+          className="text-button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show 7 days" : "Show 14 days"}
+        </button>
+      ) : null}
     </section>
   );
+}
+
+function formatEstimate(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (!hours) return `${remainder} min`;
+  return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
 }
 
 function attentionItems(
@@ -218,11 +220,7 @@ function DeadlineList({
         ) : null}
       </header>
       {visible.length > 0 ? (
-        <ul
-          id={listId}
-          className={expanded ? "home-deadlines-expanded" : undefined}
-          tabIndex={expanded ? 0 : undefined}
-        >
+        <ul id={listId}>
           {visible.map(({ item, label, overdue }) => (
             <li key={item.id}>
               <button
@@ -259,7 +257,9 @@ function DeadlineList({
           aria-expanded={expanded}
           onClick={() => setExpanded((current) => !current)}
         >
-          {expanded ? "Show fewer" : `Show all ${deadlines.length} items`}
+          {expanded
+            ? "Show fewer"
+            : `Show ${deadlines.length - previewSize} more${title === "Overdue" ? " overdue" : ""}`}
         </button>
       ) : null}
     </section>
@@ -270,7 +270,8 @@ function MiniCalendar({ today }: { today: Date }) {
   const { items, settings, subjectsById } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const currentDateKey = localDateKey(today, settings.timezone);
-  const [selectedKey, setSelectedKey] = useState(currentDateKey);
+  const [pickedKey, setSelectedKey] = useState<string | null>(null);
+  const selectedKey = pickedKey ?? currentDateKey;
   const monthKey = selectedKey.slice(0, 7);
   const calendarDays = monthDates(selectedKey, settings.firstDayOfWeek);
   const itemsByDate = useMemo(() => {
@@ -296,20 +297,23 @@ function MiniCalendar({ today }: { today: Date }) {
           <button
             aria-label="Previous month"
             onClick={() =>
-              setSelectedKey((key) => moveAnchor(key, "month", -1))
+              setSelectedKey((key) =>
+                moveAnchor(key ?? currentDateKey, "month", -1),
+              )
             }
           >
             <ChevronLeft size={15} />
           </button>
-          <button
-            aria-label="Today"
-            onClick={() => setSelectedKey(currentDateKey)}
-          >
+          <button aria-label="Today" onClick={() => setSelectedKey(null)}>
             <span className="mini-today-label">Today</span>
           </button>
           <button
             aria-label="Next month"
-            onClick={() => setSelectedKey((key) => moveAnchor(key, "month", 1))}
+            onClick={() =>
+              setSelectedKey((key) =>
+                moveAnchor(key ?? currentDateKey, "month", 1),
+              )
+            }
           >
             <ChevronRight size={15} />
           </button>
@@ -420,7 +424,13 @@ function HomeTodoList({
   return (
     <section className="today-list">
       <header>
-        <h2>To-dos</h2>
+        <h2>
+          {items.some(
+            (item) => item.kind === "todo" && attentionIds.has(item.id),
+          )
+            ? "Other to-dos"
+            : "To-dos"}
+        </h2>
         <Link to="/todo">All to-dos</Link>
       </header>
       {settings.showQuickTodo && aiAvailable ? (
@@ -535,7 +545,7 @@ function UpcomingList({
     <section className="upcoming-list" aria-labelledby="home-upcoming-title">
       <header>
         <h2 id="home-upcoming-title">Upcoming assignments</h2>
-        <Link to="/assignments">All assignments</Link>
+        <Link to="/assignments?view=all">All assignments</Link>
       </header>
       {groups.length ? (
         <ol className="upcoming-days" id="home-upcoming-days">
@@ -599,54 +609,6 @@ function UpcomingList({
           {expanded ? "Show fewer days" : "Show more dates"}
         </button>
       ) : null}
-    </section>
-  );
-}
-
-function WorkloadStrip({ today }: { today: Date }) {
-  const { items, settings } = useOrganatoData();
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = addDays(today, index);
-    const dateKey = localDateKey(date, settings.timezone);
-    const count = items.filter((item) => {
-      if (
-        item.archivedAt ||
-        ["completed", "submitted"].includes(item.workingStatus)
-      ) {
-        return false;
-      }
-      const due = itemDeadline(item, settings.timezone);
-      if (!due) return false;
-      return localDateKey(due, settings.timezone) === dateKey;
-    }).length;
-    const level =
-      count === 0
-        ? "Clear"
-        : count === 1
-          ? "Low"
-          : count < 4
-            ? "Medium"
-            : "High";
-    return [format(date, "EEE d MMM"), level, count] as const;
-  });
-  if (days.every(([, , count]) => count === 0)) return null;
-  return (
-    <section className="workload-strip" aria-label="7-day item counts">
-      <h2>
-        Items due over the next 7 days <Link to="/calendar">Open calendar</Link>
-      </h2>
-      <div>
-        {days.map(([date, level, count]) => (
-          <span key={date}>
-            <small>{date}</small>
-            <strong>{level}</strong>
-            <em>
-              <i className={`workload-level workload-${level.toLowerCase()}`} />
-              {count} {count === 1 ? "item" : "items"}
-            </em>
-          </span>
-        ))}
-      </div>
     </section>
   );
 }
@@ -728,8 +690,7 @@ export default function HomePage() {
           </div>
         </div>
       )}
-      {settings.showWorkloadStrip ? <WorkloadStrip today={today} /> : null}
-      <ForecastStrip today={today} />
+      <WorkloadOverview today={today} />
     </div>
   );
 }

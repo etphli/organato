@@ -63,6 +63,7 @@ export function WeekView({
   selectedDateKey,
   todayDateKey,
   timezone,
+  now,
   timeFormat,
   dragEnabled,
   filtersActive,
@@ -77,6 +78,7 @@ export function WeekView({
   selectedDateKey: string;
   todayDateKey: string;
   timezone: string;
+  now: Date;
   timeFormat: "12h" | "24h";
   dragEnabled: boolean;
   filtersActive: boolean;
@@ -94,7 +96,6 @@ export function WeekView({
   const visibleEntries = weekKeys.flatMap(
     (dateKey) => entries.get(dateKey) ?? [],
   );
-  const now = new Date();
   const nowDateKey = todayDateKey;
   const currentMinutes = minutesInTimezone(now, timezone);
   const currentTop = ((currentMinutes - startHour * 60) / visibleMinutes) * 100;
@@ -328,7 +329,9 @@ export function WeekView({
                               <span>{timeLabel}</span>
                               <strong>{group.length} items</strong>
                             </summary>
-                            <div className="oc-week-group-panel">
+                            <div
+                              className={`oc-week-group-panel${minutes >= 18 * 60 ? " opens-up" : ""}`}
+                            >
                               {group.map(renderEvent)}
                             </div>
                           </details>

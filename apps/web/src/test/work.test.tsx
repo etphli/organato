@@ -143,7 +143,7 @@ describe("Assignment controls", () => {
     renderAssignments();
     fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(
-      screen.getByRole("dialog", { name: "Add the details" }),
+      screen.getByRole("dialog", { name: "New assignment" }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Due date" }));
 

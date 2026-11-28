@@ -863,6 +863,10 @@
   width: min(260px, 60vw);
 }
 
+.oc-week-group-panel.opens-up {
+  bottom: 100%;
+}
+
 .oc-week-day-column:nth-last-child(-n + 2) .oc-week-group-panel {
   right: 0;
 }
@@ -993,9 +997,9 @@
 
 .oc-agenda-day > header button:last-child {
   color: var(--muted);
-  font-size: 0.61rem;
+  font-size: 0.8125rem;
   justify-self: start;
-  opacity: 1;
+  min-height: 44px;
 }
 
 .oc-agenda-earlier summary {
@@ -1158,10 +1162,6 @@
   font-size: 0.7rem;
 }
 
-.oc-quick-create__fields input[type="checkbox"] {
-  margin: 0;
-}
-
 .oc-quick-create__fields small {
   color: var(--muted);
   font-size: 0.65rem;
@@ -1318,11 +1318,12 @@
 
   .oc-filter-popover {
     bottom: calc(66px + env(safe-area-inset-bottom) + 8px);
-    max-height: calc(100vh - 220px);
+    left: 12px;
+    max-height: calc(100svh - 185px);
     position: fixed;
     right: 12px;
     top: auto;
-    width: min(280px, calc(100vw - 24px));
+    width: auto;
   }
 
   body:has(.oc-filter-menu[open]) .toast {
@@ -1504,4 +1505,44 @@
 .oc-filter-message button {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.oc-quick-time {
+  border: 0;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.oc-quick-time legend {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
+.oc-quick-time > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.oc-quick-time label {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-height: 40px;
+}
+
+.oc-quick-date-error {
+  color: var(--secondary);
+  font-size: 0.875rem;
+  margin: 3px 0 0;
+}
+
+@media (max-width: 760px) {
+  .oc-selected-day-list {
+    max-height: none;
+    overflow: visible;
+  }
 }

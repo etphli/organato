@@ -113,9 +113,8 @@ function CreateWorkFormComponent({
       >
         <header>
           <div>
-            <span>New {itemNoun}</span>
             <h2 id="create-work-title">
-              {natural ? "Describe your assignment" : "Add the details"}
+              {natural ? "Describe your assignment" : `New ${itemNoun}`}
             </h2>
           </div>
           <button
@@ -436,8 +435,7 @@ function CreateTodoFormComponent({
       >
         <header>
           <div>
-            <span>New to-do</span>
-            <h2 id="create-todo-title">Add the details</h2>
+            <h2 id="create-todo-title">New to-do</h2>
           </div>
           <button
             type="button"

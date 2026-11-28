@@ -21,7 +21,6 @@ import {
   Link2,
   MoreHorizontal,
   Pin,
-  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -103,9 +102,7 @@ function CompactAssignmentDetails({
   settings: WorkspaceSettings;
   visibleColumns: Set<string>;
 }) {
-  const due = itemDeadline(item, settings.timezone);
-  const status = visibleStatus(item, now, settings.timezone);
-  const overdue = status === "overdue";
+  const deadline = assignmentDeadline(item, now, settings);
   const priority = item.priority
     ? priorityOptions.find(({ value }) => value === item.priority)?.label
     : null;
@@ -117,30 +114,19 @@ function CompactAssignmentDetails({
       <div>
         {visibleColumns.has("due") ? (
           <span>
-            {due ? (
-              <time dateTime={due.toISOString()}>
-                {due.toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  ...(!dueHasCurrentYear(due, now, settings.timezone)
-                    ? { year: "numeric" }
-                    : {}),
-                  timeZone: settings.timezone,
-                })}
-                {item.dueHasExplicitTime
-                  ? ` at ${deadlineTime(due, settings)}`
-                  : ""}
+            {deadline ? (
+              <time dateTime={deadline.iso}>
+                {deadline.shortDate}
+                {deadline.time ? ` at ${deadline.time}` : ""}
               </time>
             ) : (
               "No due date"
             )}
           </span>
         ) : null}
-        {visibleColumns.has("days") &&
-        due &&
-        !["completed", "submitted"].includes(item.workingStatus) ? (
-          <span className={overdue ? "danger-text" : undefined}>
-            {deadlineStatusLabel(item, now, settings)}
+        {visibleColumns.has("days") && deadline?.relative ? (
+          <span className={deadline.overdue ? "danger-text" : undefined}>
+            {deadline.relative}
           </span>
         ) : null}
       </div>
@@ -161,11 +147,37 @@ function CompactAssignmentDetails({
   );
 }
 
-function dueHasCurrentYear(due: Date, now: Date, timezone: string): boolean {
-  return (
-    localDateKey(due, timezone).slice(0, 4) ===
-    localDateKey(now, timezone).slice(0, 4)
-  );
+function assignmentDeadline(
+  item: OrganatoItem,
+  now: Date,
+  settings: Pick<WorkspaceSettings, "timezone" | "timeFormat">,
+) {
+  const due = itemDeadline(item, settings.timezone);
+  if (!due) return null;
+  const { timezone } = settings;
+  const overdue = visibleStatus(item, now, timezone) === "overdue";
+  const relative =
+    item.workingStatus === "completed" || item.workingStatus === "submitted"
+      ? null
+      : deadlineStatusLabel(item, now, settings);
+  const calendarDate = (includeYear: boolean) =>
+    due.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: timezone,
+      ...(includeYear ? { year: "numeric" } : {}),
+    });
+  return {
+    iso: due.toISOString(),
+    date: calendarDate(true),
+    shortDate: calendarDate(
+      localDateKey(due, timezone).slice(0, 4) !==
+        localDateKey(now, timezone).slice(0, 4),
+    ),
+    time: item.dueHasExplicitTime ? deadlineTime(due, settings) : null,
+    relative,
+    overdue,
+  };
 }
 
 function matchesSavedAssignment(
@@ -215,7 +227,8 @@ function matchesSavedAssignment(
 
 export default function WorkPage() {
   const page = "assignments";
-  const { items, subjects, subjectsById, views, settings } = useOrganatoData();
+  const { items, subjects, subjectsById, views, settings, ready } =
+    useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const [sorting, setSorting] = useState<SortingState>([
     { id: "due", desc: false },
@@ -283,7 +296,7 @@ export default function WorkPage() {
       {
         value: "all",
         label: "All assignments",
-        triggerLabel: "All assignments",
+        triggerLabel: "All",
       },
       ...views
         .filter(
@@ -300,7 +313,7 @@ export default function WorkPage() {
         if (item.kind !== "work" || item.archivedAt) return false;
         if (priorityFilter && item.priority !== priorityFilter) return false;
         const status = visibleStatus(item, now, settings.timezone);
-        if (activeView === "active") {
+        if (activeView !== "all" && !activeSavedView) {
           if (status === "completed" && !showCompleted) return false;
           if (status === "submitted" && !settings.showSubmittedActive)
             return false;
@@ -411,28 +424,26 @@ export default function WorkPage() {
           header: "Due",
           sortingFn: "datetime",
           sortUndefined: "last",
-          cell: ({ getValue, row }) => {
-            const value = getValue();
-            if (!value) return <span className="muted-text">No due date</span>;
-            const deadline = new Date(value);
+          cell: ({ row, table }) => {
+            const deadline = assignmentDeadline(row.original, now, {
+              timezone: settings.timezone,
+              timeFormat: settings.timeFormat,
+            });
+            if (!deadline)
+              return <span className="muted-text">No due date</span>;
             return (
               <span className="date-cell">
-                <time dateTime={value}>
-                  {deadline.toLocaleDateString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    timeZone: settings.timezone,
-                  })}
+                <time dateTime={deadline.iso}>
+                  {deadline.date} · {deadline.time ?? "All day"}
                 </time>
-                <small>
-                  {row.original.dueHasExplicitTime
-                    ? deadlineTime(deadline, {
-                        timezone: settings.timezone,
-                        timeFormat: settings.timeFormat,
-                      })
-                    : "All day"}
-                </small>
+                {table.getColumn("days")?.getIsVisible() &&
+                deadline.relative ? (
+                  <small
+                    className={deadline.overdue ? "danger-text" : undefined}
+                  >
+                    {deadline.relative}
+                  </small>
+                ) : null}
               </span>
             );
           },
@@ -442,22 +453,17 @@ export default function WorkPage() {
         id: "days",
         size: 125,
         header: "Due status",
-        cell: ({ row }) => (
-          <span
-            className={
-              visibleStatus(row.original, now, settings.timezone) === "overdue"
-                ? "danger-text"
-                : ""
-            }
-          >
-            {["completed", "submitted"].includes(row.original.workingStatus)
-              ? "—"
-              : deadlineStatusLabel(row.original, now, {
-                  timezone: settings.timezone,
-                  timeFormat: settings.timeFormat,
-                })}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const deadline = assignmentDeadline(row.original, now, {
+            timezone: settings.timezone,
+            timeFormat: settings.timeFormat,
+          });
+          return (
+            <span className={deadline?.overdue ? "danger-text" : undefined}>
+              {deadline?.relative ?? "—"}
+            </span>
+          );
+        },
       }),
       columnHelper.accessor("subjectId", {
         id: "subject",
@@ -591,6 +597,7 @@ export default function WorkPage() {
   const visibleColumns = new Set(
     table.getVisibleLeafColumns().map((column) => column.id),
   );
+  const showSeparateDueStatus = !visibleColumns.has("due");
   const firstVisibleRow = filteredRowCount
     ? pagination.pageIndex * pagination.pageSize + 1
     : 0;
@@ -647,9 +654,8 @@ export default function WorkPage() {
   useEffect(() => {
     if (appliedSharedView.current) return;
     const shared = pageViews.find((view) => view.id === activeView);
-    if (activeView !== "active" && activeView !== "all" && !shared) return;
     if (!shared) {
-      if (activeView !== "active" && activeView !== "all") {
+      if (ready && activeView !== "active" && activeView !== "all") {
         setActiveView("active");
         setSearchParams(
           (current) => {
@@ -664,7 +670,7 @@ export default function WorkPage() {
     appliedSharedView.current = true;
     applySavedView(shared.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageViews]);
+  }, [pageViews, ready]);
   const toggleCompleted = () => {
     const next = !showCompleted;
     setShowCompleted(next);
@@ -741,14 +747,23 @@ export default function WorkPage() {
         </button>
         <button
           type="button"
+          className="text-button work-sort-button"
+          aria-expanded={showSort}
+          onClick={() => openListPanel("sort")}
+        >
+          Sort
+        </button>
+        <button
+          type="button"
           className="text-button work-select-mode"
+          hidden={!selecting}
           aria-pressed={selecting}
           onClick={() => {
             if (selecting) setRowSelection({});
             setSelecting(!selecting);
           }}
         >
-          {selecting ? "Done" : "Select"}
+          Done
         </button>
         <details
           ref={viewOptionsRef}
@@ -764,9 +779,18 @@ export default function WorkPage() {
             <span className="work-options-label">Options</span>
           </summary>
           <div className="work-options-panel">
-            <button type="button" onClick={() => openListPanel("sort")}>
-              <SlidersHorizontal size={16} aria-hidden="true" /> Sort
-            </button>
+            {!selecting ? (
+              <button
+                type="button"
+                className="work-start-selecting"
+                onClick={() => {
+                  setSelecting(true);
+                  closeViewOptions();
+                }}
+              >
+                Select assignments
+              </button>
+            ) : null}
             <button type="button" onClick={() => openListPanel("columns")}>
               <Columns3 size={16} aria-hidden="true" /> Columns
             </button>
@@ -1036,7 +1060,7 @@ export default function WorkPage() {
             Next
           </button>
         </nav>
-      ) : filteredRowCount && (activeFilterCount || activeView !== "active") ? (
+      ) : activeFilterCount || (filteredRowCount && activeView !== "active") ? (
         <p className="item-count" role="status">
           {filteredRowCount} {resultNoun}
         </p>
@@ -1048,79 +1072,84 @@ export default function WorkPage() {
           <thead>
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
-                {group.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    style={{ width: header.getSize() }}
-                    aria-sort={
-                      header.column.getIsSorted() === "asc"
-                        ? "ascending"
-                        : header.column.getIsSorted() === "desc"
-                          ? "descending"
-                          : "none"
-                    }
-                    className={`column-${header.id}`}
-                  >
-                    {header.column.getCanSort() ? (
-                      <button
-                        type="button"
-                        className="column-sort-button"
-                        onClick={header.column.getToggleSortingHandler()}
-                        aria-label={`Sort by ${header.column.id}`}
-                      >
-                        {flexRender(
+                {group.headers
+                  .filter(
+                    (header) =>
+                      showSeparateDueStatus || header.column.id !== "days",
+                  )
+                  .map((header) => (
+                    <th
+                      key={header.id}
+                      style={{ width: header.getSize() }}
+                      aria-sort={
+                        header.column.getIsSorted() === "asc"
+                          ? "ascending"
+                          : header.column.getIsSorted() === "desc"
+                            ? "descending"
+                            : "none"
+                      }
+                      className={`column-${header.id}`}
+                    >
+                      {header.column.getCanSort() ? (
+                        <button
+                          type="button"
+                          className="column-sort-button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          aria-label={`Sort by ${header.column.id}`}
+                        >
+                          {flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )}
+                          {header.column.getIsSorted() ? (
+                            <span aria-hidden="true">
+                              {header.column.getIsSorted() === "asc"
+                                ? " ↑"
+                                : " ↓"}
+                            </span>
+                          ) : null}
+                        </button>
+                      ) : (
+                        flexRender(
                           header.column.columnDef.header,
                           header.getContext(),
-                        )}
-                        {header.column.getIsSorted() ? (
-                          <span aria-hidden="true">
-                            {header.column.getIsSorted() === "asc"
-                              ? " ↑"
-                              : " ↓"}
-                          </span>
-                        ) : null}
-                      </button>
-                    ) : (
-                      flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
-                      )
-                    )}
-                    <span
-                      className={`column-resizer${header.column.getIsResizing() ? " active" : ""}`}
-                      role="separator"
-                      aria-orientation="vertical"
-                      aria-label={`Resize ${header.column.id} column`}
-                      aria-valuenow={Math.round(header.getSize())}
-                      tabIndex={0}
-                      onMouseDown={header.getResizeHandler()}
-                      onTouchStart={header.getResizeHandler()}
-                      onClick={(event) => event.stopPropagation()}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key === "ArrowLeft" ||
-                          event.key === "ArrowRight"
-                        ) {
-                          event.preventDefault();
-                          const delta = event.key === "ArrowLeft" ? -12 : 12;
-                          const next = Math.max(60, header.getSize() + delta);
-                          table.setColumnSizing((old) => ({
-                            ...old,
-                            [header.column.id]: next,
-                          }));
-                        }
-                        if (event.key === "Home") {
-                          event.preventDefault();
-                          table.setColumnSizing((old) => {
-                            const next = { ...old };
-                            delete next[header.column.id];
-                            return next;
-                          });
-                        }
-                      }}
-                    />
-                  </th>
-                ))}
+                        )
+                      )}
+                      <span
+                        className={`column-resizer${header.column.getIsResizing() ? " active" : ""}`}
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`Resize ${header.column.id} column`}
+                        aria-valuenow={Math.round(header.getSize())}
+                        tabIndex={0}
+                        onMouseDown={header.getResizeHandler()}
+                        onTouchStart={header.getResizeHandler()}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === "ArrowLeft" ||
+                            event.key === "ArrowRight"
+                          ) {
+                            event.preventDefault();
+                            const delta = event.key === "ArrowLeft" ? -12 : 12;
+                            const next = Math.max(60, header.getSize() + delta);
+                            table.setColumnSizing((old) => ({
+                              ...old,
+                              [header.column.id]: next,
+                            }));
+                          }
+                          if (event.key === "Home") {
+                            event.preventDefault();
+                            table.setColumnSizing((old) => {
+                              const next = { ...old };
+                              delete next[header.column.id];
+                              return next;
+                            });
+                          }
+                        }}
+                      />
+                    </th>
+                  ))}
               </tr>
             ))}
           </thead>
@@ -1170,11 +1199,20 @@ export default function WorkPage() {
                   dispatch({ type: "select", id: row.original.id });
                 }}
               >
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className={`column-${cell.column.id}`}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
+                {row
+                  .getVisibleCells()
+                  .filter(
+                    (cell) =>
+                      showSeparateDueStatus || cell.column.id !== "days",
+                  )
+                  .map((cell) => (
+                    <td key={cell.id} className={`column-${cell.column.id}`}>
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext(),
+                      )}
+                    </td>
+                  ))}
                 <CompactAssignmentDetails
                   item={row.original}
                   subject={
@@ -1209,9 +1247,16 @@ export default function WorkPage() {
             <button
               type="button"
               className="text-button"
-              onClick={() => applySavedView("active")}
+              onClick={() => {
+                if (activeFilterCount) {
+                  setQuery("");
+                  setPriorityFilter("");
+                } else applySavedView("active");
+              }}
             >
-              Clear filters
+              {activeFilterCount
+                ? "Clear filters"
+                : "Return to active assignments"}
             </button>
           ) : !showCompleted ? (
             <button

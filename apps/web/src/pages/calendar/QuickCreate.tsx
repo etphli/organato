@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Clock3 } from "lucide-react";
+import { CalendarDays } from "lucide-react";
+import { isValidLocalDate } from "@organato/domain/core";
 import {
   OrganatoDatePicker,
   OrganatoTimeField,
@@ -30,6 +31,9 @@ export function CalendarQuickCreate({
   const [date, setDate] = useState(dateKey);
   const [hasTime, setHasTime] = useState(initialMinutes !== null);
   const [time, setTime] = useState(() => timeFromMinutes(initialMinutes));
+  const validDate = isValidLocalDate(date);
+  const canSave =
+    Boolean(name.trim()) && validDate && (!hasTime || Boolean(time));
   const dialogRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -75,7 +79,7 @@ export function CalendarQuickCreate({
           onSubmit={(event) => {
             event.preventDefault();
             const trimmed = name.trim();
-            if (!trimmed) return;
+            if (!canSave) return;
             onSave({
               name: trimmed,
               dateKey: date,
@@ -102,15 +106,28 @@ export function CalendarQuickCreate({
                 onChange={setDate}
               />
             </label>
-            <label>
-              <Clock3 size={15} aria-hidden="true" />
-              <span>Time</span>
-              <input
-                type="checkbox"
-                checked={hasTime}
-                onChange={(event) => setHasTime(event.target.checked)}
-                aria-label="Set an exact time"
-              />
+            <fieldset className="oc-quick-time">
+              <legend>Time</legend>
+              <div>
+                <label>
+                  <input
+                    type="radio"
+                    name="calendar-time-mode"
+                    checked={!hasTime}
+                    onChange={() => setHasTime(false)}
+                  />
+                  All day
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="calendar-time-mode"
+                    checked={hasTime}
+                    onChange={() => setHasTime(true)}
+                  />
+                  At a time
+                </label>
+              </div>
               {hasTime ? (
                 <OrganatoTimeField
                   timeFormat={timeFormat}
@@ -118,11 +135,14 @@ export function CalendarQuickCreate({
                   value={time}
                   onChange={setTime}
                 />
-              ) : (
-                <small>All day</small>
-              )}
-            </label>
+              ) : null}
+            </fieldset>
           </div>
+          {!validDate ? (
+            <p className="oc-quick-date-error" role="status">
+              Choose a date to save this to-do.
+            </p>
+          ) : null}
           <footer>
             <button type="button" onClick={onCancel}>
               Cancel
@@ -130,7 +150,7 @@ export function CalendarQuickCreate({
             <button
               type="submit"
               className="oc-quick-create__submit"
-              disabled={!name.trim() || (hasTime && !time)}
+              disabled={!canSave}
             >
               Create to-do
             </button>

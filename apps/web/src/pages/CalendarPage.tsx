@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { AgendaView } from "./calendar/AgendaView";
 import {
@@ -65,11 +66,18 @@ export default function CalendarPage() {
   );
   const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
   const [newTodoHidden, setNewTodoHidden] = useState(false);
-  const todayDateKey = todayKey(settings.timezone);
+  const now = usePlannerClock();
+  const todayDateKey = todayKey(settings.timezone, now);
   const entries = useMemo(
     () =>
-      buildCalendarEntries(items, subjectsById, settings, preferences.filters),
-    [items, preferences.filters, settings, subjectsById],
+      buildCalendarEntries(
+        items,
+        subjectsById,
+        settings,
+        preferences.filters,
+        now,
+      ),
+    [items, now, preferences.filters, settings, subjectsById],
   );
   const groupedEntries = useMemo(() => entriesByDate(entries), [entries]);
   const visibleSubjects = useMemo(() => {
@@ -234,6 +242,7 @@ export default function CalendarPage() {
             selectedDateKey={preferences.selectedDateKey}
             todayDateKey={todayDateKey}
             timezone={settings.timezone}
+            now={now}
             timeFormat={settings.timeFormat}
             dragEnabled={settings.dragCalendarReschedule}
             filtersActive={filterCount > 0}

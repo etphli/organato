@@ -50,7 +50,10 @@ const genericOptions: Partial<
   home: [
     ["Show mini calendar", "Use the compact month on desktop."],
     ["Show quick todo", "Keep fast creation on Home."],
-    ["Show workload strip", "Summarise the next seven days."],
+    [
+      "Show due item counts",
+      "Include item counts beside time estimates in Home’s workload.",
+    ],
   ],
   work: [
     ["Sticky Name column", "Keep identity visible on wide tables."],
@@ -161,7 +164,7 @@ function ToggleRows({ category }: { category: SettingsCategoryId }) {
   const settingFields: Record<string, keyof typeof settings> = {
     "Show mini calendar": "showMiniCalendar",
     "Show quick todo": "showQuickTodo",
-    "Show workload strip": "showWorkloadStrip",
+    "Show due item counts": "showWorkloadStrip",
     "Sticky Name column": "stickyNameColumn",
     "Inline editing": "inlineEditing",
     "Show source icons": "showSourceIcons",

@@ -85,22 +85,14 @@ export function AccountAccessSection() {
         >
           <span>
             {searchableSettings["workspace-timezone"].label}
-            <small>Daylight-saving aware for dates and reminders.</small>
+            <small>Used for deadlines and reminders. Read-only.</small>
           </span>
           <span className="field-value">{settings.timezone}</span>
         </div>
       </div>
 
       <div className="settings-block">
-        <div className="settings-block-heading">
-          <h3>Private workspace account</h3>
-          <span className="settings-count">Isolated</span>
-        </div>
-        <p className="settings-quiet-state">
-          This workspace belongs only to the Google account below. Other people
-          who sign in receive separate workspaces and cannot see or change your
-          data, settings, or integrations.
-        </p>
+        <h3>Workspace owner</h3>
         {identity ? (
           <div className="identity-row">
             <span className="avatar" aria-hidden="true">
@@ -111,6 +103,11 @@ export function AccountAccessSection() {
               <small>{lastSignIn(identity.last_login_at)}</small>
             </span>
           </div>
+        ) : null}
+        {identity ? (
+          <p className="settings-quiet-state">
+            Only this Google account can access this workspace.
+          </p>
         ) : null}
         {!identity && !error ? (
           <p className="settings-quiet-state">Loading account…</p>

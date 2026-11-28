@@ -6,7 +6,7 @@ import {
   useState,
   type Ref,
 } from "react";
-import { ArrowUp, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   aiTaskSchema,
   type AiDestination,
@@ -139,7 +139,7 @@ export function AiQuickAdd({
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
           >
-            <ArrowUp size={15} aria-hidden="true" />
+            Preview
           </button>
         </form>
       ) : value.trim() ? (
