@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { X } from "lucide-react";
 
 export function CalendarDaySearch({
   query,
@@ -21,19 +22,21 @@ export function CalendarDaySearch({
           type="search"
           className="oc-day-search"
           aria-label="Search this day"
-          placeholder="Search this day"
+          placeholder="Title, subject, or time"
+          data-dialog-list-fallback
           value={query}
           onChange={(event) => onChange(event.target.value)}
         />
         {query ? (
           <button
             type="button"
+            aria-label="Clear search"
             onClick={() => {
               onChange("");
               input.current?.focus();
             }}
           >
-            Clear search
+            <X size={16} aria-hidden="true" />
           </button>
         ) : null}
       </div>

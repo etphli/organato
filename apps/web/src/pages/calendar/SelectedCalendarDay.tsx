@@ -50,6 +50,7 @@ export function SelectedCalendarDay({
       ref={ref}
       className="oc-selected-day"
       aria-label="Selected calendar day"
+      data-dialog-list
       tabIndex={-1}
     >
       <header>

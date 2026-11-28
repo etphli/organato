@@ -27,6 +27,17 @@ const hours = Array.from(
   (_, index) => startHour + index,
 );
 
+function scrollToWeekHour(timeline: HTMLElement, hour: number) {
+  const label = timeline
+    .querySelector(".oc-week__time-axis")
+    ?.children.item(Math.max(0, hour - startHour));
+  if (!label) return;
+  timeline.scrollTop +=
+    label.getBoundingClientRect().top -
+    timeline.getBoundingClientRect().top -
+    3;
+}
+
 function minuteFromPointer(
   event: MouseEvent<HTMLElement> | DragEvent<HTMLElement>,
 ): number {
@@ -153,8 +164,10 @@ export function WeekView({
     const nextScheduled = selectedEntries.find(
       (entry) => (entry.startMinutes ?? -1) >= currentMinutes,
     )?.startMinutes;
+    const track = scroll.querySelector(".oc-week__time-axis");
     const visibleSpan =
-      (scroll.clientHeight / scroll.scrollHeight) * visibleMinutes;
+      (scroll.clientHeight / (track?.clientHeight ?? scroll.scrollHeight)) *
+      visibleMinutes;
     const focusMinute =
       selectedDateKey === todayDateKey
         ? explicitToday ||
@@ -164,8 +177,7 @@ export function WeekView({
           : nextScheduled
         : (firstScheduled ?? 8.5 * 60);
     positioned.current = { dateKey: selectedDateKey, todayJump };
-    const ratio = (focusMinute - startHour * 60 - 90) / visibleMinutes;
-    scroll.scrollTop = Math.max(0, ratio * scroll.scrollHeight);
+    scrollToWeekHour(scroll, Math.floor((focusMinute - 90) / 60));
   }, [
     selectedDateKey,
     todayDateKey,
@@ -306,9 +318,10 @@ export function WeekView({
                 onClick={() => {
                   const timeline = scrollRef.current;
                   if (!timeline || !count) return;
-                  const top = Math.max(0, firstMinute - startHour * 60 - 35);
-                  timeline.scrollTop =
-                    (top / visibleMinutes) * timeline.scrollHeight;
+                  scrollToWeekHour(
+                    timeline,
+                    Math.floor((firstMinute - 35) / 60),
+                  );
                   timeline.focus({ preventScroll: true });
                 }}
               >

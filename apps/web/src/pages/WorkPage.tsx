@@ -376,6 +376,7 @@ export default function WorkPage() {
       onCreate={createWork}
       onItemCreated={setCreatedAssignmentId}
       label={hasAssignments ? "New assignment" : "Add an assignment"}
+      compactLabel={hasAssignments ? "New" : undefined}
     />
   );
   return (
@@ -383,17 +384,19 @@ export default function WorkPage() {
       <PageHeader
         title="Assignments"
         meta={
-          activeView === "all"
-            ? `${assignments.length} ${assignments.length === 1 ? "assignment" : "assignments"}`
-            : activeSavedView
-              ? ""
-              : activeView === "due-today"
-                ? `${todayCount} still due today`
-                : activeView === "past-due"
-                  ? `${overdueCount} overdue`
-                  : showCompleted && completedCount
-                    ? `${activeCount} active · ${completedCount} completed`
-                    : `${activeCount} active`
+          query || activeFilterCount
+            ? ""
+            : activeView === "all"
+              ? `${assignments.length} ${assignments.length === 1 ? "assignment" : "assignments"}`
+              : activeSavedView
+                ? ""
+                : activeView === "due-today"
+                  ? `${todayCount} still due today`
+                  : activeView === "past-due"
+                    ? `${overdueCount} overdue`
+                    : showCompleted && completedCount
+                      ? `${activeCount} active · ${completedCount} completed`
+                      : `${activeCount} active`
         }
         actions={hasAssignments ? createAssignment : undefined}
       />

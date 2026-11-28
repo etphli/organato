@@ -1,13 +1,13 @@
 import { format } from "date-fns";
-import { ChevronRight, Flag } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { ChevronRight, Flag, X } from "lucide-react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import {
   itemDeadline,
   localDateKey,
   type OrganatoItem,
 } from "@organato/domain/core";
-import { itemKindLabel } from "../lib/itemDisplay";
+import { createItemTextMatcher, itemKindLabel } from "../lib/itemDisplay";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import { dateFromKey } from "./calendar/model";
@@ -21,6 +21,7 @@ export function HomeDeadlineList({
   note,
   missedToday = 0,
   showHeading = true,
+  pageHeading,
 }: {
   deadlines: HomeDeadline[];
   kind: "today" | "overdue" | "next";
@@ -29,10 +30,13 @@ export function HomeDeadlineList({
   note?: string | undefined;
   missedToday?: number;
   showHeading?: boolean;
+  pageHeading: RefObject<HTMLHeadingElement | null>;
 }) {
   const { settings, subjectsById } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const [itemType, setItemType] = useState<"all" | OrganatoItem["kind"]>("all");
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const headingId = useId();
   const fullList = previewSize === undefined;
   const review =
@@ -43,14 +47,19 @@ export function HomeDeadlineList({
   const showExactTime = kind !== "overdue" && !fullList;
   const section = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const showType =
-    kind === "next" ||
-    fullList ||
-    (deadlines.some(({ item }) => item.kind === "todo") &&
-      deadlines.some(({ item }) => item.kind === "work"));
+  const mixedTypes =
+    deadlines.some(({ item }) => item.kind === "todo") &&
+    deadlines.some(({ item }) => item.kind === "work");
+  const showType = kind === "next" || fullList || mixedTypes;
+  const matches = createItemTextMatcher(query);
   const visible = fullList
     ? deadlines.filter(
-        ({ item }) => itemType === "all" || item.kind === itemType,
+        ({ item }) =>
+          (itemType === "all" || item.kind === itemType) &&
+          matches(
+            item.displayName,
+            subjectsById.get(item.subjectId ?? "")?.displayName,
+          ),
       )
     : deadlines.slice(0, previewSize);
   const urgentOutsidePreview =
@@ -83,6 +92,7 @@ export function HomeDeadlineList({
     <section
       className={`home-deadlines${showExactTime ? " home-deadlines--featured" : ""}`}
       ref={section}
+      data-dialog-list
       tabIndex={-1}
       aria-labelledby={showHeading ? headingId : undefined}
       aria-label={showHeading ? undefined : title}
@@ -122,27 +132,52 @@ export function HomeDeadlineList({
           </div>
         </header>
       ) : null}
-      {fullList &&
-      deadlines.some(({ item }) => item.kind === "work") &&
-      deadlines.some(({ item }) => item.kind === "todo") ? (
-        <label className="home-queue-filter">
-          <span>Show</span>
-          <select
-            value={itemType}
-            onChange={(event) =>
-              setItemType(event.target.value as typeof itemType)
-            }
-          >
-            <option value="all">All items</option>
-            <option value="work">Assignments and checkpoints</option>
-            <option value="todo">To-dos</option>
-          </select>
-          {itemType !== "all" ? (
-            <span role="status">
+      {fullList ? (
+        <div className="home-queue-tools">
+          <div className="home-queue-search">
+            <input
+              ref={search}
+              type="search"
+              value={query}
+              aria-label="Search deadlines"
+              placeholder="Name or subject"
+              data-dialog-list-fallback
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear deadline search"
+                onClick={() => {
+                  setQuery("");
+                  search.current?.focus();
+                }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+          {mixedTypes || itemType !== "all" ? (
+            <label className="home-queue-filter">
+              <span>Show</span>
+              <select
+                value={itemType}
+                onChange={(event) =>
+                  setItemType(event.target.value as typeof itemType)
+                }
+              >
+                <option value="all">All items</option>
+                <option value="work">Assignments and checkpoints</option>
+                <option value="todo">To-dos</option>
+              </select>
+            </label>
+          ) : null}
+          {query.trim() || itemType !== "all" ? (
+            <span className="home-queue-matches" role="status">
               {visible.length} of {deadlines.length} items
             </span>
           ) : null}
-        </label>
+        </div>
       ) : null}
       {[...groups].map(([heading, group]) => (
         <div className="home-deadline-group" key={heading}>
@@ -161,20 +196,22 @@ export function HomeDeadlineList({
                       type="button"
                       aria-label={`Complete ${item.displayName}`}
                       onClick={(event) => {
-                        const row = event.currentTarget.parentElement;
-                        const next =
-                          row?.nextElementSibling ??
-                          row?.previousElementSibling;
-                        const details = next?.querySelector<HTMLButtonElement>(
-                          ".home-deadline-open",
+                        const title =
+                          event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+                            ".home-deadline-open",
+                          );
+                        const titles = Array.from(
+                          section.current?.querySelectorAll<HTMLButtonElement>(
+                            ".home-deadline-open",
+                          ) ?? [],
                         );
+                        const index = title ? titles.indexOf(title) : -1;
+                        const nearby = titles[index + 1] ?? titles[index - 1];
                         (
-                          details ??
-                          (deadlines.length > 1 || fullList
-                            ? (headingRef.current ?? section.current)
-                            : document.querySelector<HTMLElement>(
-                                ".home-page h1",
-                              ))
+                          nearby ??
+                          (deadlines.length > 1
+                            ? (search.current ?? headingRef.current)
+                            : pageHeading.current)
                         )?.focus();
                         dispatch({
                           type: "patchItem",
@@ -251,6 +288,8 @@ export function HomeDeadlineList({
         <button
           type="button"
           className="home-urgent-deadline"
+          data-dialog-item={urgentChoice.item.id}
+          data-dialog-return-target
           aria-haspopup="dialog"
           onClick={() => dispatch({ type: "select", id: urgentChoice.item.id })}
         >

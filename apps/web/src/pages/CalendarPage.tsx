@@ -367,6 +367,7 @@ export default function CalendarPage() {
         <CalendarQuickCreate
           dateKey={quickCreate.dateKey}
           initialMinutes={quickCreate.minutes}
+          timezone={settings.timezone}
           timeFormat={settings.timeFormat}
           firstDayOfWeek={settings.firstDayOfWeek}
           onCancel={() => setQuickCreate(null)}

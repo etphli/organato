@@ -84,6 +84,28 @@ export function AssignmentTable({
   const showSeparateDueStatus = !visibleColumns.has("due");
   const wrapRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const rowFocus = useRef<{
+    row: HTMLTableRowElement;
+    adjacentRows: (Element | null)[];
+    focusedStatus: boolean;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const previous = rowFocus.current;
+    if (!previous || previous.row.isConnected) return;
+    rowFocus.current = null;
+    if (document.activeElement !== document.body) return;
+    const row = previous.adjacentRows.find((entry) => entry?.isConnected);
+    const status = previous.focusedStatus
+      ? row?.querySelector<HTMLButtonElement>(".column-status button")
+      : null;
+    const target = status?.getClientRects().length
+      ? status
+      : (row?.querySelector<HTMLButtonElement>(".work-title") ??
+        wrapRef.current
+          ?.closest("[data-dialog-list]")
+          ?.querySelector<HTMLInputElement>("[data-dialog-list-fallback]"));
+    target?.focus();
+  });
   const { columnSizing, columnVisibility } = table.getState();
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
@@ -104,7 +126,20 @@ export function AssignmentTable({
     return () => observer?.disconnect();
   }, [columnSizing, columnVisibility, hidden]);
   return (
-    <div className="database-table-wrap" ref={wrapRef} hidden={hidden}>
+    <div
+      className="database-table-wrap"
+      ref={wrapRef}
+      hidden={hidden}
+      onFocusCapture={(event) => {
+        const row = event.target.closest<HTMLTableRowElement>("tbody tr");
+        if (!row || !event.currentTarget.contains(row)) return;
+        rowFocus.current = {
+          row,
+          adjacentRows: [row.nextElementSibling, row.previousElementSibling],
+          focusedStatus: Boolean(event.target.closest(".column-status")),
+        };
+      }}
+    >
       <table
         ref={tableRef}
         className={`database-table${settings.stickyNameColumn ? " sticky-name" : ""}${selecting ? " is-selecting" : ""}`}

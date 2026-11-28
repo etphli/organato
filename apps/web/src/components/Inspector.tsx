@@ -594,6 +594,7 @@ function InspectorDeadline({
           ) : null}
           <span className="due-inputs" ref={dueFields}>
             <OrganatoDatePicker
+              timezone={settings.timezone}
               firstDayOfWeek={settings.firstDayOfWeek}
               ariaLabel="Due date"
               value={dueInput.date}
@@ -852,6 +853,7 @@ export function Inspector({ covered = false }: { covered?: boolean }) {
         inert={!selectedItem || covered}
         role="dialog"
         data-modal-popovers
+        data-allow-global-shortcuts
         aria-modal={!covered}
         aria-hidden={!selectedItem || covered}
         onFocusCapture={(event) => {

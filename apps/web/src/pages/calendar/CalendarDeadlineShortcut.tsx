@@ -16,6 +16,8 @@ export function CalendarDeadlineShortcut({
       <button
         type="button"
         aria-haspopup="dialog"
+        data-dialog-item={next.item.id}
+        data-dialog-return-target
         onClick={() => onOpenEntry(next)}
       >
         <strong>{next.timeLabel}</strong>

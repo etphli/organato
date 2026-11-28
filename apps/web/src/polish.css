@@ -2563,7 +2563,7 @@ textarea::placeholder {
 }
 
 .organato-date-picker__weekdays,
-.organato-date-picker__grid {
+.organato-date-picker__row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
 }
@@ -2577,7 +2577,9 @@ textarea::placeholder {
   text-transform: uppercase;
 }
 
-.organato-date-picker__grid {
+.organato-date-picker__grid,
+.organato-date-picker__row {
+  display: grid;
   gap: 3px;
 }
 
@@ -2591,7 +2593,8 @@ textarea::placeholder {
   display: inline-flex;
   font-size: 0.75rem;
   justify-content: center;
-  min-width: 32px;
+  min-width: 0;
+  width: 100%;
 }
 
 .organato-date-picker__grid button:hover {
@@ -2846,30 +2849,70 @@ textarea::placeholder {
   min-width: 0;
 }
 
+.home-queue-tools,
 .home-queue-filter {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+}
+
+.home-queue-tools {
   margin: 8px 0;
 }
 
+.home-queue-search {
+  align-items: center;
+  display: flex;
+  flex: 1 1 14rem;
+  gap: 4px;
+  max-width: 24rem;
+  min-width: 0;
+}
+
+.home-queue-search input,
 .home-queue-filter select {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   color: var(--text);
-  flex: 0 1 auto;
   max-width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   min-width: 0;
   padding: 0 8px;
 }
 
-@media (max-width: 420px) {
-  .home-queue-filter select {
-    flex-basis: 100%;
+.home-queue-search input {
+  flex: 1;
+  width: 100%;
+}
+
+.home-queue-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.home-queue-search button {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.home-queue-matches {
+  color: var(--secondary);
+  flex-basis: 100%;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 480px) {
+  .home-queue-filter {
     width: 100%;
+  }
+
+  .home-queue-filter select {
+    flex: 1 1 0;
   }
 }
 

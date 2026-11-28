@@ -71,6 +71,8 @@ export function CalendarEvent({
     <button
       type="button"
       data-calendar-entry={entry.item.id}
+      data-dialog-item={variant === "agenda" ? entry.item.id : undefined}
+      data-dialog-return-target={variant === "agenda" || undefined}
       className={`oc-event oc-event--${variant}${
         isDeadline ? " oc-event--deadline" : ""
       }${entry.isCompleted ? " is-completed" : ""}${entry.overdueLabel ? " is-overdue" : ""}`}

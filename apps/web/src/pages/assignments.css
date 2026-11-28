@@ -1,3 +1,7 @@
+.work-create-compact-label {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .work-page .page-header {
     display: flex;
@@ -14,8 +18,37 @@
     flex: 0 0 auto;
   }
 
+  .work-create-full-label {
+    display: none;
+  }
+
+  .work-create-compact-label {
+    display: inline;
+  }
+
   .work-page .page-actions .new-button {
     padding-inline: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .work-page .page-header:has(.work-create-compact-label) {
+    column-gap: 4px;
+  }
+
+  .work-page .page-header:has(.work-create-compact-label) .page-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .work-page .page-header:has(.work-create-compact-label) .new-button {
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .work-page .page-header .work-create-compact-label {
+    display: none;
   }
 }
 

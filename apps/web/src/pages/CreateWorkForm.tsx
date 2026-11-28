@@ -200,6 +200,7 @@ function CreateWorkFormComponent({
               <span>Due</span>
               <div className="create-work-due">
                 <OrganatoDatePicker
+                  timezone={timezone}
                   firstDayOfWeek={settings.firstDayOfWeek}
                   ariaLabel="Due date"
                   value={dueDate}
@@ -291,7 +292,11 @@ export const CreateWorkControl = memo(function CreateWorkControl({
   onCreate,
   onItemCreated,
   label = "New assignment",
-}: Omit<CreateWorkFormProps, "onCancel"> & { label?: string }) {
+  compactLabel,
+}: Omit<CreateWorkFormProps, "onCancel"> & {
+  label?: string;
+  compactLabel?: string | undefined;
+}) {
   const { open, setOpen } = useCreateDialogLocation();
   const close = useCallback(() => setOpen(false), [setOpen]);
   const create = useCallback(
@@ -305,10 +310,19 @@ export const CreateWorkControl = memo(function CreateWorkControl({
     <>
       <button
         className="new-button"
+        aria-label={compactLabel ? label : undefined}
         type="button"
         onClick={() => setOpen(true)}
       >
-        <Plus size={16} aria-hidden="true" /> {label}
+        <Plus size={16} aria-hidden="true" />
+        {compactLabel ? (
+          <>
+            <span className="work-create-full-label">{label}</span>
+            <span className="work-create-compact-label">{compactLabel}</span>
+          </>
+        ) : (
+          label
+        )}
       </button>
       {open
         ? createPortal(
@@ -488,6 +502,7 @@ function CreateTodoFormComponent({
             <span>Due</span>
             <div className="create-work-due">
               <OrganatoDatePicker
+                timezone={timezone}
                 firstDayOfWeek={settings.firstDayOfWeek}
                 ariaLabel="Due date"
                 value={dueDate}

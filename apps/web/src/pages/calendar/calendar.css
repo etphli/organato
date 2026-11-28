@@ -979,9 +979,11 @@
 
 .oc-day-search-controls button {
   color: var(--focus);
+  display: grid;
   flex-shrink: 0;
-  font-size: 0.8125rem;
   min-height: 44px;
+  min-width: 44px;
+  place-items: center;
 }
 
 .oc-day-search-controls > p {
@@ -999,6 +1001,10 @@
   min-width: 0;
   padding: 0 7px;
   width: 100%;
+}
+
+.oc-day-search::-webkit-search-cancel-button {
+  display: none;
 }
 
 .oc-day-group h3 {

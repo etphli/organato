@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 
 const focusableSelector = [
   "a[href]",
@@ -41,7 +41,7 @@ export function useDialogFocus(
   focusKey: string,
   backgroundSelector?: string,
 ) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !containerRef.current) return;
     const container = containerRef.current;
     const previousFocus =

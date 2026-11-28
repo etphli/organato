@@ -188,6 +188,7 @@ function HomeTodoList({
             </label>
             <button
               className="home-todo-open"
+              data-dialog-item={todo.id}
               data-dialog-return-target
               onClick={() => dispatch({ type: "select", id: todo.id })}
             >
@@ -457,6 +458,8 @@ export default function HomePage() {
         </Link>
         {list.length > 0 ? (
           <HomeDeadlineList
+            key={queue}
+            pageHeading={homeHeading}
             kind={queue === "today" ? "today" : "overdue"}
             deadlines={list}
             showHeading={false}
@@ -514,6 +517,7 @@ export default function HomePage() {
               <div className="home-priority">
                 {featured ? (
                   <HomeDeadlineList
+                    pageHeading={homeHeading}
                     kind="next"
                     deadlines={[featured]}
                     note={risks.get(featured.item.id)}
@@ -523,6 +527,7 @@ export default function HomePage() {
                 ) : null}
                 {deadlines.dueToday.length ? (
                   <HomeDeadlineList
+                    pageHeading={homeHeading}
                     kind="today"
                     deadlines={deadlines.dueToday}
                     previewSize={3}
@@ -532,6 +537,7 @@ export default function HomePage() {
                 ) : null}
                 {deadlines.overdue.length ? (
                   <HomeDeadlineList
+                    pageHeading={homeHeading}
                     kind="overdue"
                     deadlines={deadlines.overdue}
                     previewSize={3}

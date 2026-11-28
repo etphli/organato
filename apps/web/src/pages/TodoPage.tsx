@@ -30,7 +30,7 @@ function loadShowCompletedPreference(): boolean {
 }
 
 const todoGroups = {
-  today: "Due today",
+  today: "Still due today",
   overdue: "Overdue",
   upcoming: "Upcoming",
   undated: "No due date",
@@ -39,7 +39,7 @@ const todoGroups = {
 
 type TodoGroup = keyof typeof todoGroups;
 const emptyTodoGroup: Record<TodoGroup, string> = {
-  today: "No to-dos are due today.",
+  today: "No to-dos are still due today.",
   overdue: "No to-dos are overdue.",
   upcoming: "No upcoming to-dos.",
   undated: "Every active to-do has a date.",

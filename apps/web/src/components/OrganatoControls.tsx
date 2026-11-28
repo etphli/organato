@@ -29,6 +29,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { localDateKey } from "@organato/domain/core";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { focusableElements } from "./useDialogFocus";
 
 export interface OrganatoSelectOption {
@@ -556,6 +558,7 @@ export function OrganatoDatePicker({
   clearable = true,
   firstDayOfWeek = 1,
   placeholder = "Choose date",
+  timezone,
   value,
   onChange,
 }: {
@@ -564,14 +567,16 @@ export function OrganatoDatePicker({
   clearable?: boolean;
   firstDayOfWeek?: 0 | 1;
   placeholder?: ReactNode;
+  timezone: string;
   value: string;
   onChange(value: string): void;
 }) {
+  const now = usePlannerClock();
+  const todayKey = localDateKey(now, timezone);
+  const today = parseDateKey(todayKey) ?? now;
   const selectedDate = parseDateKey(value);
   const [open, setOpen] = useState(false);
-  const [activeDate, setActiveDate] = useState(
-    () => selectedDate ?? new Date(),
-  );
+  const [activeDate, setActiveDate] = useState(() => selectedDate ?? today);
   const month = startOfMonth(activeDate);
   const activeDateKey = format(activeDate, "yyyy-MM-dd");
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -589,7 +594,7 @@ export function OrganatoDatePicker({
   });
 
   const openPicker = () => {
-    setActiveDate(selectedDate ?? new Date());
+    setActiveDate(selectedDate ?? today);
     setOpen(true);
   };
 
@@ -599,12 +604,11 @@ export function OrganatoDatePicker({
   const lastDate = endOfWeek(endOfMonth(month), {
     weekStartsOn: firstDayOfWeek,
   });
-  const dates: Date[] = [];
-  for (let date = firstDate; date <= lastDate; date = addDays(date, 1)) {
-    dates.push(date);
+  const weeks: Date[][] = [];
+  for (let start = firstDate; start <= lastDate; start = addDays(start, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, day) => addDays(start, day)));
   }
-  const weekdays = dates.slice(0, 7);
-  const todayKey = format(new Date(), "yyyy-MM-dd");
+  const weekdays = weeks[0] ?? [];
 
   const pickerReady = open && position !== null;
   useLayoutEffect(() => {
@@ -708,75 +712,97 @@ export function OrganatoDatePicker({
                   <span key={date.getDay()}>{format(date, "EEE")}</span>
                 ))}
               </div>
-              <div className="organato-date-picker__grid" role="grid">
-                {dates.map((date) => {
-                  const dateKey = format(date, "yyyy-MM-dd");
-                  const selected = Boolean(
-                    selectedDate && isSameDay(date, selectedDate),
-                  );
-                  return (
-                    <button
-                      key={dateKey}
-                      ref={(element) => {
-                        dateButtonRefs.current[dateKey] = element;
-                      }}
-                      type="button"
-                      className={`${isSameMonth(date, month) ? "" : "is-outside"}${selected ? " is-selected" : ""}${dateKey === todayKey ? " is-today" : ""}`}
-                      aria-label={format(date, "EEEE d MMMM yyyy")}
-                      aria-selected={selected}
-                      tabIndex={dateKey === activeDateKey ? 0 : -1}
-                      onKeyDown={(event) => {
-                        const offsets: Record<string, number> = {
-                          ArrowLeft: -1,
-                          ArrowRight: 1,
-                          ArrowUp: -7,
-                          ArrowDown: 7,
-                        };
-                        const offset = offsets[event.key];
-                        if (offset !== undefined) {
-                          event.preventDefault();
-                          setActiveDate(addDays(date, offset));
-                        } else if (
-                          event.key === "Home" ||
-                          event.key === "End"
-                        ) {
-                          event.preventDefault();
-                          const dayIndex =
-                            (date.getDay() - firstDayOfWeek + 7) % 7;
-                          setActiveDate(
-                            addDays(
-                              date,
-                              (event.key === "End" ? 6 : 0) - dayIndex,
-                            ),
-                          );
-                        } else if (
-                          event.key === "PageUp" ||
-                          event.key === "PageDown"
-                        ) {
-                          event.preventDefault();
-                          moveMonth(event.key === "PageUp" ? -1 : 1);
-                        } else if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          onChange(dateKey);
-                          close();
-                        }
-                      }}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onChange(dateKey);
-                        close();
-                      }}
-                    >
-                      {format(date, "d")}
-                    </button>
-                  );
-                })}
+              <div
+                className="organato-date-picker__grid"
+                role="grid"
+                aria-label={format(month, "MMMM yyyy")}
+              >
+                {weeks.map((week, index) => (
+                  <div
+                    className="organato-date-picker__row"
+                    role="row"
+                    key={index}
+                  >
+                    {week.map((date) => {
+                      const dateKey = format(date, "yyyy-MM-dd");
+                      const selected = Boolean(
+                        selectedDate && isSameDay(date, selectedDate),
+                      );
+                      return (
+                        <div
+                          key={dateKey}
+                          role="gridcell"
+                          aria-selected={selected}
+                        >
+                          <button
+                            ref={(element) => {
+                              dateButtonRefs.current[dateKey] = element;
+                            }}
+                            type="button"
+                            className={`${isSameMonth(date, month) ? "" : "is-outside"}${selected ? " is-selected" : ""}${dateKey === todayKey ? " is-today" : ""}`}
+                            aria-label={format(date, "EEEE d MMMM yyyy")}
+                            aria-current={
+                              dateKey === todayKey ? "date" : undefined
+                            }
+                            tabIndex={dateKey === activeDateKey ? 0 : -1}
+                            onKeyDown={(event) => {
+                              const offsets: Record<string, number> = {
+                                ArrowLeft: -1,
+                                ArrowRight: 1,
+                                ArrowUp: -7,
+                                ArrowDown: 7,
+                              };
+                              const offset = offsets[event.key];
+                              if (offset !== undefined) {
+                                event.preventDefault();
+                                setActiveDate(addDays(date, offset));
+                              } else if (
+                                event.key === "Home" ||
+                                event.key === "End"
+                              ) {
+                                event.preventDefault();
+                                const dayIndex =
+                                  (date.getDay() - firstDayOfWeek + 7) % 7;
+                                setActiveDate(
+                                  addDays(
+                                    date,
+                                    (event.key === "End" ? 6 : 0) - dayIndex,
+                                  ),
+                                );
+                              } else if (
+                                event.key === "PageUp" ||
+                                event.key === "PageDown"
+                              ) {
+                                event.preventDefault();
+                                moveMonth(event.key === "PageUp" ? -1 : 1);
+                              } else if (
+                                event.key === "Enter" ||
+                                event.key === " "
+                              ) {
+                                event.preventDefault();
+                                onChange(dateKey);
+                                close();
+                              }
+                            }}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onChange(dateKey);
+                              close();
+                            }}
+                          >
+                            {format(date, "d")}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
               <footer className="organato-date-picker__footer">
                 <button
                   type="button"
                   onClick={() => {
-                    onChange(todayKey);
+                    onChange(localDateKey(new Date(), timezone));
                     close();
                   }}
                 >

@@ -143,6 +143,8 @@ export function AgendaView({
       <section
         className={`oc-agenda-day${dateKey === selectedDateKey ? " is-selected" : ""}`}
         key={dateKey}
+        data-dialog-list
+        tabIndex={-1}
       >
         <header>
           <button

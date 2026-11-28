@@ -18,6 +18,7 @@ function timeFromMinutes(minutes: number | null): string {
 export function CalendarQuickCreate({
   dateKey,
   initialMinutes,
+  timezone,
   timeFormat,
   firstDayOfWeek,
   onCancel,
@@ -25,6 +26,7 @@ export function CalendarQuickCreate({
 }: {
   dateKey: string;
   initialMinutes: number | null;
+  timezone: string;
   timeFormat: "12h" | "24h";
   firstDayOfWeek: 0 | 1;
   onCancel(): void;
@@ -103,6 +105,7 @@ export function CalendarQuickCreate({
               <CalendarDays size={15} aria-hidden="true" />
               <span>Date</span>
               <OrganatoDatePicker
+                timezone={timezone}
                 firstDayOfWeek={firstDayOfWeek}
                 ariaLabel="Date"
                 clearable={false}

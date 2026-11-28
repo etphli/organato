@@ -38,13 +38,8 @@ export function TodoQuickCapture({
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <button
-          type="submit"
-          className="text-button"
-          aria-label="Add an undated to-do"
-          disabled={!name.trim()}
-        >
-          Add
+        <button type="submit" className="text-button" disabled={!name.trim()}>
+          Add without date
         </button>
       </form>
     </section>

@@ -11,6 +11,14 @@ export function itemKindLabel(
   return item.classification === "checkpoint" ? "Checkpoint" : "Assignment";
 }
 
+export function createItemTextMatcher(query: string) {
+  const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return (name: string, subject = "") => {
+    const text = `${name} ${subject}`.toLocaleLowerCase();
+    return terms.every((term) => text.includes(term));
+  };
+}
+
 const statusLabels: Record<VisibleStatus, string> = {
   not_started: "Not started",
   in_progress: "In progress",

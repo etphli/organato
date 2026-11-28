@@ -155,7 +155,6 @@ export function AiQuickAdd({
           {isQuickTodo ? (
             <button
               type="button"
-              aria-label="Add an undated to-do"
               disabled={!canAddTitle}
               onClick={() => {
                 if (!canAddTitle) return;
@@ -173,15 +172,18 @@ export function AiQuickAdd({
             className={isQuickTodo ? "ai-date-preview" : undefined}
             aria-label={
               isQuickTodo
-                ? "Preview details"
+                ? "Date & details"
                 : destination === "work"
                   ? "Preview assignment"
                   : "Preview to-do"
             }
+            aria-description={
+              isQuickTodo ? "Review the task before saving" : undefined
+            }
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
           >
-            {isQuickTodo ? "Preview details" : "Preview"}
+            {isQuickTodo ? "Date & details" : "Preview"}
           </button>
         </form>
       ) : value.trim() ? (
@@ -341,6 +343,7 @@ export function AiQuickAdd({
                 <div className="ai-preview-date">
                   <span>Date</span>
                   <OrganatoDatePicker
+                    timezone={settings.timezone}
                     firstDayOfWeek={settings.firstDayOfWeek}
                     ariaLabel="Date"
                     value={state.value.date ?? ""}

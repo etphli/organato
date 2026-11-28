@@ -1,4 +1,5 @@
 import { deadlineStatusLabel } from "../../lib/deadlineDisplay";
+import { createItemTextMatcher } from "../../lib/itemDisplay";
 import {
   localDateKey,
   visibleStatus,
@@ -413,13 +414,18 @@ export function filtersActiveCount(filters: CalendarFilters): number {
 }
 
 export function matchingDayEntries(entries: CalendarEntry[], query: string) {
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  if (!terms.length) return entries;
-  return entries.filter(({ item, subject }) => {
-    const text =
-      `${item.displayName} ${subject?.displayName ?? ""}`.toLocaleLowerCase();
-    return terms.every((term) => text.includes(term));
-  });
+  if (!query.trim()) return entries;
+  const matches = createItemTextMatcher(query);
+  return entries.filter(({ item, subject, timeLabel, startMinutes }) =>
+    matches(
+      item.displayName,
+      [
+        subject?.displayName,
+        timeLabel,
+        startMinutes === null ? "" : minutesToTime(startMinutes),
+      ].join(" "),
+    ),
+  );
 }
 
 export const weekTimeBands = [
