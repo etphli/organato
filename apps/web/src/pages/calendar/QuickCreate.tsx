@@ -19,12 +19,14 @@ export function CalendarQuickCreate({
   dateKey,
   initialMinutes,
   timeFormat,
+  firstDayOfWeek,
   onCancel,
   onSave,
 }: {
   dateKey: string;
   initialMinutes: number | null;
   timeFormat: "12h" | "24h";
+  firstDayOfWeek: 0 | 1;
   onCancel(): void;
   onSave(input: { name: string; dateKey: string; time: string | null }): void;
 }) {
@@ -101,6 +103,7 @@ export function CalendarQuickCreate({
               <CalendarDays size={15} aria-hidden="true" />
               <span>Date</span>
               <OrganatoDatePicker
+                firstDayOfWeek={firstDayOfWeek}
                 ariaLabel="Date"
                 value={date}
                 onChange={setDate}

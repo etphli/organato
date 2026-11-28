@@ -594,6 +594,7 @@ function InspectorDeadline({
           ) : null}
           <span className="due-inputs" ref={dueFields}>
             <OrganatoDatePicker
+              firstDayOfWeek={settings.firstDayOfWeek}
               ariaLabel="Due date"
               value={dueInput.date}
               onChange={(date) =>

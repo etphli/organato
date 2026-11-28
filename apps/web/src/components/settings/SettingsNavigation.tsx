@@ -1,6 +1,11 @@
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigationType } from "react-router-dom";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from "react-router-dom";
 
 export const settingsCategories = [
   ["account", "Account & access"],
@@ -149,10 +154,12 @@ export function SettingsNavigation({
 }) {
   const { key, state } = useLocation();
   const navigationType = useNavigationType();
-  const resultsRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const navigationRef = useRef<HTMLElement>(null);
   const returnTo = useRef<{ key: string; id: SettingsCategoryId } | null>(null);
   const searchFromResult: unknown = state?.settingsSearch;
   const restoreSearch: unknown = state?.restoreSettingsSearch;
+  const fromDirectory = state?.fromSettingsDirectory === true;
   const [draft, setDraft] = useState<{ key: string; value: string }>();
   const query =
     draft?.key === key
@@ -165,7 +172,7 @@ export function SettingsNavigation({
   useLayoutEffect(() => {
     const origin = returnTo.current;
     if (!origin || navigationType !== "POP" || origin.key !== key) return;
-    const result = resultsRef.current?.querySelector<HTMLElement>(
+    const result = navigationRef.current?.querySelector<HTMLElement>(
       `[data-settings-result="${origin.id}"]`,
     );
     (result ?? searchInput.current)?.focus();
@@ -225,6 +232,7 @@ export function SettingsNavigation({
 
   return (
     <aside
+      ref={navigationRef}
       className={`settings-nav${normalize(query) ? " settings-nav--searching" : ""}`}
       aria-label="Settings navigation"
       id="setting-navigation"
@@ -234,6 +242,19 @@ export function SettingsNavigation({
         <Link
           to="/settings"
           className="settings-index-link"
+          onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+            if (
+              !fromDirectory ||
+              event.button !== 0 ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            )
+              return;
+            event.preventDefault();
+            void navigate(-1);
+          }}
           state={{
             settingsTarget: "navigation",
             restoreSettingsSearch: searchFromResult,
@@ -271,7 +292,7 @@ export function SettingsNavigation({
         </p>
       ) : null}
       {normalizedQuery ? (
-        <div className="settings-search-results" ref={resultsRef}>
+        <div className="settings-search-results">
           {sortedResults.map(({ id, name, match }) => (
             <Link
               key={id}
@@ -283,6 +304,7 @@ export function SettingsNavigation({
               state={{
                 settingsTarget: match?.[0] ?? "section",
                 settingsSearch: query,
+                fromSettingsDirectory: index,
               }}
             >
               <span>{name}</span>
@@ -298,7 +320,14 @@ export function SettingsNavigation({
               <Link
                 key={id}
                 to={`/settings/${id}`}
-                state={{ settingsTarget: "section" }}
+                data-settings-result={id}
+                onClick={() => {
+                  if (index) returnTo.current = { key, id };
+                }}
+                state={{
+                  settingsTarget: "section",
+                  fromSettingsDirectory: index,
+                }}
                 aria-current={active === id ? "page" : undefined}
                 className={active === id ? "active" : ""}
               >

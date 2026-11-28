@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { visibleStatus, type OrganatoItem } from "@organato/domain/core";
+import { describeDeadline } from "../lib/deadlineDisplay";
 import { itemKindLabel, itemStatusLabel } from "../lib/itemDisplay";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import {
@@ -58,24 +59,10 @@ export function SearchOverlay() {
     id: string;
     route: string;
     scrollTop: number;
+    index: number;
   } | null>(null);
   const route = pathname + search;
-  useEffect(() => {
-    const result = resultInDetails.current;
-    if (!result) return;
-    if (
-      result.route !== route ||
-      (selectedItemId && selectedItemId !== result.id)
-    ) {
-      resultInDetails.current = null;
-      return;
-    }
-    if (!selectedItemId) {
-      resultsPosition.current = result.scrollTop;
-      resultInDetails.current = null;
-      dispatch({ type: "search", open: true });
-    }
-  }, [dispatch, route, selectedItemId]);
+  const revealReturnedResult = useRef(false);
   const [historyHits, setHistoryHits] = useState<
     Array<{
       summary: string;
@@ -131,6 +118,13 @@ export function SearchOverlay() {
     if (!searchOpen || !list) return;
     const scrollTop = resultsPosition.current;
     list.scrollTop = scrollTop;
+    if (revealReturnedResult.current) {
+      revealReturnedResult.current = false;
+      list
+        .querySelector('[aria-selected="true"]')
+        ?.scrollIntoView?.({ block: "nearest" });
+      return;
+    }
     if (list.scrollTop !== scrollTop) {
       const frame = requestAnimationFrame(() => {
         list.scrollTop = scrollTop;
@@ -210,6 +204,31 @@ export function SearchOverlay() {
       subjectsById,
     ],
   );
+  useEffect(() => {
+    const result = resultInDetails.current;
+    if (!result) return;
+    if (
+      result.route !== route ||
+      (selectedItemId && selectedItemId !== result.id)
+    ) {
+      resultInDetails.current = null;
+      return;
+    }
+    if (!selectedItemId) {
+      const ranked = findItems(query);
+      const itemIndex = ranked.findIndex((item) => item.id === result.id);
+      const index =
+        itemIndex === -1
+          ? Math.max(0, Math.min(result.index, ranked.length - 1))
+          : itemIndex;
+      setActiveIndex(index);
+      if (index >= itemLimit) setItemLimit(index + 1);
+      revealReturnedResult.current = itemIndex === -1 || index !== result.index;
+      resultsPosition.current = result.scrollTop;
+      resultInDetails.current = null;
+      dispatch({ type: "search", open: true });
+    }
+  }, [dispatch, findItems, itemLimit, query, route, selectedItemId]);
   const matchedItems = useMemo(
     () => (searchOpen ? findItems(deferredQuery) : []),
     [deferredQuery, findItems, searchOpen],
@@ -252,6 +271,7 @@ export function SearchOverlay() {
       id,
       route,
       scrollTop: resultsRef.current?.scrollTop ?? resultsPosition.current,
+      index: selectedIndex,
     };
     dispatch({ type: "select", id });
     dispatch({ type: "search", open: false });
@@ -344,27 +364,41 @@ export function SearchOverlay() {
               ? `Items · ${matches.length} of ${matchedItems.length}`
               : `Items · ${matches.length}`}
           </div>
-          {matches.map((item, index) => (
-            <button
-              key={item.id}
-              id={optionId(index)}
-              role="option"
-              tabIndex={-1}
-              aria-selected={index === selectedIndex}
-              className={index === selectedIndex ? "is-active" : ""}
-              onPointerMove={() => setActiveIndex(index)}
-              onClick={() => openSearchItem(item.id)}
-            >
-              <SubjectDot subjectId={item.subjectId} />
-              <span>
-                <strong>{item.displayName}</strong>
-                <small>
-                  {itemKindLabel(item)} ·{" "}
-                  {itemStatusLabel(visibleStatus(item, now, settings.timezone))}
-                </small>
-              </span>
-            </button>
-          ))}
+          {matches.map((item, index) => {
+            const subject = item.subjectId
+              ? subjectsById.get(item.subjectId)?.displayName
+              : null;
+            const deadline = describeDeadline(item, now, settings);
+            const due = deadline
+              ? [deadline.shortDate, deadline.time].filter(Boolean).join(" at ")
+              : null;
+            const context = [
+              subject,
+              itemKindLabel(item),
+              due,
+              itemStatusLabel(visibleStatus(item, now, settings.timezone)),
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <button
+                key={item.id}
+                id={optionId(index)}
+                role="option"
+                tabIndex={-1}
+                aria-selected={index === selectedIndex}
+                className={index === selectedIndex ? "is-active" : ""}
+                onPointerMove={() => setActiveIndex(index)}
+                onClick={() => openSearchItem(item.id)}
+              >
+                <SubjectDot subjectId={item.subjectId} />
+                <span>
+                  <strong>{item.displayName}</strong>
+                  <small>{context}</small>
+                </span>
+              </button>
+            );
+          })}
           {!matches.length ? (
             <p className="empty-line">Nothing matches this search.</p>
           ) : null}

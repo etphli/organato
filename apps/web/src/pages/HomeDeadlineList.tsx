@@ -97,8 +97,7 @@ export function HomeDeadlineList({
               <Link
                 id="home-missed-today"
                 className="home-missed-today"
-                to="/?deadlines=overdue"
-                state={{ returnToMissedToday: true }}
+                to="/?deadlines=missed-today"
               >
                 {missedToday} missed today
               </Link>

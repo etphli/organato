@@ -101,6 +101,11 @@ export default function WorkPage() {
     null,
   );
   const viewOptionsTrigger = useRef<HTMLElement>(null);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const filterPanel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (showFilters) filterPanel.current?.querySelector("button")?.focus();
+  }, [showFilters]);
   const listControlsRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -468,7 +473,9 @@ export default function WorkPage() {
                 ) : null}
               </div>
               <button
+                ref={filterTrigger}
                 className="text-button work-filter-button"
+                aria-controls={showFilters ? "assignment-filters" : undefined}
                 aria-expanded={showFilters}
                 aria-label={
                   activeFilterCount ? `Filter (${activeFilterCount})` : "Filter"
@@ -627,7 +634,19 @@ export default function WorkPage() {
           </div>
         ) : null}
         {showFilters ? (
-          <div className="filter-bar">
+          <div
+            ref={filterPanel}
+            id="assignment-filters"
+            className="filter-bar"
+            role="group"
+            aria-label="Filter assignments"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.stopPropagation();
+              setListPanel(null);
+              filterTrigger.current?.focus();
+            }}
+          >
             <OrganatoSelect
               ariaLabel="Filter by subject"
               options={[

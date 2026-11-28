@@ -341,6 +341,7 @@ export function AiQuickAdd({
                 <div className="ai-preview-date">
                   <span>Date</span>
                   <OrganatoDatePicker
+                    firstDayOfWeek={settings.firstDayOfWeek}
                     ariaLabel="Date"
                     value={state.value.date ?? ""}
                     onChange={(date) =>

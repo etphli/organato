@@ -200,6 +200,7 @@ function CreateWorkFormComponent({
               <span>Due</span>
               <div className="create-work-due">
                 <OrganatoDatePicker
+                  firstDayOfWeek={settings.firstDayOfWeek}
                   ariaLabel="Due date"
                   value={dueDate}
                   onChange={setDueDate}
@@ -487,6 +488,7 @@ function CreateTodoFormComponent({
             <span>Due</span>
             <div className="create-work-due">
               <OrganatoDatePicker
+                firstDayOfWeek={settings.firstDayOfWeek}
                 ariaLabel="Due date"
                 value={dueDate}
                 onChange={setDueDate}

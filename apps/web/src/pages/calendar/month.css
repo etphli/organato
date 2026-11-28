@@ -176,25 +176,14 @@
     column-gap: 20px;
   }
 
-  .oc-month__weekdays,
-  .oc-month__grid {
-    grid-column: 1;
-  }
-
-  .oc-month__weekdays {
-    grid-row: 1;
-  }
-
-  .oc-month__grid {
-    grid-row: 2;
+  .oc-month-overview {
+    min-width: 0;
   }
 
   .oc-month .oc-selected-day {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    grid-column: 2;
-    grid-row: 1 / span 3;
     padding: 12px 15px 15px;
   }
 
@@ -291,7 +280,6 @@
   font-size: 0.8125rem;
   flex-wrap: wrap;
   gap: 4px 12px;
-  grid-column: 1;
   padding-block: 7px 2px;
 }
 

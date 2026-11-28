@@ -225,6 +225,9 @@ export function AssignmentTable({
                 ) {
                   return;
                 }
+                event.currentTarget
+                  .querySelector<HTMLButtonElement>(".work-title")
+                  ?.focus({ preventScroll: true });
                 dispatch({ type: "select", id: row.original.id });
               }}
             >

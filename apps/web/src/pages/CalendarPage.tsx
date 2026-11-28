@@ -181,7 +181,11 @@ export default function CalendarPage() {
   );
   const selectDate = useCallback(
     (selectedDateKey: string) => {
-      setPreferences((current) => ({ ...current, selectedDateKey }));
+      setPreferences((current) => ({
+        ...current,
+        anchorKey: selectedDateKey,
+        selectedDateKey,
+      }));
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -364,6 +368,7 @@ export default function CalendarPage() {
           dateKey={quickCreate.dateKey}
           initialMinutes={quickCreate.minutes}
           timeFormat={settings.timeFormat}
+          firstDayOfWeek={settings.firstDayOfWeek}
           onCancel={() => setQuickCreate(null)}
           onSave={({ name, dateKey, time }) => {
             const dueAt = time

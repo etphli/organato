@@ -257,6 +257,8 @@
 .oc-event--week {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
   border: 1px solid var(--border);
+  gap: 5px;
+  grid-template-columns: 5px minmax(0, 1fr);
   padding: 4px 5px;
 }
 
@@ -266,7 +268,7 @@
   padding-block: 2px;
 }
 
-.oc-week-event-slot .oc-event__signals {
+.oc-event--week .oc-event__signals {
   display: none;
 }
 
@@ -406,6 +408,13 @@
     width: 100%;
   }
 
+  .oc-week-time-bands caption {
+    color: var(--secondary);
+    font-weight: 600;
+    padding-block: 3px;
+    text-align: left;
+  }
+
   .oc-week-time-bands col:first-child {
     width: var(--week-band-label-width);
   }
@@ -486,32 +495,26 @@
   color: var(--secondary);
 }
 
-.oc-back-to-week {
-  display: none;
+.oc-week .oc-time-group-heading:has(.oc-back-to-week) {
+  align-items: center;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
 }
 
-@media (max-width: 760px) {
-  .oc-week .oc-time-group-heading:has(.oc-back-to-week) {
-    align-items: baseline;
-    border-top: 1px solid var(--border);
-    display: flex;
-    gap: 8px;
-    justify-content: space-between;
-  }
+.oc-week .oc-time-group-heading:has(.oc-back-to-week) h3 {
+  border-top: 0;
+  margin: 0;
+  padding-top: 0;
+}
 
-  .oc-week .oc-time-group-heading:has(.oc-back-to-week) h3 {
-    border-top: 0;
-    margin: 0;
-    padding-top: 0;
-  }
-
-  .oc-back-to-week {
-    color: var(--focus);
-    display: inline-flex;
-    align-items: center;
-    font-size: 0.8125rem;
-    min-height: 44px;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
+.oc-back-to-week {
+  align-items: center;
+  color: var(--focus);
+  display: inline-flex;
+  font-size: 0.8125rem;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

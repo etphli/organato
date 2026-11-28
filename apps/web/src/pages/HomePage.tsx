@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
   createItemComparator,
@@ -137,7 +137,7 @@ function HomeTodoList({
     .toSorted(createItemComparator(today, settings.timezone))
     .slice(0, 3);
   return (
-    <section className="today-list">
+    <section className="today-list" data-dialog-list tabIndex={-1}>
       <header>
         <h2>
           {items.some(
@@ -146,32 +146,51 @@ function HomeTodoList({
             ? "Other to-dos"
             : "To-dos"}
         </h2>
-        <Link to="/todo">All to-dos</Link>
+        <Link to="/todo" data-dialog-list-fallback>
+          All to-dos
+        </Link>
       </header>
       {todos.map((todo) => {
         const deadline = describeDeadline(todo, today, settings);
         return (
           <div className="today-row" key={todo.id}>
-            <input
-              type="checkbox"
-              checked={todo.workingStatus === "completed"}
-              onChange={(event) =>
-                dispatch({
-                  type: "patchItem",
-                  id: todo.id,
-                  patch: {
-                    workingStatus: event.target.checked
-                      ? "completed"
-                      : "not_started",
-                    completedAt: event.target.checked
-                      ? new Date().toISOString()
-                      : null,
-                  },
-                })
-              }
-              aria-label={`Complete ${todo.displayName}`}
-            />
-            <button onClick={() => dispatch({ type: "select", id: todo.id })}>
+            <label className="home-todo-check">
+              <input
+                type="checkbox"
+                checked={todo.workingStatus === "completed"}
+                onChange={({ currentTarget }) => {
+                  const row = currentTarget.closest(".today-row");
+                  const neighbor =
+                    row?.nextElementSibling?.querySelector<HTMLButtonElement>(
+                      ".home-todo-open",
+                    ) ??
+                    row?.previousElementSibling?.querySelector<HTMLButtonElement>(
+                      ".home-todo-open",
+                    );
+                  (
+                    neighbor ?? row?.closest(".today-list")?.querySelector("a")
+                  )?.focus();
+                  dispatch({
+                    type: "patchItem",
+                    id: todo.id,
+                    patch: {
+                      workingStatus: currentTarget.checked
+                        ? "completed"
+                        : "not_started",
+                      completedAt: currentTarget.checked
+                        ? new Date().toISOString()
+                        : null,
+                    },
+                  });
+                }}
+                aria-label={`Complete ${todo.displayName}`}
+              />
+            </label>
+            <button
+              className="home-todo-open"
+              data-dialog-return-target
+              onClick={() => dispatch({ type: "select", id: todo.id })}
+            >
               {todo.displayName}
               {deadline ? (
                 <time dateTime={deadline.iso}>
@@ -294,7 +313,7 @@ function UpcomingList({
                         <time dateTime={due.toISOString()}>
                           {item.dueHasExplicitTime
                             ? deadlineTime(due, settings)
-                            : "All day"}
+                            : "No set time"}
                         </time>
                       </button>
                     </li>
@@ -360,30 +379,28 @@ export default function HomePage() {
   );
   const today = usePlannerClock();
   const [searchParams] = useSearchParams();
-  const { state } = useLocation();
   useEffect(() => {
     if (!createdTodoId || searchParams.get("new") === "1") return;
     dispatch({ type: "select", id: createdTodoId });
     setCreatedTodoId(null);
   }, [createdTodoId, dispatch, searchParams]);
   const queue = searchParams.get("deadlines");
-  const isQueue = queue === "today" || queue === "overdue";
+  const isQueue =
+    queue === "today" || queue === "overdue" || queue === "missed-today";
   const queueOpener = useRef<string | null>(null);
-  const fromMissedToday = state?.returnToMissedToday === true;
   const homeHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (isQueue) {
       homeHeading.current?.focus({ preventScroll: true });
       homeHeading.current?.scrollIntoView?.({ block: "start" });
-      queueOpener.current = fromMissedToday
-        ? "home-missed-today"
-        : `home-review-${queue}`;
+      queueOpener.current =
+        queue === "missed-today" ? "home-missed-today" : `home-review-${queue}`;
     } else if (queueOpener.current) {
       const reviewLink = document.getElementById(queueOpener.current);
       (reviewLink ?? homeHeading.current)?.focus();
       queueOpener.current = null;
     }
-  }, [fromMissedToday, isQueue, queue]);
+  }, [isQueue, queue]);
   const deadlines = useMemo(
     () =>
       buildHomeDeadlines(items, today, {
@@ -416,8 +433,18 @@ export default function HomePage() {
     timeZone: settings.timezone,
   });
   if (isQueue) {
-    const title = queue === "today" ? "Due today" : "Overdue";
-    const list = queue === "today" ? deadlines.dueToday : deadlines.overdue;
+    const title =
+      queue === "today"
+        ? "Due today"
+        : queue === "missed-today"
+          ? "Missed today"
+          : "Overdue";
+    const list =
+      queue === "today"
+        ? deadlines.dueToday
+        : queue === "missed-today"
+          ? deadlines.missedToday
+          : deadlines.overdue;
     return (
       <div className="page home-page home-deadline-queue">
         <PageHeader
@@ -429,10 +456,18 @@ export default function HomePage() {
           Back to Home
         </Link>
         {list.length > 0 ? (
-          <HomeDeadlineList kind={queue} deadlines={list} showHeading={false} />
+          <HomeDeadlineList
+            kind={queue === "today" ? "today" : "overdue"}
+            deadlines={list}
+            showHeading={false}
+          />
         ) : (
           <p className="home-empty-state">
-            No {queue === "today" ? "items due today" : "overdue items"}.
+            {queue === "missed-today"
+              ? "No deadlines missed today."
+              : queue === "today"
+                ? "No items due today."
+                : "No overdue items."}
           </p>
         )}
       </div>
@@ -483,7 +518,7 @@ export default function HomePage() {
                     deadlines={[featured]}
                     note={risks.get(featured.item.id)}
                     previewSize={1}
-                    missedToday={deadlines.missedToday}
+                    missedToday={deadlines.missedToday.length}
                   />
                 ) : null}
                 {deadlines.dueToday.length ? (
@@ -492,7 +527,7 @@ export default function HomePage() {
                     deadlines={deadlines.dueToday}
                     previewSize={3}
                     reviewLink="/?deadlines=today"
-                    missedToday={deadlines.missedToday}
+                    missedToday={deadlines.missedToday.length}
                   />
                 ) : null}
                 {deadlines.overdue.length ? (

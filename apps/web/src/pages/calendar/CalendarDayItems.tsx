@@ -87,7 +87,7 @@ export function CalendarDayItems({
                     className="oc-back-to-week"
                     onClick={onReturnToWeek}
                   >
-                    Week controls
+                    Back to week
                   </button>
                 ) : null}
               </div>

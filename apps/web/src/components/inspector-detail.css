@@ -194,3 +194,26 @@
   position: static;
   transform: none;
 }
+
+.inspector-notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.inspector-notes-save-hint {
+  color: var(--secondary);
+  font-size: 0.75rem;
+  margin-top: 4px;
+}
+
+@media (max-width: 760px) {
+  .inspector-header-actions {
+    gap: 6px;
+  }
+
+  .inspector-header-actions .icon-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

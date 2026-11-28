@@ -17,8 +17,12 @@ export function WeekTimeBands({
   ): void;
 }) {
   const days = dates.map((date) => ({ date, key: dateKeyFromDate(date) }));
+  const hasNoSetTime = days.some(({ key }) =>
+    entries.get(key)?.some(({ startMinutes }) => startMinutes === null),
+  );
   return (
     <table className="oc-week-time-bands" aria-label="Timed items by day">
+      {hasNoSetTime ? <caption>Timed items</caption> : null}
       <colgroup>
         <col />
         {days.map(({ key }) => (

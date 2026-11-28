@@ -120,11 +120,16 @@ export function WeekView({
   const showTimeBands = weekBands.some(({ count }) => count > 0);
 
   const weekGrid = useRef<HTMLDivElement>(null);
-  const mobileJumpOrigin = useRef<HTMLButtonElement | null>(null);
+  const weekJumpOrigin = useRef<HTMLButtonElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const dayListRef = useRef<HTMLElement>(null);
   const [timeJump, setTimeJump] = useState<CalendarTimeJump | null>(null);
-  const jumpToTime = (dateKey: string, minutes: number | null) => {
+  const jumpToTime = (
+    dateKey: string,
+    minutes: number | null,
+    origin: HTMLButtonElement,
+  ) => {
+    weekJumpOrigin.current = origin;
     onSelectDate(dateKey);
     setTimeJump({ dateKey, minutes });
   };
@@ -197,7 +202,7 @@ export function WeekView({
                   isSelected ? " is-selected" : ""
                 }`}
                 onClick={() => {
-                  mobileJumpOrigin.current = null;
+                  weekJumpOrigin.current = null;
                   setTimeJump(null);
                   onSelectDate(dateKey);
                 }}
@@ -222,10 +227,7 @@ export function WeekView({
             dates={dates}
             entries={entries}
             selectedDateKey={selectedDateKey}
-            onJump={(dateKey, minutes, origin) => {
-              mobileJumpOrigin.current = origin;
-              jumpToTime(dateKey, minutes);
-            }}
+            onJump={jumpToTime}
           />
         ) : null}
         <div className="oc-week__all-day">
@@ -277,9 +279,8 @@ export function WeekView({
                     aria-label={`View ${allDayEntries.length} all-day items on ${format(date, "EEEE d MMMM")}`}
                     onClick={(event) => {
                       event.stopPropagation();
-                      onSelectDate(dateKey);
                       dayListRef.current?.focus();
-                      setTimeJump({ dateKey, minutes: null });
+                      jumpToTime(dateKey, null, event.currentTarget);
                     }}
                   >
                     +{moreAllDay} more
@@ -440,7 +441,11 @@ export function WeekView({
                               aria-label={`${timeLabel}, ${group.length} items${overdueCount ? `, ${overdueCount} overdue` : ""}`}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                jumpToTime(dateKey, entry.startMinutes);
+                                jumpToTime(
+                                  dateKey,
+                                  entry.startMinutes,
+                                  event.currentTarget,
+                                );
                               }}
                             >
                               <strong>
@@ -479,14 +484,11 @@ export function WeekView({
         timeJump={timeJump}
         onReturnToWeek={() => {
           const grid = weekGrid.current;
-          grid
-            ?.closest(".calendar-page")
-            ?.querySelector(".oc-toolbar")
-            ?.scrollIntoView({ block: "start" });
-          const origin = mobileJumpOrigin.current;
+          const origin = weekJumpOrigin.current;
           const target = origin?.isConnected
             ? origin
             : grid?.querySelector<HTMLElement>(".oc-week__header .is-selected");
+          target?.scrollIntoView({ block: "nearest", inline: "nearest" });
           target?.focus({ preventScroll: true });
         }}
         searchReset={searchReset}
