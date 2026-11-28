@@ -9,10 +9,10 @@ import type {
   WorkspaceSettings,
 } from "@organato/domain";
 import {
-  OrganatoDatePicker,
   OrganatoSelect,
   OrganatoTimeField,
 } from "../components/OrganatoControls";
+import { OrganatoDatePicker } from "../components/OrganatoDatePicker";
 import { useDialogFocus } from "../components/useDialogFocus";
 import { AiQuickAdd } from "../components/ai/AiQuickAdd";
 import { useAiAvailable } from "../components/ai/useAiSuggestion";

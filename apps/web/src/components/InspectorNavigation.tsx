@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import {
   useOrganatoActions,
   useOrganatoUi,
@@ -9,11 +9,12 @@ import {
 type InspectorLocationState = { inspectorItem?: string };
 
 export function InspectorNavigation() {
-  const { selectedItemId: itemId } = useOrganatoUi();
+  const { selectedItemId: itemId, searchOpen, commandOpen } = useOrganatoUi();
   const { ready } = useOrganatoWorkspace();
   const { dispatch } = useOrganatoActions();
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const lastLocation = useRef<typeof location | null>(null);
   const entryItemId =
     (location.state as InspectorLocationState | null)?.inspectorItem ?? null;
@@ -27,6 +28,10 @@ export function InspectorNavigation() {
     const changedEntry = previous?.key !== location.key;
     const returningFromItemLink = previous?.pathname.startsWith("/items/");
     if (changedEntry && !returningFromItemLink) {
+      if (entryItemId && navigationType === "POP") {
+        if (searchOpen) dispatch({ type: "search", open: false });
+        if (commandOpen) dispatch({ type: "command", open: false });
+      }
       if (entryItemId !== itemId) {
         dispatch({ type: "select", id: entryItemId });
       }
@@ -50,6 +55,16 @@ export function InspectorNavigation() {
         state: { ...location.state, inspectorItem: itemId },
       },
     );
-  }, [dispatch, entryItemId, itemId, location, navigate, ready]);
+  }, [
+    commandOpen,
+    dispatch,
+    entryItemId,
+    itemId,
+    location,
+    navigate,
+    navigationType,
+    ready,
+    searchOpen,
+  ]);
   return null;
 }

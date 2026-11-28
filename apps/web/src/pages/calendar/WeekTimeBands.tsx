@@ -20,9 +20,11 @@ export function WeekTimeBands({
   const hasNoSetTime = days.some(({ key }) =>
     entries.get(key)?.some(({ startMinutes }) => startMinutes === null),
   );
+  const bands = hasNoSetTime
+    ? [...weekTimeBands, { label: "No set time" }]
+    : weekTimeBands;
   return (
-    <table className="oc-week-time-bands" aria-label="Timed items by day">
-      {hasNoSetTime ? <caption>Timed items</caption> : null}
+    <table className="oc-week-time-bands" aria-label="Items by day and time">
       <colgroup>
         <col />
         {days.map(({ key }) => (
@@ -40,18 +42,19 @@ export function WeekTimeBands({
         </tr>
       </thead>
       <tbody>
-        {weekTimeBands.map(({ label, from, to }) => (
-          <tr key={label}>
-            <th scope="row">{label}</th>
+        {bands.map((band) => (
+          <tr key={band.label}>
+            <th scope="row">{band.label}</th>
             {days.map(({ date, key }) => {
               const group =
                 entries
                   .get(key)
-                  ?.filter(
-                    ({ startMinutes }) =>
-                      startMinutes !== null &&
-                      startMinutes >= from &&
-                      startMinutes < to,
+                  ?.filter(({ startMinutes }) =>
+                    "from" in band
+                      ? startMinutes !== null &&
+                        startMinutes >= band.from &&
+                        startMinutes < band.to
+                      : startMinutes === null,
                   ) ?? [];
               const first = group[0];
               const overdueCount = group.filter(
@@ -67,7 +70,7 @@ export function WeekTimeBands({
                   {first ? (
                     <button
                       type="button"
-                      aria-label={`${format(date, "EEEE d MMMM")}, ${label.toLowerCase()}, ${group.length} ${group.length === 1 ? "item" : "items"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
+                      aria-label={`${format(date, "EEEE d MMMM")}, ${band.label.toLowerCase()}, ${group.length} ${group.length === 1 ? "item" : "items"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
                       onClick={(event) =>
                         onJump(key, first.startMinutes, event.currentTarget)
                       }

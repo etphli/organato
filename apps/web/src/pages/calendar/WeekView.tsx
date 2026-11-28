@@ -32,10 +32,31 @@ function scrollToWeekHour(timeline: HTMLElement, hour: number) {
     .querySelector(".oc-week__time-axis")
     ?.children.item(Math.max(0, hour - startHour));
   if (!label) return;
-  timeline.scrollTop +=
-    label.getBoundingClientRect().top -
-    timeline.getBoundingClientRect().top -
-    3;
+  const origin = timeline.getBoundingClientRect().top - timeline.scrollTop;
+  const wanted = Math.max(0, label.getBoundingClientRect().top - origin - 3);
+  const boxes = Array.from(
+    timeline.querySelectorAll(
+      ".oc-week-event-slot > button, .oc-week__time-axis span",
+    ),
+    (element) => element.getBoundingClientRect(),
+  ).sort((a, b) => a.top - b.top);
+  const occupied: Array<{ top: number; bottom: number }> = [];
+  for (const box of boxes) {
+    const top = Math.floor(box.top - origin);
+    const bottom = Math.ceil(box.bottom - origin);
+    const previous = occupied.at(-1);
+    if (previous && top <= previous.bottom)
+      previous.bottom = Math.max(previous.bottom, bottom);
+    else occupied.push({ top, bottom });
+  }
+  const overlap = occupied.find(
+    ({ top, bottom }) => top < wanted && wanted < bottom,
+  );
+  timeline.scrollTop = overlap
+    ? wanted - overlap.top <= overlap.bottom - wanted
+      ? overlap.top
+      : overlap.bottom
+    : wanted;
 }
 
 function minuteFromPointer(
@@ -198,7 +219,7 @@ export function WeekView({
     >
       <div
         ref={weekGrid}
-        className={`oc-week-grid${showTimeBands ? " has-time-bands" : ""}`}
+        className={`oc-week-grid${visibleEntries.length ? " has-time-bands" : ""}`}
       >
         <div className="oc-week__header">
           <span aria-hidden="true" />
@@ -235,7 +256,7 @@ export function WeekView({
             );
           })}
         </div>
-        {showTimeBands ? (
+        {visibleEntries.length ? (
           <WeekTimeBands
             dates={dates}
             entries={entries}
@@ -502,7 +523,9 @@ export function WeekView({
           const target = origin?.isConnected
             ? origin
             : grid?.querySelector<HTMLElement>(".oc-week__header .is-selected");
-          target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          const fromTimeBand = origin?.closest(".oc-week-time-bands");
+          if (fromTimeBand && grid) grid.scrollIntoView({ block: "start" });
+          else target?.scrollIntoView({ block: "nearest", inline: "nearest" });
           target?.focus({ preventScroll: true });
         }}
         searchReset={searchReset}

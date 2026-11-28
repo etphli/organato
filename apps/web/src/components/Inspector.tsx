@@ -21,11 +21,8 @@ import {
   useOrganatoUi,
   useOrganatoWorkspace,
 } from "../state/OrganatoProvider";
-import {
-  OrganatoDatePicker,
-  OrganatoSelect,
-  OrganatoTimeField,
-} from "./OrganatoControls";
+import { OrganatoSelect, OrganatoTimeField } from "./OrganatoControls";
+import { OrganatoDatePicker } from "./OrganatoDatePicker";
 import { InspectorTitle } from "./InspectorTitle";
 import { Toast } from "./Toast";
 import { InspectorPlanFields } from "./InspectorPlanFields";

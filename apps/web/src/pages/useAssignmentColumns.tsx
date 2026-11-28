@@ -6,7 +6,7 @@ import {
   visibleStatus,
   type OrganatoItem,
 } from "@organato/domain/core";
-import { workingStatusOptions } from "../lib/itemDisplay";
+import { itemKindLabel, workingStatusOptions } from "../lib/itemDisplay";
 import { describeDeadline } from "../lib/deadlineDisplay";
 import {
   OrganatoActionMenu,
@@ -80,6 +80,10 @@ export function useAssignmentColumns(
             >
               {row.original.displayName}
             </button>
+            {row.original.classification === "checkpoint" ||
+            row.original.classification === "both" ? (
+              <small className="work-kind">{itemKindLabel(row.original)}</small>
+            ) : null}
             {settings.showSourceIcons &&
             row.original.sourceType === "canvas" ? (
               row.original.canvasHtmlUrl ? (

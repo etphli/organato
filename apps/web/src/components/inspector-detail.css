@@ -112,6 +112,19 @@
   width: 100%;
 }
 
+.inspector-subject-field {
+  min-width: 0;
+}
+
+.inspector-subject-field .organato-select__trigger {
+  padding-block: 5px;
+}
+
+.inspector-subject-field .organato-select__value {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .inspector-edit-deadline > summary {
   background: var(--surface-active);
   border: 1px solid var(--border-strong);

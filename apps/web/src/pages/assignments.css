@@ -786,3 +786,15 @@
 .column-status .inline-select {
   text-transform: none;
 }
+
+.work-name .work-kind {
+  color: var(--secondary);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .work-name .work-kind {
+    display: none;
+  }
+}

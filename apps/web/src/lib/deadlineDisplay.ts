@@ -1,4 +1,5 @@
 import {
+  daysBetweenLocalDates,
   daysRemainingLabel,
   itemDeadline,
   localDateKey,
@@ -41,16 +42,13 @@ export function deadlineStatusLabel(
   settings: DatePreferences,
 ): string {
   const due = itemDeadline(item, settings.timezone);
-  const overnight =
-    due &&
-    localDateKey(due, settings.timezone) !==
-      localDateKey(now, settings.timezone);
-  if (
-    due &&
-    !overnight &&
-    visibleStatus(item, now, settings.timezone) === "overdue"
-  ) {
-    return `Overdue since ${deadlineTime(due, settings)}`;
+  if (due && visibleStatus(item, now, settings.timezone) === "overdue") {
+    const days = daysBetweenLocalDates(now, due, settings.timezone);
+    if (days === 0) return `Overdue since ${deadlineTime(due, settings)}`;
+    if (days === -1)
+      return item.dueHasExplicitTime
+        ? `Overdue since yesterday at ${deadlineTime(due, settings)}`
+        : "Due yesterday";
   }
   const label = daysRemainingLabel(due, now, settings.timezone);
   if (label === "Today") return "Due today";

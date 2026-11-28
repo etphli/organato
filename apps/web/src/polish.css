@@ -2415,7 +2415,7 @@ textarea::placeholder {
   gap: 10px;
   justify-content: space-between;
   min-height: 36px;
-  padding: 0 10px;
+  padding: 5px 10px;
   text-align: left;
   width: 100%;
 }
@@ -2437,9 +2437,8 @@ textarea::placeholder {
 }
 
 .organato-select__option > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .organato-select__trigger.view-picker {

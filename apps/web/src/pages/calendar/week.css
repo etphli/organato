@@ -408,13 +408,6 @@
     width: 100%;
   }
 
-  .oc-week-time-bands caption {
-    color: var(--secondary);
-    font-weight: 600;
-    padding-block: 3px;
-    text-align: left;
-  }
-
   .oc-week-time-bands col:first-child {
     width: var(--week-band-label-width);
   }

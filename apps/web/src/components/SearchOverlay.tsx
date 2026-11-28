@@ -22,13 +22,30 @@ import { SubjectDot } from "./SubjectDot";
 import { useDialogFocus } from "./useDialogFocus";
 import "./search-overlay.css";
 
-function fuzzyIncludes(text: string, needle: string): boolean {
+function oneEditApart(word: string, query: string): boolean {
+  if (Math.abs(word.length - query.length) > 1) return false;
+  const [shorter, longer] =
+    word.length <= query.length ? [word, query] : [query, word];
   let index = 0;
-  for (const character of text) {
-    if (character === needle[index]) index += 1;
-    if (index === needle.length) return true;
-  }
-  return false;
+  while (index < shorter.length && shorter[index] === longer[index]) index++;
+  if (shorter.length !== longer.length)
+    return shorter.slice(index) === longer.slice(index + 1);
+  if (shorter.slice(index + 1) === longer.slice(index + 1)) return true;
+  return (
+    shorter[index] === longer[index + 1] &&
+    shorter[index + 1] === longer[index] &&
+    shorter.slice(index + 2) === longer.slice(index + 2)
+  );
+}
+
+function fuzzyIncludes(text: string, words: string[]): boolean {
+  const candidates = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.every(
+    (word) =>
+      text.includes(word) ||
+      (word.length >= 4 &&
+        candidates.some((candidate) => oneEditApart(candidate, word))),
+  );
 }
 
 const itemPageSize = 12;
@@ -60,6 +77,7 @@ export function SearchOverlay() {
     route: string;
     scrollTop: number;
     index: number;
+    phase: "details" | "opening-search" | "search";
   } | null>(null);
   const route = pathname + search;
   const revealReturnedResult = useRef(false);
@@ -76,7 +94,7 @@ export function SearchOverlay() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [itemLimit, setItemLimit] = useState(itemPageSize);
   useEffect(() => {
-    if (!searchOpen) return;
+    if (!searchOpen || import.meta.env.VITE_DEMO_MODE === "true") return;
     const needle = deferredQuery.trim();
     if (needle.length < 2 || needle.includes(":")) {
       setHistoryHits([]);
@@ -187,8 +205,7 @@ export function SearchOverlay() {
                 ? 2
                 : words.every((word) => text.includes(word))
                   ? 3
-                  : settings.fuzzySearch &&
-                      words.every((word) => fuzzyIncludes(text, word))
+                  : settings.fuzzySearch && fuzzyIncludes(text, words)
                     ? 4
                     : null;
         if (rank !== null) ranked[rank]!.push(item);
@@ -214,21 +231,39 @@ export function SearchOverlay() {
       resultInDetails.current = null;
       return;
     }
-    if (!selectedItemId) {
-      const ranked = findItems(query);
-      const itemIndex = ranked.findIndex((item) => item.id === result.id);
-      const index =
-        itemIndex === -1
-          ? Math.max(0, Math.min(result.index, ranked.length - 1))
-          : itemIndex;
-      setActiveIndex(index);
-      if (index >= itemLimit) setItemLimit(index + 1);
-      revealReturnedResult.current = itemIndex === -1 || index !== result.index;
-      resultsPosition.current = result.scrollTop;
-      resultInDetails.current = null;
-      dispatch({ type: "search", open: true });
+    if (selectedItemId) {
+      result.phase = "details";
+      return;
     }
-  }, [dispatch, findItems, itemLimit, query, route, selectedItemId]);
+    if (result.phase === "opening-search") {
+      if (searchOpen) result.phase = "search";
+      return;
+    }
+    if (result.phase === "search") {
+      if (!searchOpen) resultInDetails.current = null;
+      return;
+    }
+    const ranked = findItems(query);
+    const itemIndex = ranked.findIndex((item) => item.id === result.id);
+    const index =
+      itemIndex === -1
+        ? Math.max(0, Math.min(result.index, ranked.length - 1))
+        : itemIndex;
+    setActiveIndex(index);
+    if (index >= itemLimit) setItemLimit(index + 1);
+    revealReturnedResult.current = itemIndex === -1 || index !== result.index;
+    resultsPosition.current = result.scrollTop;
+    result.phase = "opening-search";
+    dispatch({ type: "search", open: true });
+  }, [
+    dispatch,
+    findItems,
+    itemLimit,
+    query,
+    route,
+    searchOpen,
+    selectedItemId,
+  ]);
   const matchedItems = useMemo(
     () => (searchOpen ? findItems(deferredQuery) : []),
     [deferredQuery, findItems, searchOpen],
@@ -272,6 +307,7 @@ export function SearchOverlay() {
       route,
       scrollTop: resultsRef.current?.scrollTop ?? resultsPosition.current,
       index: selectedIndex,
+      phase: "details",
     };
     dispatch({ type: "select", id });
     dispatch({ type: "search", open: false });

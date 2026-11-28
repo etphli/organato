@@ -8,6 +8,7 @@ export function itemKindLabel(
   item: Pick<OrganatoItem, "kind" | "classification">,
 ) {
   if (item.kind === "todo") return "To-do";
+  if (item.classification === "both") return "Assignment and checkpoint";
   return item.classification === "checkpoint" ? "Checkpoint" : "Assignment";
 }
 

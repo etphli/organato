@@ -12,7 +12,7 @@ export function InspectorPlanFields({
   const { dispatch } = useOrganatoActions();
   return (
     <dl className="inspector-plan-fields">
-      <div>
+      <div className="inspector-subject-field">
         <dt>Subject</dt>
         <dd>
           <OrganatoSelect

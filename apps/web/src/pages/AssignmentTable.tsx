@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { flexRender, type Table } from "@tanstack/react-table";
 import type { OrganatoItem, WorkspaceSettings } from "@organato/domain/core";
 import { describeDeadline } from "../lib/deadlineDisplay";
-import { itemStatusLabel } from "../lib/itemDisplay";
+import { itemKindLabel, itemStatusLabel } from "../lib/itemDisplay";
 import {
   useOrganatoActions,
   useOrganatoWorkspace,
@@ -49,7 +49,10 @@ function CompactAssignmentDetails({
         ) : null}
       </div>
       <div className="work-compact-context">
-        {item.classification === "checkpoint" ? <span>Checkpoint</span> : null}
+        {item.classification === "checkpoint" ||
+        item.classification === "both" ? (
+          <span>{itemKindLabel(item)}</span>
+        ) : null}
         {visibleColumns.has("subject") && subject ? (
           <span>{subject}</span>
         ) : null}

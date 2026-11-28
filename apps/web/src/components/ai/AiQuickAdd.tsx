@@ -18,7 +18,7 @@ import {
   useOrganatoActions,
   useOrganatoData,
 } from "../../state/OrganatoProvider";
-import { OrganatoDatePicker } from "../OrganatoControls";
+import { OrganatoDatePicker } from "../OrganatoDatePicker";
 import { AiNotice } from "./AiNotice";
 import { useAiAvailable, useAiSuggestion } from "./useAiSuggestion";
 import "./ai.css";

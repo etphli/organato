@@ -2,10 +2,8 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays } from "lucide-react";
 import { isValidLocalDate } from "@organato/domain/core";
-import {
-  OrganatoDatePicker,
-  OrganatoTimeField,
-} from "../../components/OrganatoControls";
+import { OrganatoTimeField } from "../../components/OrganatoControls";
+import { OrganatoDatePicker } from "../../components/OrganatoDatePicker";
 import { useDialogFocus } from "../../components/useDialogFocus";
 
 function timeFromMinutes(minutes: number | null): string {

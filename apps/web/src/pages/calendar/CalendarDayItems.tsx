@@ -63,6 +63,22 @@ export function CalendarDayItems({
 
   const showGroups = entries.length >= 4 || Boolean(timeJump);
   const visible = matchingDayEntries(entries, query);
+  const timeGroups = groupCalendarEntriesByTime(visible, showGroups);
+  const backInGroup = timeJump
+    ? timeGroups.some(
+        ({ label, minutes }) => label && minutes === timeJump.minutes,
+      )
+    : false;
+  const backToWeek =
+    onReturnToWeek && timeJump ? (
+      <button
+        type="button"
+        className="oc-back-to-week"
+        onClick={onReturnToWeek}
+      >
+        Back to week
+      </button>
+    ) : null;
   const groups = (
     <>
       {!visible.length ? (
@@ -70,49 +86,39 @@ export function CalendarDayItems({
           No items match your search.
         </p>
       ) : null}
-      {groupCalendarEntriesByTime(visible, showGroups).map(
-        ({ label, minutes, entries: group }) => (
-          <div className="oc-day-group" key={minutes ?? "date-only"}>
-            {label ? (
-              <div className="oc-time-group-heading">
-                <h3
-                  ref={timeJump?.minutes === minutes ? focusedTime : undefined}
-                  tabIndex={scrollList ? -1 : undefined}
-                >
-                  {label}
-                </h3>
-                {onReturnToWeek && timeJump?.minutes === minutes ? (
-                  <button
-                    type="button"
-                    className="oc-back-to-week"
-                    onClick={onReturnToWeek}
-                  >
-                    Back to week
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {group.map((entry) => (
-              <CalendarEvent
-                key={entry.item.id}
-                entry={entry}
-                variant="agenda"
-                hideTime={showGroups}
-                showContext
-                draggable={dragEnabled}
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData(
-                    "application/x-organato-item",
-                    entry.item.id,
-                  );
-                }}
-                onOpen={() => onOpenEntry(entry)}
-              />
-            ))}
-          </div>
-        ),
-      )}
+      {timeGroups.map(({ label, minutes, entries: group }) => (
+        <div className="oc-day-group" key={minutes ?? "date-only"}>
+          {label ? (
+            <div className="oc-time-group-heading">
+              <h3
+                ref={timeJump?.minutes === minutes ? focusedTime : undefined}
+                tabIndex={scrollList ? -1 : undefined}
+              >
+                {label}
+              </h3>
+              {timeJump?.minutes === minutes ? backToWeek : null}
+            </div>
+          ) : null}
+          {group.map((entry) => (
+            <CalendarEvent
+              key={entry.item.id}
+              entry={entry}
+              variant="agenda"
+              hideTime={showGroups}
+              showContext
+              draggable={dragEnabled}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData(
+                  "application/x-organato-item",
+                  entry.item.id,
+                );
+              }}
+              onOpen={() => onOpenEntry(entry)}
+            />
+          ))}
+        </div>
+      ))}
     </>
   );
   return (
@@ -127,6 +133,7 @@ export function CalendarDayItems({
           }
         />
       ) : null}
+      {!backInGroup ? backToWeek : null}
       {searchable && !query.trim() ? (
         <CalendarDeadlineShortcut entries={visible} onOpenEntry={onOpenEntry} />
       ) : null}
