@@ -298,16 +298,6 @@
 .ai-palette-create:hover {
   background: var(--surface-hover);
 }
-.ai-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
 .ai-next.ai-panel {
   padding: 16px 18px;
   border-radius: 12px;

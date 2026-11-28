@@ -1,4 +1,11 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
@@ -340,18 +347,24 @@ function UpcomingList({
 export default function HomePage() {
   const { items, settings, subjects } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
+  const [createdTodoId, setCreatedTodoId] = useState<string | null>(null);
   const createTodo = useCallback(
     (item: NewTodoItem) => {
       dispatch({
         type: "addTodo",
         ...item,
-        onCreated: (id) => dispatch({ type: "select", id }),
+        onCreated: setCreatedTodoId,
       });
     },
     [dispatch],
   );
   const today = usePlannerClock();
   const [searchParams] = useSearchParams();
+  useEffect(() => {
+    if (!createdTodoId || searchParams.get("new") === "1") return;
+    dispatch({ type: "select", id: createdTodoId });
+    setCreatedTodoId(null);
+  }, [createdTodoId, dispatch, searchParams]);
   const queue = searchParams.get("deadlines");
   const isQueue = queue === "today" || queue === "overdue";
   const lastQueue = useRef<string | null>(null);
@@ -444,7 +457,7 @@ export default function HomePage() {
         }
       />
       {!hasItems ? (
-        <section className="home-empty">
+        <section className="planner-empty">
           <h2>Your planner is empty</h2>
           <p>Add the first assignment or to-do you want to keep track of.</p>
           <Link className="new-button" to="/assignments?new=1">

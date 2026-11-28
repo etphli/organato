@@ -33,6 +33,7 @@ export function SearchOverlay() {
   const { dispatch } = useOrganatoActions();
   const dialogRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [recent, setRecent] = useState<string[]>(() => {
@@ -163,7 +164,22 @@ export function SearchOverlay() {
     [deferredQuery, findItems, searchOpen],
   );
   if (!searchOpen) return null;
-  const allResults = [...matches, ...historyHits];
+  const resultCount = matches.length + historyHits.length;
+  const selectedIndex = Math.min(activeIndex, resultCount - 1);
+  const optionId = (index: number) => `search-option-${index}`;
+  function moveSelection(delta: number) {
+    if (!resultCount) return;
+    const index = Math.max(0, Math.min(selectedIndex + delta, resultCount - 1));
+    setActiveIndex(index);
+    resultsRef.current
+      ?.querySelector(`#${optionId(index)}`)
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }
+  function changeQuery(value: string) {
+    setQuery(value);
+    setActiveIndex(0);
+    if (resultsRef.current) resultsRef.current.scrollTop = 0;
+  }
   const openItem = (item: OrganatoItem) => {
     rememberSearch();
     dispatch({ type: "select", id: item.id });
@@ -204,34 +220,24 @@ export function SearchOverlay() {
             aria-expanded="true"
             aria-controls="organato-search-listbox"
             aria-activedescendant={
-              allResults.length
-                ? `search-option-${Math.min(activeIndex, allResults.length - 1)}`
-                : undefined
+              selectedIndex >= 0 ? optionId(selectedIndex) : undefined
             }
             aria-describedby="search-hint"
             role="combobox"
             aria-autocomplete="list"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActiveIndex(0);
-            }}
+            onChange={(event) => changeQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "ArrowDown") {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
-                setActiveIndex((current) =>
-                  Math.min(current + 1, allResults.length - 1),
-                );
-              } else if (event.key === "ArrowUp") {
-                event.preventDefault();
-                setActiveIndex((current) => Math.max(current - 1, 0));
+                moveSelection(event.key === "ArrowDown" ? 1 : -1);
               } else if (event.key === "Enter") {
                 event.preventDefault();
                 if (query !== deferredQuery) {
                   const first = findItems(query)[0];
                   if (first) openItem(first);
-                } else if (allResults.length) {
-                  openResult(Math.min(activeIndex, allResults.length - 1));
+                } else if (selectedIndex >= 0) {
+                  openResult(selectedIndex);
                 }
               }
             }}
@@ -240,6 +246,7 @@ export function SearchOverlay() {
         </label>
         <div
           className="search-results"
+          ref={resultsRef}
           role="listbox"
           id="organato-search-listbox"
           aria-label="Search results"
@@ -247,7 +254,7 @@ export function SearchOverlay() {
           {!query && settings.recentSearches && recent.length ? (
             <div className="recent-searches" aria-label="Recent searches">
               {recent.map((entry) => (
-                <button key={entry} onClick={() => setQuery(entry)}>
+                <button key={entry} onClick={() => changeQuery(entry)}>
                   {entry}
                 </button>
               ))}
@@ -257,17 +264,12 @@ export function SearchOverlay() {
           {matches.map((item, index) => (
             <button
               key={item.id}
-              id={`search-option-${index}`}
+              id={optionId(index)}
               role="option"
-              aria-selected={
-                index === Math.min(activeIndex, allResults.length - 1)
-              }
-              className={
-                index === Math.min(activeIndex, allResults.length - 1)
-                  ? "is-active"
-                  : ""
-              }
-              onMouseEnter={() => setActiveIndex(index)}
+              tabIndex={-1}
+              aria-selected={index === selectedIndex}
+              className={index === selectedIndex ? "is-active" : ""}
+              onPointerMove={() => setActiveIndex(index)}
               onClick={() => openItem(item)}
             >
               <SubjectDot subjectId={item.subjectId} />
@@ -291,19 +293,12 @@ export function SearchOverlay() {
                 return (
                   <button
                     key={`${entry.item_id}-${entry.created_at}`}
-                    id={`search-option-${optionIndex}`}
+                    id={optionId(optionIndex)}
                     role="option"
-                    aria-selected={
-                      optionIndex ===
-                      Math.min(activeIndex, allResults.length - 1)
-                    }
-                    className={
-                      optionIndex ===
-                      Math.min(activeIndex, allResults.length - 1)
-                        ? "is-active"
-                        : ""
-                    }
-                    onMouseEnter={() => setActiveIndex(optionIndex)}
+                    tabIndex={-1}
+                    aria-selected={optionIndex === selectedIndex}
+                    className={optionIndex === selectedIndex ? "is-active" : ""}
+                    onPointerMove={() => setActiveIndex(optionIndex)}
                     onClick={() => {
                       rememberSearch();
                       dispatch({ type: "select", id: entry.item_id });
@@ -327,7 +322,7 @@ export function SearchOverlay() {
           <button
             className="settings-result"
             onClick={() => {
-              navigate("/settings");
+              navigate("/settings/search");
               dispatch({ type: "search", open: false });
             }}
           >

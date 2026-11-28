@@ -28,7 +28,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { type OrganatoItem, type SavedView } from "@organato/domain/core";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
@@ -394,6 +394,16 @@ export default function WorkPage() {
     setListPanel((current) => (current === panel ? null : panel));
     closeViewOptions();
   };
+  const createAssignment = (
+    <CreateWorkControl
+      subjects={subjects}
+      timezone={settings.timezone}
+      settings={settings}
+      onCreate={createWork}
+      onItemCreated={setCreatedAssignmentId}
+      label={hasAssignments ? "New assignment" : "Add an assignment"}
+    />
+  );
   return (
     <div className="page work-page">
       <PageHeader
@@ -411,15 +421,7 @@ export default function WorkPage() {
                     ? `${activeCount} active · ${completedCount} completed`
                     : `${activeCount} active`
         }
-        actions={
-          <CreateWorkControl
-            subjects={subjects}
-            timezone={settings.timezone}
-            settings={settings}
-            onCreate={createWork}
-            onItemCreated={setCreatedAssignmentId}
-          />
-        }
+        actions={hasAssignments ? createAssignment : undefined}
       />
       <div className="work-tools" ref={toolsRef}>
         {hasAssignments ? (
@@ -937,23 +939,19 @@ export default function WorkPage() {
         hidden={filteredRowCount === 0}
         now={now}
       />
-      {filteredRowCount === 0 ? (
+      {!hasAssignments ? (
+        <section className="planner-empty">
+          <h2>No assignments yet</h2>
+          {createAssignment}
+        </section>
+      ) : filteredRowCount === 0 ? (
         <div className="work-empty">
           <p aria-live="polite">
-            {!hasAssignments
-              ? "No assignments yet."
-              : hasFilters
-                ? "No assignments match this view."
-                : "No active assignments."}
+            {hasFilters
+              ? "No assignments match this view."
+              : "No active assignments."}
           </p>
-          {!hasAssignments ? (
-            <Link
-              to={`?${new URLSearchParams([...searchParams, ["new", "1"]])}`}
-              className="text-button"
-            >
-              Add an assignment
-            </Link>
-          ) : hasFilters ? (
+          {hasFilters ? (
             <button
               type="button"
               className="text-button"

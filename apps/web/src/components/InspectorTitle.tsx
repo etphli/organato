@@ -20,6 +20,7 @@ export function InspectorTitle({ item }: { item: OrganatoItem }) {
   }, [editing]);
 
   function finish(save: boolean) {
+    returnFocus.current = true;
     const name = draft?.trim();
     if (save && name && name !== item.displayName) {
       dispatch({
@@ -35,23 +36,41 @@ export function InspectorTitle({ item }: { item: OrganatoItem }) {
   return (
     <div className="inspector-title">
       {editing ? (
-        <textarea
-          ref={editor}
-          rows={2}
-          value={draft ?? item.displayName}
-          onChange={(event) =>
-            setDraft(event.target.value.replaceAll(/\s*\n\s*/g, " "))
-          }
-          onBlur={() => finish(true)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" && event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            returnFocus.current = true;
-            finish(event.key === "Enter");
-          }}
-          aria-label="Item name"
-        />
+        <div className="inspector-title-edit">
+          <textarea
+            ref={editor}
+            rows={2}
+            value={draft ?? item.displayName}
+            onChange={(event) =>
+              setDraft(event.target.value.replaceAll(/\s*\n\s*/g, " "))
+            }
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== "Escape") return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.key === "Escape" || (draft ?? item.displayName).trim())
+                finish(event.key === "Enter");
+            }}
+            aria-label="Item name"
+          />
+          <div className="inspector-title-actions">
+            <button
+              type="button"
+              className="create-work-cancel"
+              onClick={() => finish(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="new-button"
+              disabled={!(draft ?? item.displayName).trim()}
+              onClick={() => finish(true)}
+            >
+              Save name
+            </button>
+          </div>
+        </div>
       ) : (
         <>
           <h2>{item.displayName}</h2>

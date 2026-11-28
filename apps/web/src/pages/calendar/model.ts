@@ -413,14 +413,13 @@ export function filtersActiveCount(filters: CalendarFilters): number {
 }
 
 export function matchingDayEntries(entries: CalendarEntry[], query: string) {
-  const term = query.trim().toLocaleLowerCase();
-  if (!term) return entries;
-  return entries.filter((entry) =>
-    [entry.item.displayName, entry.subject?.displayName]
-      .join(" ")
-      .toLocaleLowerCase()
-      .includes(term),
-  );
+  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return entries;
+  return entries.filter(({ item, subject }) => {
+    const text =
+      `${item.displayName} ${subject?.displayName ?? ""}`.toLocaleLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
 }
 
 export function nextTimedCalendarEntry(entries: CalendarEntry[]) {

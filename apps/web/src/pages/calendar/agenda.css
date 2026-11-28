@@ -51,7 +51,8 @@
   text-underline-offset: 3px;
 }
 
-.oc-agenda-earlier > summary {
+.oc-agenda-earlier > summary,
+.oc-agenda-day :is(button, input, [tabindex]) {
   scroll-margin-top: calc(var(--agenda-index-height, 0px) + 9px);
 }
 
@@ -75,10 +76,6 @@
   padding: 3px 18px 0 5px;
   position: sticky;
   top: calc(var(--agenda-index-height, 0px) + 8px);
-}
-
-.oc-agenda-day > header > button:first-child {
-  scroll-margin-top: calc(var(--agenda-index-height, 0px) + 8px);
 }
 
 .oc-agenda-day > header button:first-child {

@@ -1,15 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { format } from "date-fns";
 import { OrganatoSelect } from "../../components/OrganatoControls";
-import { CalendarEvent } from "./CalendarEvent";
-import { CalendarDaySearch } from "./CalendarDaySearch";
-import { CalendarDeadlineShortcut } from "./CalendarDeadlineShortcut";
-import {
-  dateFromKey,
-  groupCalendarEntriesByTime,
-  matchingDayEntries,
-  type CalendarEntry,
-} from "./model";
+import { CalendarDayItems } from "./CalendarDayItems";
+import { dateFromKey, entriesByDate, type CalendarEntry } from "./model";
 
 export function AgendaView({
   anchorKey,
@@ -37,11 +30,6 @@ export function AgendaView({
   onClearFilters(): void;
 }) {
   const selectedHeading = useRef<HTMLButtonElement>(null);
-  const [search, setSearch] = useState<{
-    dateKey: string;
-    reset: number;
-    value: string;
-  } | null>(null);
   const agenda = useRef<HTMLElement>(null);
   const dateIndex = useRef<HTMLDivElement>(null);
   const earlierDates = useRef<HTMLDetailsElement>(null);
@@ -81,13 +69,7 @@ export function AgendaView({
   const monthEntries = entries.filter((entry) =>
     entry.dateKey.startsWith(monthKey),
   );
-  const grouped = new Map<string, CalendarEntry[]>();
-  for (const entry of monthEntries) {
-    const current = grouped.get(entry.dateKey);
-    if (current) current.push(entry);
-    else grouped.set(entry.dateKey, [entry]);
-  }
-
+  const grouped = entriesByDate(monthEntries);
   if (!grouped.has(selectedDateKey)) grouped.set(selectedDateKey, []);
   const days = [...grouped].toSorted(([first], [second]) =>
     first.localeCompare(second),
@@ -133,11 +115,6 @@ export function AgendaView({
     const date = dateFromKey(dateKey);
     const isToday = dateKey === todayDateKey;
     const selected = dateKey === selectedDateKey;
-    const query =
-      selected && search?.dateKey === dateKey && search.reset === searchReset
-        ? search.value
-        : "";
-    const visible = matchingDayEntries(dayEntries, query);
     const overdueCount = dayEntries.filter(
       ({ overdueLabel }) => overdueLabel,
     ).length;
@@ -150,10 +127,7 @@ export function AgendaView({
           <button
             type="button"
             ref={dateKey === selectedDateKey ? selectedHeading : undefined}
-            onClick={() => {
-              if (!selected) setSearch(null);
-              onSelectDate(dateKey);
-            }}
+            onClick={() => onSelectDate(dateKey)}
             aria-current={isToday ? "date" : undefined}
           >
             <strong>{isToday ? "Today" : format(date, "EEEE")}</strong>
@@ -179,60 +153,21 @@ export function AgendaView({
           ) : null}
         </header>
         <div className="oc-agenda-items">
-          {selected ? (
-            <CalendarDaySearch
-              query={query}
-              total={dayEntries.length}
-              matches={visible.length}
-              onChange={(value) =>
-                setSearch({ dateKey, reset: searchReset, value })
-              }
-            />
-          ) : null}
-          {selected && !query.trim() ? (
-            <CalendarDeadlineShortcut
-              entries={visible}
-              onOpenEntry={onOpenEntry}
-            />
-          ) : null}
-          {dayEntries.length && !visible.length ? (
-            <p className="oc-inline-empty" role="status">
-              No items match your search.
-            </p>
-          ) : dayEntries.length ? (
-            groupCalendarEntriesByTime(visible, dayEntries.length >= 4).map(
-              ({ minutes, label, entries: group }) => (
-                <div className="oc-day-group" key={minutes ?? "date-only"}>
-                  {label ? <h3>{label}</h3> : null}
-                  {group.map((entry) => (
-                    <CalendarEvent
-                      key={entry.item.id}
-                      entry={entry}
-                      variant="agenda"
-                      showContext
-                      hideTime={Boolean(label)}
-                      onOpen={() => onOpenEntry(entry)}
-                    />
-                  ))}
-                </div>
-              ),
-            )
-          ) : (
-            <div className="oc-inline-empty">
-              <p>
-                {filtersActive
-                  ? "No matching items on this day."
-                  : monthEntries.length
-                    ? "Nothing scheduled for this day."
-                    : `Nothing scheduled for ${format(date, "MMMM")}.`}
-              </p>
-              {filtersActive ? (
-                <button type="button" onClick={onClearFilters}>
-                  Clear filters
-                </button>
-              ) : null}
-            </div>
-          )}
+          <CalendarDayItems
+            key={selected ? `${dateKey}-selected` : dateKey}
+            entries={dayEntries}
+            searchable={selected}
+            searchReset={searchReset}
+            onOpenEntry={onOpenEntry}
+            emptyMessage={
+              filtersActive
+                ? "No matching items on this day."
+                : monthEntries.length
+                  ? "Nothing scheduled for this day."
+                  : `Nothing scheduled for ${format(date, "MMMM")}.`
+            }
+            onClearFilters={filtersActive ? onClearFilters : undefined}
+          />
         </div>
       </section>
     );
@@ -242,6 +177,26 @@ export function AgendaView({
     <section
       className="oc-agenda"
       ref={agenda}
+      onFocusCapture={({ target }) => {
+        const index = dateIndex.current;
+        if (
+          !index ||
+          !(target instanceof HTMLElement) ||
+          !agenda.current?.contains(target) ||
+          index.contains(target)
+        )
+          return;
+        const reveal = () => {
+          if (document.activeElement !== target) return;
+          const bounds = index.getBoundingClientRect();
+          if (
+            bounds.bottom > 0 &&
+            target.getBoundingClientRect().top < bounds.bottom
+          )
+            target.scrollIntoView?.({ block: "start" });
+        };
+        requestAnimationFrame(reveal);
+      }}
       aria-label={`${format(dateFromKey(anchorKey), "MMMM yyyy")} agenda`}
     >
       {showDateIndex ? (
@@ -268,7 +223,6 @@ export function AgendaView({
                 return;
               }
               requestedDay.current = dateKey;
-              setSearch(null);
               onSelectDate(dateKey);
             }}
           />

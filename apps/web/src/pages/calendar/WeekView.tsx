@@ -9,10 +9,8 @@ import {
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
 import { WeekTimeBands } from "./WeekTimeBands";
-import {
-  SelectedCalendarDay,
-  type CalendarTimeJump,
-} from "./SelectedCalendarDay";
+import type { CalendarTimeJump } from "./CalendarDayItems";
+import { SelectedCalendarDay } from "./SelectedCalendarDay";
 import {
   dateKeyFromDate,
   minutesInTimezone,
@@ -190,7 +188,10 @@ export function WeekView({
                 className={`${isToday ? "is-today" : ""}${
                   isSelected ? " is-selected" : ""
                 }`}
-                onClick={() => onSelectDate(dateKey)}
+                onClick={() => {
+                  setTimeJump(null);
+                  onSelectDate(dateKey);
+                }}
                 aria-current={isToday ? "date" : undefined}
                 aria-pressed={isSelected}
                 aria-label={`${format(date, "EEEE d MMMM")}${itemCount ? `, ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""}`}

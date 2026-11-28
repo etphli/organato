@@ -94,12 +94,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       const view = new URLSearchParams(search).get("view");
       lastLists.current[pathname] = {
         search: view ? `?${new URLSearchParams({ view })}` : "",
-        state: { assignmentList: state?.assignmentList },
+        state: {
+          assignmentList: state?.assignmentList,
+          resumePlannerList: true,
+        },
       };
     } else if (pathname === "/todo") {
       lastLists.current[pathname] = {
         search: "",
-        state: { todoGroup: state?.todoGroup },
+        state: { todoGroup: state?.todoGroup, resumePlannerList: true },
       };
     }
   }, [pathname, search, state]);
@@ -107,13 +110,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     to === pathname ? undefined : lastLists.current[to];
   const main = useRef<HTMLElement>(null);
   const mobilePositions = useRef(new Map<string, number>());
+  const listPositions = useRef(new Map<string, number>());
   const previous = useRef({ destination, key });
   useLayoutEffect(() => {
     const content = main.current;
     const changedPage = previous.current.destination !== destination;
     if (content && getComputedStyle(content).overflowY === "auto") {
       const restored =
-        navigationType === "POP" ? mobilePositions.current.get(key) : undefined;
+        navigationType === "POP"
+          ? mobilePositions.current.get(key)
+          : changedPage && state?.resumePlannerList
+            ? listPositions.current.get(pathname)
+            : undefined;
       if (restored !== undefined || changedPage)
         content.scrollTop = restored ?? 0;
       mobilePositions.current.set(key, content.scrollTop);
@@ -128,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       mobilePositions.current.delete(previous.current.key);
     }
     previous.current = { destination, key };
-  }, [destination, key, navigationType]);
+  }, [destination, key, navigationType, pathname, state?.resumePlannerList]);
   const owner = useAuthOwner();
   const { integrations } = useOrganatoWorkspace();
   const { syncing, revalidating } = useOrganatoUi();
@@ -236,9 +244,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="main-content"
         id="main-content"
         tabIndex={-1}
-        onScroll={(event) =>
-          mobilePositions.current.set(key, event.currentTarget.scrollTop)
-        }
+        onScroll={(event) => {
+          const position = event.currentTarget.scrollTop;
+          mobilePositions.current.set(key, position);
+          if (pathname === "/assignments" || pathname === "/todo")
+            listPositions.current.set(pathname, position);
+        }}
       >
         {children}
       </main>

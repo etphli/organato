@@ -112,7 +112,7 @@ describe("server-backed item mutations", () => {
     );
 
     await screen.findByRole("heading", { name: "Assignments" });
-    fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add an assignment" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Work item name" }), {
       target: { value: assignment.displayName },
     });
@@ -153,12 +153,12 @@ describe("server-backed item mutations", () => {
     ).toHaveLength(1);
 
     holdNextCreate = true;
-    fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add an assignment" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Work item name" }), {
       target: { value: "Held assignment" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Create assignment" }));
-    fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add an assignment" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Work item name" }), {
       target: { value: "Concurrent assignment" },
     });
@@ -186,7 +186,7 @@ describe("server-backed item mutations", () => {
       </MemoryRouter>,
     );
     await screen.findByRole("heading", { name: "Assignments" });
-    fireEvent.click(screen.getByRole("button", { name: "New assignment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add an assignment" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Work item name" }), {
       target: { value: "Failed assignment" },
     });

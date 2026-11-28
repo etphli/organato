@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import type {
   OrganatoItem,
   Subject,
@@ -260,49 +260,38 @@ function CreateWorkFormComponent({
 
 export const CreateWorkForm = memo(CreateWorkFormComponent);
 
-function updateNewQuery(enabled: boolean) {
-  const url = new URL(window.location.href);
-  if (enabled) url.searchParams.set("new", "1");
-  else url.searchParams.delete("new");
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
+function useCreateDialogLocation() {
+  const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const setOpen = useCallback(
+    (enabled: boolean) => {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (enabled) next.set("new", "1");
+          else next.delete("new");
+          return next;
+        },
+        { replace: true, preventScrollReset: true, state },
+      );
+    },
+    [setParams, state],
   );
+  return { open: mounted && params.get("new") === "1", setOpen };
 }
 
-/** Own the transient open state so New/Cancel never re-render WorkPage. */
 export const CreateWorkControl = memo(function CreateWorkControl({
   subjects,
   timezone,
   settings,
   onCreate,
   onItemCreated,
-}: Omit<CreateWorkFormProps, "onCancel">) {
-  const { search } = useLocation();
-  const [open, setOpen] = useState(
-    () => new URLSearchParams(search).get("new") === "1",
-  );
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    const handlePopState = () => {
-      setOpen(new URLSearchParams(window.location.search).get("new") === "1");
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-  // React Router same-route navigations (e.g. linking to ?new=1 while
-  // already on the page) update `search` without a popstate event.
-  useEffect(() => {
-    setOpen(new URLSearchParams(search).get("new") === "1");
-  }, [search]);
-
-  const close = useCallback(() => {
-    updateNewQuery(false);
-    setOpen(false);
-  }, []);
+  label = "New assignment",
+}: Omit<CreateWorkFormProps, "onCancel"> & { label?: string }) {
+  const { open, setOpen } = useCreateDialogLocation();
+  const close = useCallback(() => setOpen(false), [setOpen]);
   const create = useCallback(
     (item: NewWorkItem) => {
       onCreate(item);
@@ -315,14 +304,11 @@ export const CreateWorkControl = memo(function CreateWorkControl({
       <button
         className="new-button"
         type="button"
-        onClick={() => {
-          updateNewQuery(true);
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
       >
-        <Plus size={16} aria-hidden="true" /> New assignment
+        <Plus size={16} aria-hidden="true" /> {label}
       </button>
-      {open && mounted
+      {open
         ? createPortal(
             <CreateWorkForm
               subjects={subjects}
@@ -608,7 +594,6 @@ function CreateTodoFormComponent({
 
 export const CreateTodoForm = memo(CreateTodoFormComponent);
 
-/** Own the transient open state so New never re-renders TodoPage. */
 export const CreateTodoControl = memo(function CreateTodoControl({
   subjects,
   timezone,
@@ -618,30 +603,8 @@ export const CreateTodoControl = memo(function CreateTodoControl({
   onCreate,
   label = "New to-do",
 }: Omit<CreateTodoFormProps, "onCancel"> & { label?: string }) {
-  const { search } = useLocation();
-  const [open, setOpen] = useState(
-    () => new URLSearchParams(search).get("new") === "1",
-  );
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    const handlePopState = () => {
-      setOpen(new URLSearchParams(window.location.search).get("new") === "1");
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-  // React Router same-route navigations (e.g. linking to ?new=1 while
-  // already on the page) update `search` without a popstate event.
-  useEffect(() => {
-    setOpen(new URLSearchParams(search).get("new") === "1");
-  }, [search]);
-
-  const close = useCallback(() => {
-    updateNewQuery(false);
-    setOpen(false);
-  }, []);
+  const { open, setOpen } = useCreateDialogLocation();
+  const close = useCallback(() => setOpen(false), [setOpen]);
   const create = useCallback(
     (item: NewTodoItem) => {
       onCreate(item);
@@ -654,14 +617,11 @@ export const CreateTodoControl = memo(function CreateTodoControl({
       <button
         className="new-button"
         type="button"
-        onClick={() => {
-          updateNewQuery(true);
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
       >
         <Plus size={16} aria-hidden="true" /> {label}
       </button>
-      {open && mounted
+      {open
         ? createPortal(
             <CreateTodoForm
               subjects={subjects}

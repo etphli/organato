@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createItemComparator,
@@ -257,25 +257,29 @@ export default function TodoPage() {
         </button>
       </nav>
     ) : null;
+  const createTodo = (
+    <CreateTodoControl
+      subjects={subjects}
+      timezone={settings.timezone}
+      calendarDefault={settings.todoCalendarDefault}
+      remindersDefault={settings.todoRemindersDefault}
+      settings={settings}
+      onCreate={createFromDialog}
+      label={hasTodos ? "New to-do" : "Add a to-do"}
+    />
+  );
   return (
     <div className="page todo-page">
       <PageHeader
         title="To-do"
         meta={`${activeCount} active${showCompleted && completedCount ? ` · ${completedCount} completed` : ""}`}
-        actions={
-          <CreateTodoControl
-            subjects={subjects}
-            timezone={settings.timezone}
-            calendarDefault={settings.todoCalendarDefault}
-            remindersDefault={settings.todoRemindersDefault}
-            settings={settings}
-            onCreate={createFromDialog}
-          />
-        }
+        actions={hasTodos ? createTodo : undefined}
       />
-      <div className="todo-capture">
-        <TodoQuickCapture onCreated={setCreatedTodoId} />
-      </div>
+      {hasTodos ? (
+        <div className="todo-capture">
+          <TodoQuickCapture onCreated={setCreatedTodoId} />
+        </div>
+      ) : null}
       <section
         ref={listRef}
         className="todo-list"
@@ -366,14 +370,15 @@ export default function TodoPage() {
             </section>
           );
         })}
-        {!visibleTodos.length ? (
+        {!hasTodos ? (
+          <section className="planner-empty">
+            <h2>No to-dos yet</h2>
+            {createTodo}
+          </section>
+        ) : !visibleTodos.length ? (
           <div className="empty-line">
             <p>
-              {activeGroup
-                ? emptyTodoGroup[activeGroup]
-                : hasTodos
-                  ? "No active to-dos."
-                  : "No to-dos yet."}
+              {activeGroup ? emptyTodoGroup[activeGroup] : "No active to-dos."}
             </p>
             {activeGroup ? (
               <button
@@ -386,11 +391,7 @@ export default function TodoPage() {
               >
                 Show all to-dos
               </button>
-            ) : (
-              <Link className="text-button" to="/todo?new=1">
-                Add a to-do
-              </Link>
-            )}
+            ) : null}
           </div>
         ) : null}
       </section>

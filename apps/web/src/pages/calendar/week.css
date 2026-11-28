@@ -382,7 +382,7 @@
   }
 
   .oc-week-time-bands th {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 550;
     text-align: left;
   }
@@ -409,7 +409,7 @@
     font-weight: 650;
     gap: 2px;
     justify-content: center;
-    min-height: 36px;
+    min-height: 44px;
     padding: 0;
     text-decoration: underline;
     text-underline-offset: 2px;

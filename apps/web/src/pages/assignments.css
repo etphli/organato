@@ -704,12 +704,14 @@
   }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 375px) {
   .work-filter-label,
   .work-sort-trigger-label {
     display: none;
   }
+}
 
+@media (max-width: 440px) {
   .work-view-controls > :is(.work-filter-button, .work-sort-button) {
     justify-content: center;
     min-height: 44px;

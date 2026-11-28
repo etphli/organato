@@ -32,7 +32,6 @@ export function AiNextAction() {
         </div>
         <div className="ai-next-controls">
           <label>
-            <span className="ai-sr-only">Time available</span>
             <select
               aria-label="Time available"
               value={minutes}
