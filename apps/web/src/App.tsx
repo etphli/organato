@@ -11,6 +11,7 @@ import { AppShell } from "./components/AppShell";
 import { AiDemoBanner } from "./components/ai/AiDemoBanner";
 import { RouteErrorBoundary } from "./components/AppErrorBoundary";
 import { DeferredOverlays } from "./components/DeferredOverlays";
+import { InspectorNavigation } from "./components/InspectorNavigation";
 import { NetworkStatus } from "./components/NetworkStatus";
 import { PwaUpdateNotice } from "./components/PwaUpdateNotice";
 import { Toast } from "./components/Toast";
@@ -217,6 +218,7 @@ export function App() {
           </div>
         ) : null}
       </AppShell>
+      <InspectorNavigation />
       <DeferredOverlays />
       <Toast />
       <PwaUpdateNotice />

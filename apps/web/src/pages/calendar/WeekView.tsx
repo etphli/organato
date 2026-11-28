@@ -8,6 +8,7 @@ import {
 } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
+import { WeekTimeBands } from "./WeekTimeBands";
 import {
   SelectedCalendarDay,
   type CalendarTimeJump,
@@ -109,6 +110,9 @@ export function WeekView({
   const currentMinutes = minutesInTimezone(now, timezone);
   const currentTop = ((currentMinutes - startHour * 60) / visibleMinutes) * 100;
   const selectedEntries = entries.get(selectedDateKey) ?? emptyEntries;
+  const showTimeBands = visibleEntries.some(
+    ({ startMinutes }) => startMinutes !== null,
+  );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const dayListRef = useRef<HTMLElement>(null);
@@ -160,7 +164,7 @@ export function WeekView({
 
   return (
     <section className="oc-week" aria-label="Week calendar">
-      <div className="oc-week-grid">
+      <div className={`oc-week-grid${showTimeBands ? " has-time-bands" : ""}`}>
         <div className="oc-week__header">
           <span aria-hidden="true" />
           {dates.map((date) => {
@@ -189,6 +193,13 @@ export function WeekView({
             );
           })}
         </div>
+        {showTimeBands ? (
+          <WeekTimeBands
+            dates={dates}
+            entries={entries}
+            selectedDateKey={selectedDateKey}
+          />
+        ) : null}
         <div className="oc-week__all-day">
           <span>All day</span>
           {dates.map((date) => {

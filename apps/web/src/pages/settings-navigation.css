@@ -76,7 +76,7 @@
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   #setting-theme {
     align-items: stretch;
     flex-direction: column;

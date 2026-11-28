@@ -904,11 +904,10 @@ button:disabled {
 }
 
 .today-row > button {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   padding: 0;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .today-row > span {
@@ -1790,9 +1789,26 @@ kbd {
   align-items: center;
   color: var(--secondary);
   display: flex;
+  flex-wrap: wrap;
   font-size: 0.875rem;
   gap: 8px;
   margin: 0 0 7px;
+}
+
+.inspector-complete-todo {
+  background: var(--surface-active);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin-inline-start: auto;
+  min-height: 44px;
+  padding-inline: 9px;
+}
+
+.inspector-complete-todo:hover {
+  border-color: var(--focus);
 }
 
 .inspector-status .plain-select {

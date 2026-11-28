@@ -2,8 +2,10 @@
   max-width: 980px;
 }
 
+.todo-list-tools,
 .todo-list-toolbar,
 .todo-group-filters {
+  align-items: baseline;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -17,10 +19,6 @@
   font-size: 0.8125rem;
   min-height: 38px;
   padding: 0 10px;
-}
-
-.todo-group-filters {
-  margin-top: 8px;
 }
 
 .todo-list-toolbar button[aria-pressed="true"],

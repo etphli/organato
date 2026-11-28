@@ -611,8 +611,20 @@ function baseReducer(state: State, action: Action): State {
           : null,
     };
   }
-  if (action.type === "command") return { ...state, commandOpen: action.open };
-  if (action.type === "search") return { ...state, searchOpen: action.open };
+  if (action.type === "command") {
+    return {
+      ...state,
+      commandOpen: action.open,
+      searchOpen: action.open ? false : state.searchOpen,
+    };
+  }
+  if (action.type === "search") {
+    return {
+      ...state,
+      searchOpen: action.open,
+      commandOpen: action.open ? false : state.commandOpen,
+    };
+  }
   if (action.type === "syncing") return { ...state, syncing: action.value };
   if (action.type === "toast") return { ...state, toast: action.message };
   if (action.type === "reset") {

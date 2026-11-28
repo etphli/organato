@@ -190,6 +190,18 @@
   font-size: 0.8125rem;
   font-weight: 600;
 }
+.ai-capture button.ai-date-preview {
+  background: transparent;
+  color: var(--secondary);
+  border: 1px solid var(--border-strong);
+  padding-inline: 7px;
+}
+
+.ai-capture button.ai-date-preview:hover:enabled {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
 .ai-capture button:disabled {
   opacity: 0.3;
 }

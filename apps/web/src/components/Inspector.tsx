@@ -5,7 +5,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   itemDeadline,
@@ -682,7 +682,7 @@ function InspectorDeadline({
   );
 }
 
-export function Inspector() {
+export function Inspector({ covered = false }: { covered?: boolean }) {
   const { subjects, subjectsById, settings } = useOrganatoWorkspace();
   const { selectedItem } = useOrganatoUi();
   const { dispatch } = useOrganatoActions();
@@ -692,6 +692,15 @@ export function Inspector() {
   const item = selectedItem ?? retainedItemRef.current;
   const inspectorRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedControl = useRef<HTMLElement | null>(null);
+  const wasCovered = useRef(false);
+  useLayoutEffect(() => {
+    if (wasCovered.current && !covered) {
+      const last = lastFocusedControl.current;
+      (last?.isConnected ? last : closeButtonRef.current)?.focus();
+    }
+    wasCovered.current = covered;
+  }, [covered]);
   const draftItemRef = useRef<OrganatoItem | null>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -868,10 +877,15 @@ export function Inspector() {
         ref={inspectorRef}
         className="inspector"
         hidden={!selectedItem}
-        inert={!selectedItem}
+        inert={!selectedItem || covered}
         role="dialog"
-        aria-modal="true"
-        aria-hidden={!selectedItem}
+        data-modal-popovers
+        aria-modal={!covered}
+        aria-hidden={!selectedItem || covered}
+        onFocusCapture={(event) => {
+          if (event.target instanceof HTMLElement)
+            lastFocusedControl.current = event.target;
+        }}
         aria-label={`Details for ${item.displayName}`}
         tabIndex={-1}
         onKeyDown={(event) => {
@@ -1085,6 +1099,29 @@ export function Inspector() {
                 })
               }
             />
+            {item.kind === "todo" ? (
+              <button
+                type="button"
+                className="inspector-complete-todo"
+                onClick={() =>
+                  dispatch({
+                    type: "patchItem",
+                    id: item.id,
+                    patch:
+                      item.workingStatus === "completed"
+                        ? { workingStatus: "not_started", completedAt: null }
+                        : {
+                            workingStatus: "completed",
+                            completedAt: new Date().toISOString(),
+                          },
+                  })
+                }
+              >
+                {item.workingStatus === "completed"
+                  ? "Reopen to-do"
+                  : "Mark complete"}
+              </button>
+            ) : null}
           </div>
           <InspectorDeadline
             key={item.id}

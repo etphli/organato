@@ -1,6 +1,11 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
   createItemComparator,
@@ -426,8 +431,20 @@ function MiniCalendar({ today }: { today: Date }) {
   const { items, settings, subjectsById } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const currentDateKey = localDateKey(today, settings.timezone);
-  const [pickedKey, setSelectedKey] = useState<string | null>(null);
+  const { pathname, search, hash, state } = useLocation();
+  const navigate = useNavigate();
+  const pickedKey = (state as { homeCalendarDate?: string } | null)
+    ?.homeCalendarDate;
   const selectedKey = pickedKey ?? currentDateKey;
+  const setSelectedKey = (date: string | null) =>
+    void navigate(
+      { pathname, search, hash },
+      {
+        replace: true,
+        preventScrollReset: true,
+        state: { ...state, homeCalendarDate: date },
+      },
+    );
   const monthKey = selectedKey.slice(0, 7);
   const calendarDays = monthDates(selectedKey, settings.firstDayOfWeek);
   const itemsByDate = useMemo(() => {
@@ -452,11 +469,7 @@ function MiniCalendar({ today }: { today: Date }) {
         <div>
           <button
             aria-label="Previous month"
-            onClick={() =>
-              setSelectedKey((key) =>
-                moveAnchor(key ?? currentDateKey, "month", -1),
-              )
-            }
+            onClick={() => setSelectedKey(moveAnchor(selectedKey, "month", -1))}
           >
             <ChevronLeft size={15} />
           </button>
@@ -465,11 +478,7 @@ function MiniCalendar({ today }: { today: Date }) {
           </button>
           <button
             aria-label="Next month"
-            onClick={() =>
-              setSelectedKey((key) =>
-                moveAnchor(key ?? currentDateKey, "month", 1),
-              )
-            }
+            onClick={() => setSelectedKey(moveAnchor(selectedKey, "month", 1))}
           >
             <ChevronRight size={15} />
           </button>

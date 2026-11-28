@@ -52,6 +52,8 @@ export function AiQuickAdd({
   const { state, generate, clear, edit } = useAiSuggestion<AiTask>();
   const [saveError, setSaveError] = useState<string | null>(null);
   const value = externalText ?? text;
+  const isQuickTodo = variant === "toolbar" && destination === "todo";
+  const canAddTitle = value.trim().length > 0 && value.trim().length <= 500;
   const preview = () => {
     if (!available || !value.trim() || state.kind === "loading") return;
     setExpanded(true);
@@ -119,7 +121,7 @@ export function AiQuickAdd({
     >
       {variant === "toolbar" ? (
         <label className="ai-capture-label" htmlFor={id}>
-          Quick add
+          Quick to-do
         </label>
       ) : null}
       {variant !== "palette" ? (
@@ -127,7 +129,15 @@ export function AiQuickAdd({
           className="ai-capture"
           onSubmit={(event) => {
             event.preventDefault();
-            preview();
+            if (!isQuickTodo) {
+              preview();
+              return;
+            }
+            if (!canAddTitle) return;
+            dispatch({ type: "addTodo", name: value.trim(), onCreated });
+            setText("");
+            clear();
+            setExpanded(false);
           }}
         >
           <input
@@ -145,18 +155,31 @@ export function AiQuickAdd({
             placeholder={
               destination === "work"
                 ? "English essay next Friday at 5pm…"
-                : "Read English tomorrow…"
+                : isQuickTodo
+                  ? "What needs doing?"
+                  : "Read English tomorrow…"
             }
           />
+          {isQuickTodo ? (
+            <button
+              type="submit"
+              aria-label="Add an undated to-do"
+              disabled={!canAddTitle}
+            >
+              Add
+            </button>
+          ) : null}
           <button
-            type="submit"
+            type={isQuickTodo ? "button" : "submit"}
+            className={isQuickTodo ? "ai-date-preview" : undefined}
+            onClick={isQuickTodo ? preview : undefined}
             aria-label={
               destination === "work" ? "Preview assignment" : "Preview to-do"
             }
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
           >
-            Preview
+            {isQuickTodo ? "Review date" : "Preview"}
           </button>
         </form>
       ) : value.trim() ? (

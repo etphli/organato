@@ -387,7 +387,8 @@ export function OrganatoSelect({
                 </button>
               ))}
             </div>,
-            document.body,
+            triggerRef.current?.closest("[data-modal-popovers]") ??
+              document.body,
           )
         : null}
     </span>
@@ -524,7 +525,8 @@ export function OrganatoActionMenu({
                 </button>
               ))}
             </div>,
-            document.body,
+            triggerRef.current?.closest("[data-modal-popovers]") ??
+              document.body,
           )
         : null}
     </span>
@@ -790,7 +792,8 @@ export function OrganatoDatePicker({
                 ) : null}
               </footer>
             </div>,
-            document.body,
+            triggerRef.current?.closest("[data-modal-popovers]") ??
+              document.body,
           )
         : null}
     </span>

@@ -1,13 +1,10 @@
 import {
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
-  type PaginationState,
   type RowSelectionState,
-  type SortingState,
   type VisibilityState,
   type ColumnSizingState,
 } from "@tanstack/react-table";
@@ -22,12 +19,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  type OrganatoItem,
-  type SavedView,
-  type WorkspaceSettings,
-} from "@organato/domain/core";
-import { describeDeadline } from "../lib/deadlineDisplay";
+import { type OrganatoItem, type SavedView } from "@organato/domain/core";
 import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import { OrganatoSelect } from "../components/OrganatoControls";
@@ -40,16 +32,17 @@ import {
   buildAssignmentView,
 } from "./assignmentViews";
 
-import {
-  deadlineEmphasis,
-  priorityOptions,
-  statusOptions,
-} from "./assignmentPresentation";
+import { priorityOptions } from "./assignmentPresentation";
+import { AssignmentTable } from "./AssignmentTable";
 import { useAssignmentColumns } from "./useAssignmentColumns";
+import {
+  defaultAssignmentPageSize,
+  defaultAssignmentSorting,
+  useAssignmentListState,
+} from "./useAssignmentListState";
 
 import "./assignments.css";
 
-const defaultPageSize = 50;
 const assignmentsShowCompletedKey = "organato-assignments-show-completed-v1";
 function loadShowCompletedPreference(): boolean {
   try {
@@ -79,80 +72,13 @@ const sortFieldOptions = [
   { value: "subject", label: "Subject" },
 ];
 
-function CompactAssignmentDetails({
-  item,
-  subject,
-  now,
-  settings,
-  visibleColumns,
-}: {
-  item: OrganatoItem;
-  subject: string | undefined;
-  now: Date;
-  settings: WorkspaceSettings;
-  visibleColumns: Set<string>;
-}) {
-  const deadline = describeDeadline(item, now, settings);
-  const priority = item.priority
-    ? priorityOptions.find(({ value }) => value === item.priority)?.label
-    : null;
-  const statusText = statusOptions.find(
-    ({ value }) => value === item.workingStatus,
-  )?.label;
-  return (
-    <td className="work-compact">
-      <div className="work-compact-deadline">
-        {visibleColumns.has("due") ? (
-          <span>
-            {deadline ? (
-              <time dateTime={deadline.iso}>
-                {deadline.shortDate}
-                {deadline.time ? ` · ${deadline.time}` : ""}
-              </time>
-            ) : (
-              "No due date"
-            )}
-          </span>
-        ) : null}
-        {visibleColumns.has("days") && deadline?.relative ? (
-          <span className={deadlineEmphasis(deadline)}>
-            {deadline.relative}
-          </span>
-        ) : null}
-      </div>
-      <div className="work-compact-context">
-        {item.classification === "checkpoint" ? <span>Checkpoint</span> : null}
-        {visibleColumns.has("subject") && subject ? (
-          <span>{subject}</span>
-        ) : null}
-        {visibleColumns.has("priority") && priority ? (
-          <span>{priority} priority</span>
-        ) : null}
-        {visibleColumns.has("status") &&
-        statusText &&
-        item.workingStatus !== "not_started" ? (
-          <span>{statusText}</span>
-        ) : null}
-      </div>
-    </td>
-  );
-}
-
 export default function WorkPage() {
   const page = "assignments";
   const { items, subjects, subjectsById, views, settings, ready } =
     useOrganatoData();
   const { dispatch } = useOrganatoActions();
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "due", desc: false },
-  ]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [selecting, setSelecting] = useState(false);
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: defaultPageSize,
-  });
-  const [query, setQuery] = useState("");
   const [listPanel, setListPanel] = useState<
     "filter" | "columns" | "sort" | "save" | null
   >(null);
@@ -163,8 +89,6 @@ export default function WorkPage() {
   const [showCompleted, setShowCompleted] = useState(() =>
     loadShowCompletedPreference(),
   );
-  const [priorityFilter, setPriorityFilter] = useState("");
-  const [subjectFilter, setSubjectFilter] = useState("");
   const [viewName, setViewName] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get("view") ?? "active";
@@ -197,11 +121,6 @@ export default function WorkPage() {
   }, []);
   const itemNoun = "assignment";
   const now = usePlannerClock();
-  // Filtering to a smaller set must not strand the table on an empty page.
-  useEffect(() => {
-    setPagination((current) => ({ ...current, pageIndex: 0 }));
-    setRowSelection({});
-  }, [query, priorityFilter, subjectFilter, activeView]);
   const closeViewOptions = () => {
     const details = viewOptionsRef.current;
     if (!details?.open) return;
@@ -240,6 +159,21 @@ export default function WorkPage() {
     [pageViews],
   );
   const activeSavedView = pageViews.find(({ id }) => id === activeView);
+  const {
+    query,
+    priority: priorityFilter,
+    subject: subjectFilter,
+    hasOverrides,
+    sorting,
+    pagination,
+    setSorting,
+    setPagination,
+    setFilter,
+    clearFilters,
+  } = useAssignmentListState(activeSavedView);
+  useEffect(() => {
+    setRowSelection({});
+  }, [query, priorityFilter, subjectFilter, activeView]);
   const assignments = useMemo(
     () => items.filter((item) => item.kind === "work" && !item.archivedAt),
     [items],
@@ -281,7 +215,6 @@ export default function WorkPage() {
     columns,
     state: tableState,
     onSortingChange: setSorting,
-    onGlobalFilterChange: setQuery,
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
     enableRowSelection: true,
@@ -312,20 +245,14 @@ export default function WorkPage() {
   }, [createdAssignmentId, createdInView]);
   const filteredRowCount = table.getFilteredRowModel().rows.length;
   useEffect(() => {
-    setPagination((current) => {
-      const lastPage = Math.max(
-        0,
-        Math.ceil(filteredRowCount / current.pageSize) - 1,
-      );
-      return current.pageIndex <= lastPage
-        ? current
-        : { ...current, pageIndex: lastPage };
-    });
-  }, [filteredRowCount]);
-  const visibleColumns = new Set(
-    table.getVisibleLeafColumns().map((column) => column.id),
-  );
-  const showSeparateDueStatus = !visibleColumns.has("due");
+    if (!ready) return;
+    const last = Math.max(
+      0,
+      Math.ceil(filteredRowCount / pagination.pageSize) - 1,
+    );
+    if (pagination.pageIndex > last)
+      setPagination({ ...pagination, pageIndex: last });
+  }, [filteredRowCount, pagination, ready, setPagination]);
   const firstVisibleRow = filteredRowCount
     ? pagination.pageIndex * pagination.pageSize + 1
     : 0;
@@ -372,18 +299,6 @@ export default function WorkPage() {
     }
     lastAppliedView.current = activeView;
     const { sizes, visible } = builtInLayout.current;
-    setQuery(activeSavedView?.filters.query ?? "");
-    setPriorityFilter(activeSavedView?.filters.priorities?.[0] ?? "");
-    setSubjectFilter("");
-    const savedSort = activeSavedView?.sort;
-    setSorting(
-      savedSort?.length
-        ? savedSort.map(({ field, direction }) => ({
-            id: field,
-            desc: direction === "desc",
-          }))
-        : [{ id: "due", desc: false }],
-    );
     table.setColumnVisibility(
       activeSavedView?.columns.length
         ? Object.fromEntries(
@@ -732,7 +647,7 @@ export default function WorkPage() {
           </button>
           <button
             type="button"
-            onClick={() => setSorting([{ id: "due", desc: false }])}
+            onClick={() => setSorting(defaultAssignmentSorting)}
           >
             Reset
           </button>
@@ -744,7 +659,7 @@ export default function WorkPage() {
             aria-label="Filter this view"
             autoFocus
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => setFilter("query", event.target.value)}
             placeholder="Filter this view…"
           />
           <OrganatoSelect
@@ -767,7 +682,7 @@ export default function WorkPage() {
                 })),
             ]}
             value={subjectFilter}
-            onChange={setSubjectFilter}
+            onChange={(value) => setFilter("subject", value)}
           />
           <OrganatoSelect
             ariaLabel="Filter by priority"
@@ -779,16 +694,10 @@ export default function WorkPage() {
               { value: "urgent", label: "Urgent" },
             ]}
             value={priorityFilter}
-            onChange={setPriorityFilter}
+            onChange={(value) => setFilter("priority", value)}
           />
-          {filteredRowCount && activeFilterCount ? (
-            <button
-              onClick={() => {
-                setQuery("");
-                setPriorityFilter("");
-                setSubjectFilter("");
-              }}
-            >
+          {filteredRowCount && hasOverrides ? (
+            <button type="button" onClick={clearFilters}>
               Clear
             </button>
           ) : null}
@@ -889,7 +798,8 @@ export default function WorkPage() {
             ))}
         </div>
       ) : null}
-      {filteredRowCount > Math.min(defaultPageSize, pagination.pageSize) ? (
+      {filteredRowCount >
+      Math.min(defaultAssignmentPageSize, pagination.pageSize) ? (
         <nav className="list-pagination" aria-label={`${itemNoun} pages`}>
           <span>
             {firstVisibleRow}–{lastVisibleRow} of {filteredRowCount}
@@ -936,168 +846,12 @@ export default function WorkPage() {
           {filteredRowCount} {resultNoun}
         </p>
       ) : null}
-      <div className="database-table-wrap" hidden={filteredRowCount === 0}>
-        <table
-          className={`database-table${settings.stickyNameColumn ? " sticky-name" : ""}${selecting ? " is-selecting" : ""}`}
-        >
-          <thead>
-            {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
-                {group.headers
-                  .filter(
-                    (header) =>
-                      showSeparateDueStatus || header.column.id !== "days",
-                  )
-                  .map((header) => (
-                    <th
-                      key={header.id}
-                      style={{ width: header.getSize() }}
-                      aria-sort={
-                        header.column.getIsSorted() === "asc"
-                          ? "ascending"
-                          : header.column.getIsSorted() === "desc"
-                            ? "descending"
-                            : "none"
-                      }
-                      className={`column-${header.id}`}
-                    >
-                      {header.column.getCanSort() ? (
-                        <button
-                          type="button"
-                          className="column-sort-button"
-                          onClick={header.column.getToggleSortingHandler()}
-                          aria-label={`Sort by ${header.column.id}`}
-                        >
-                          {flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                          {header.column.getIsSorted() ? (
-                            <span aria-hidden="true">
-                              {header.column.getIsSorted() === "asc"
-                                ? " ↑"
-                                : " ↓"}
-                            </span>
-                          ) : null}
-                        </button>
-                      ) : (
-                        flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )
-                      )}
-                      <span
-                        className={`column-resizer${header.column.getIsResizing() ? " active" : ""}`}
-                        role="separator"
-                        aria-orientation="vertical"
-                        aria-label={`Resize ${header.column.id} column`}
-                        aria-valuenow={Math.round(header.getSize())}
-                        tabIndex={0}
-                        onMouseDown={header.getResizeHandler()}
-                        onTouchStart={header.getResizeHandler()}
-                        onClick={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => {
-                          if (
-                            event.key === "ArrowLeft" ||
-                            event.key === "ArrowRight"
-                          ) {
-                            event.preventDefault();
-                            const delta = event.key === "ArrowLeft" ? -12 : 12;
-                            const next = Math.max(60, header.getSize() + delta);
-                            table.setColumnSizing((old) => ({
-                              ...old,
-                              [header.column.id]: next,
-                            }));
-                          }
-                          if (event.key === "Home") {
-                            event.preventDefault();
-                            table.setColumnSizing((old) => {
-                              const next = { ...old };
-                              delete next[header.column.id];
-                              return next;
-                            });
-                          }
-                        }}
-                      />
-                    </th>
-                  ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
-                tabIndex={0}
-                aria-label={`Open details for ${row.original.displayName}`}
-                onKeyDown={(event) => {
-                  // Let embedded controls handle their own keys.
-                  const target = event.target as HTMLElement;
-                  if (
-                    target !== event.currentTarget &&
-                    !["TR"].includes(target.tagName)
-                  ) {
-                    return;
-                  }
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    dispatch({ type: "select", id: row.original.id });
-                  }
-                  if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    (
-                      event.currentTarget
-                        .nextElementSibling as HTMLElement | null
-                    )?.focus();
-                  }
-                  if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    (
-                      event.currentTarget
-                        .previousElementSibling as HTMLElement | null
-                    )?.focus();
-                  }
-                }}
-                onClick={(event) => {
-                  // Clicks on inline selects/menus must not open the inspector.
-                  if (
-                    (event.target as HTMLElement).closest(
-                      "button, select, input, a",
-                    )
-                  ) {
-                    return;
-                  }
-                  dispatch({ type: "select", id: row.original.id });
-                }}
-              >
-                {row
-                  .getVisibleCells()
-                  .filter(
-                    (cell) =>
-                      showSeparateDueStatus || cell.column.id !== "days",
-                  )
-                  .map((cell) => (
-                    <td key={cell.id} className={`column-${cell.column.id}`}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </td>
-                  ))}
-                <CompactAssignmentDetails
-                  item={row.original}
-                  subject={
-                    subjectsById.get(row.original.subjectId ?? "")?.displayName
-                  }
-                  now={now}
-                  settings={settings}
-                  visibleColumns={visibleColumns}
-                />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <AssignmentTable
+        table={table}
+        selecting={selecting}
+        hidden={filteredRowCount === 0}
+        now={now}
+      />
       {filteredRowCount === 0 ? (
         <div className="work-empty">
           <p aria-live="polite">
@@ -1119,16 +873,11 @@ export default function WorkPage() {
               type="button"
               className="text-button"
               onClick={() => {
-                if (activeFilterCount) {
-                  setQuery("");
-                  setPriorityFilter("");
-                  setSubjectFilter("");
-                } else applySavedView("active");
+                if (hasOverrides) clearFilters();
+                else applySavedView("active");
               }}
             >
-              {activeFilterCount
-                ? "Clear filters"
-                : "Return to active assignments"}
+              {hasOverrides ? "Clear filters" : "Return to active assignments"}
             </button>
           ) : !showCompleted ? (
             <button

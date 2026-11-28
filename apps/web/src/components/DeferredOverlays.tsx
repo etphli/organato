@@ -2,7 +2,7 @@ import { useOrganatoUi } from "../state/OrganatoProvider";
 import { Suspense, useEffect } from "react";
 import { prefetchablePage } from "../lib/prefetchablePage";
 
-const inspector = prefetchablePage<Record<string, never>>(() =>
+const inspector = prefetchablePage<{ covered: boolean }>(() =>
   import("./Inspector").then((module) => ({ default: module.Inspector })),
 );
 const commands = prefetchablePage<Record<string, never>>(() =>
@@ -36,7 +36,9 @@ export function DeferredOverlays() {
         </div>
       }
     >
-      {selectedItem ? <inspector.Page /> : null}
+      {selectedItem ? (
+        <inspector.Page covered={commandOpen || searchOpen} />
+      ) : null}
       {commandOpen ? <commands.Page /> : null}
       {searchOpen ? <search.Page /> : null}
     </Suspense>

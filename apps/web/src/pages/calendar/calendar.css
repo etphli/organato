@@ -789,6 +789,10 @@
   min-height: 18px;
 }
 
+.oc-week-time-bands {
+  display: none;
+}
+
 .oc-week__scroll {
   height: min(860px, calc(100vh - 220px));
   min-height: 560px;
@@ -1501,6 +1505,73 @@
 
   .oc-week__header .oc-week-day-count:empty {
     background: transparent;
+  }
+
+  .oc-week-grid.has-time-bands {
+    --week-band-label-width: 3.5rem;
+  }
+
+  .has-time-bands .oc-week__header {
+    grid-template-columns: var(--week-band-label-width) repeat(
+        7,
+        minmax(0, 1fr)
+      );
+  }
+
+  .has-time-bands .oc-week__header > span {
+    display: block;
+  }
+
+  .oc-week-time-bands {
+    border-collapse: collapse;
+    color: var(--secondary);
+    display: table;
+    font-size: 0.75rem;
+    margin: 2px 0 8px;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .oc-week-time-bands col:first-child {
+    width: var(--week-band-label-width);
+  }
+
+  .oc-week-time-bands thead {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .oc-week-time-bands th {
+    font-size: 0.6875rem;
+    font-weight: 550;
+    text-align: left;
+  }
+
+  .oc-week-time-bands tbody tr {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .oc-week-time-bands td {
+    height: 27px;
+    text-align: center;
+  }
+
+  .oc-week-time-bands td.is-selected {
+    background: var(--surface);
+  }
+
+  .oc-week-time-bands td .has-items {
+    background: var(--surface-active);
+    border-radius: 4px;
+    color: var(--text);
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+    min-width: 1.5em;
+    padding: 0 3px;
   }
 
   .oc-week__all-day,

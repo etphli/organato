@@ -90,6 +90,7 @@ export function useDialogFocus(
       if (background) background.inert = wasInert;
       if (previousFocus?.isConnected) previousFocus.focus();
       else if (fallback?.isConnected) fallback.focus();
+      else if (background) document.getElementById("main-content")?.focus();
     };
   }, [backgroundSelector, containerRef, focusKey, initialFocusRef, open]);
 }

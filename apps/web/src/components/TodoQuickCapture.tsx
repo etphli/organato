@@ -20,7 +20,7 @@ export function TodoQuickCapture({
       aria-label="Quick capture"
     >
       <label className="ai-capture-label" htmlFor={inputId}>
-        Quick add
+        Quick to-do
       </label>
       <form
         className="ai-capture"
@@ -33,11 +33,17 @@ export function TodoQuickCapture({
       >
         <input
           id={inputId}
-          placeholder="Add a to-do…"
+          aria-label="What needs doing?"
+          placeholder="What needs doing?"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <button type="submit" className="text-button" disabled={!name.trim()}>
+        <button
+          type="submit"
+          className="text-button"
+          aria-label="Add an undated to-do"
+          disabled={!name.trim()}
+        >
           Add
         </button>
       </form>

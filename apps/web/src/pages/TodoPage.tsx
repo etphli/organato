@@ -91,11 +91,19 @@ export default function TodoPage() {
         if (!showCompleted && item.workingStatus === "completed") return false;
         return true;
       })
-      .map((todo) => ({ todo, group: todoGroup(todo, now, settings.timezone) }))
+      .map((todo) => {
+        const group = todoGroup(todo, now, settings.timezone);
+        const dueToday =
+          group === "today"
+            ? (itemDeadline(todo, settings.timezone)?.getTime() ?? 0)
+            : 0;
+        return { todo, group, dueToday };
+      })
       .toSorted(
         (first, second) =>
           todoGroupOrder.indexOf(first.group) -
             todoGroupOrder.indexOf(second.group) ||
+          first.dueToday - second.dueToday ||
           Number(second.todo.pinned) - Number(first.todo.pinned) ||
           compare(first.todo, second.todo),
       );
@@ -207,6 +215,30 @@ export default function TodoPage() {
     listRef.current?.focus({ preventScroll: true });
     listRef.current?.scrollIntoView?.({ block: "start" });
   };
+  const pagination = (label: string) =>
+    filteredTodos.length > todoPageSize ? (
+      <nav className="list-pagination" aria-label={label}>
+        <span>
+          {pageIndex * todoPageSize + 1}–
+          {Math.min(filteredTodos.length, (pageIndex + 1) * todoPageSize)} of{" "}
+          {filteredTodos.length}
+        </span>
+        <button
+          type="button"
+          disabled={pageIndex === 0}
+          onClick={() => movePage(pageIndex - 1)}
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          disabled={pageIndex >= pageCount - 1}
+          onClick={() => movePage(pageIndex + 1)}
+        >
+          Next
+        </button>
+      </nav>
+    ) : null;
   return (
     <div className="page todo-page">
       <PageHeader
@@ -230,52 +262,55 @@ export default function TodoPage() {
         aria-label="To-dos"
         tabIndex={-1}
       >
-        {hasTodos ? (
-          <div className="todo-list-toolbar">
-            <button
-              className="text-button"
-              type="button"
-              aria-pressed={showCompleted}
-              onClick={toggleCompleted}
+        <div className="todo-list-tools">
+          {hasTodos ? (
+            <div className="todo-list-toolbar">
+              <button
+                className="text-button"
+                type="button"
+                aria-pressed={showCompleted}
+                onClick={toggleCompleted}
+              >
+                {showCompleted ? "Hide completed" : "Show completed"}
+              </button>
+            </div>
+          ) : null}
+          {(activeGroup !== null || todos.length > 8) && groups.length > 1 ? (
+            <div
+              className="todo-group-filters"
+              role="group"
+              aria-label="Filter to-dos by deadline"
             >
-              {showCompleted ? "Hide completed" : "Show completed"}
-            </button>
-          </div>
-        ) : null}
-        {(activeGroup !== null || todos.length > 8) && groups.length > 1 ? (
-          <div
-            className="todo-group-filters"
-            role="group"
-            aria-label="Filter to-dos by deadline"
-          >
-            <button
-              type="button"
-              aria-pressed={activeGroup === null}
-              onClick={() => {
-                setSelectedGroup(null);
-                setPageIndex(0);
-              }}
-            >
-              All
-            </button>
-            {groups.map(({ label, key, count }) => (
               <button
                 type="button"
-                key={key}
-                aria-pressed={activeGroup === key}
+                aria-pressed={activeGroup === null}
                 onClick={() => {
-                  setSelectedGroup(key);
+                  setSelectedGroup(null);
                   setPageIndex(0);
                 }}
               >
-                {label} <span>{count}</span>
+                All
               </button>
-            ))}
-          </div>
-        ) : null}
+              {groups.map(({ label, key, count }) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={activeGroup === key}
+                  onClick={() => {
+                    setSelectedGroup(key);
+                    setPageIndex(0);
+                  }}
+                >
+                  {label} <span>{count}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         {showCompleted && !completedCount && activeCount ? (
           <p className="empty-line">No completed to-dos yet.</p>
         ) : null}
+        {pagination("To-do page controls")}
         {groups.map(({ label, key: group, count }) => {
           const rows = visibleTodos.filter((record) => record.group === group);
           if (!rows.length) return null;
@@ -467,29 +502,7 @@ export default function TodoPage() {
           </div>
         ) : null}
       </section>
-      {filteredTodos.length > todoPageSize ? (
-        <nav className="list-pagination" aria-label="Todo pages">
-          <span>
-            {pageIndex * todoPageSize + 1}–
-            {Math.min(filteredTodos.length, (pageIndex + 1) * todoPageSize)} of{" "}
-            {filteredTodos.length}
-          </span>
-          <button
-            type="button"
-            disabled={pageIndex === 0}
-            onClick={() => movePage(pageIndex - 1)}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            disabled={pageIndex >= pageCount - 1}
-            onClick={() => movePage(pageIndex + 1)}
-          >
-            Next
-          </button>
-        </nav>
-      ) : null}
+      {pagination("Todo pages")}
     </div>
   );
 }
