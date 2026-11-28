@@ -85,6 +85,16 @@ type SearchableSetting = {
 };
 
 export const searchableSettings = {
+  "workspace-timezone": {
+    category: "account",
+    label: "Workspace timezone",
+    aliases: "timezone time zone",
+  },
+  density: {
+    category: "appearance",
+    label: "Density",
+    aliases: "compact comfortable",
+  },
   theme: {
     category: "appearance",
     label: "Theme",

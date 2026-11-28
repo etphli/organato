@@ -89,12 +89,17 @@ export function CalendarEvent({
       ) : (
         <span className="oc-event__copy">
           <span className="oc-event__primary">
-            {!isDeadline && !entry.isAllDay ? (
+            {variant !== "agenda" && !isDeadline && !entry.isAllDay ? (
               <time>{entry.timeLabel}</time>
             ) : null}
             <strong>{entry.item.displayName}</strong>
           </span>
-          {isDeadline ? (
+          {variant === "agenda" ? (
+            <small>
+              {entry.visibleStatus === "submitted" ? "Submitted · " : ""}
+              {entry.timeLabel}
+            </small>
+          ) : isDeadline ? (
             <small>
               {entry.isAllDay ? "All day" : `Due ${entry.timeLabel}`}
             </small>

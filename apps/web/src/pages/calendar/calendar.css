@@ -769,7 +769,6 @@
 }
 
 .oc-week__scroll {
-  --oc-week-track-height: 884px;
   height: min(860px, calc(100vh - 220px));
   min-height: 560px;
   overflow-y: auto;
@@ -996,12 +995,14 @@
   color: var(--muted);
   font-size: 0.61rem;
   justify-self: start;
-  opacity: 0;
+  opacity: 1;
 }
 
-.oc-agenda-day:hover > header button:last-child,
-.oc-agenda-day > header button:last-child:focus-visible {
-  opacity: 1;
+.oc-agenda-earlier summary {
+  color: var(--secondary);
+  cursor: pointer;
+  min-height: 42px;
+  padding: 10px;
 }
 
 .oc-agenda-day > div {
@@ -1009,22 +1010,18 @@
   gap: 3px;
 }
 
-.oc-event--agenda,
-.oc-event--overflow {
+.oc-event--agenda {
   grid-template-columns: 5px minmax(0, 1fr) auto;
   min-height: 42px;
   padding: 6px 8px;
 }
 
-.oc-event--agenda .oc-event__primary strong,
-.oc-event--overflow .oc-event__primary strong {
-  font-size: 0.76rem;
+.oc-event--agenda .oc-event__primary strong {
+  font-size: 0.875rem;
 }
 
-.oc-event--agenda .oc-event__primary time,
-.oc-event--agenda .oc-event__copy > small,
-.oc-event--overflow .oc-event__copy > small {
-  font-size: 0.65rem;
+.oc-event--agenda .oc-event__copy > small {
+  font-size: 0.75rem;
 }
 
 .oc-agenda-day.is-selected {
@@ -1490,4 +1487,21 @@
     max-width: none;
     padding-bottom: max(0px, env(safe-area-inset-bottom));
   }
+}
+
+.oc-filter-message {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 4px 12px;
+  padding: 6px 12px;
+}
+
+.oc-filter-message button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

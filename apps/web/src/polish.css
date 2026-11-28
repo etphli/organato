@@ -885,7 +885,7 @@ textarea::placeholder {
   display: grid;
   font-size: 0.9375rem;
   gap: 10px;
-  grid-template-columns: 8px minmax(0, 1fr) fit-content(7.75rem);
+  grid-template-columns: 8px minmax(0, 1fr);
   min-height: 50px;
   overflow-wrap: anywhere;
   padding: 8px 5px;
@@ -903,16 +903,15 @@ textarea::placeholder {
   min-height: 55px;
 }
 
-.home-deadlines li > button > span:last-child {
+.home-deadline-copy small {
+  color: var(--secondary);
+  display: flex;
+  flex-wrap: wrap;
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.home-deadlines li small {
-  color: var(--secondary);
-  display: block;
-  font-size: 0.8125rem;
+  font-weight: 450;
+  gap: 2px 6px;
+  margin-top: 2px;
 }
 
 .home-deadlines > .text-button {
@@ -3054,10 +3053,6 @@ textarea::placeholder {
     font-size: 1.6rem;
   }
 
-  .home-deadlines li > button {
-    grid-template-columns: 8px minmax(0, 1fr) fit-content(6.25rem);
-  }
-
   .upcoming-days > li {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -3066,4 +3061,20 @@ textarea::placeholder {
   .upcoming-days > li > time {
     padding-top: 8px;
   }
+}
+
+/* Let each deadline and assignment title keep its full meaning in the table. */
+.work-page .column-days > span,
+.work-page .work-name .work-title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.organato-manual-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
 }

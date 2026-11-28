@@ -14,7 +14,7 @@ import {
   type CalendarEntry,
 } from "./model";
 
-const startHour = 7;
+const startHour = 0;
 const endHour = 24;
 const visibleMinutes = (endHour - startHour) * 60;
 const hours = Array.from(
@@ -105,7 +105,9 @@ export function WeekView({
     (entry) => entry.startMinutes !== null,
   )?.startMinutes;
   const focusMinute =
-    selectedDateKey === todayDateKey ? currentMinutes : firstScheduledMinute;
+    selectedDateKey === todayDateKey
+      ? currentMinutes
+      : (firstScheduledMinute ?? 8.5 * 60);
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
     if (!scroll || focusMinute == null) return;
@@ -196,7 +198,12 @@ export function WeekView({
       <div
         ref={scrollRef}
         className="oc-week__scroll"
-        style={{ "--oc-week-hours": hours.length } as CSSProperties}
+        style={
+          {
+            "--oc-week-hours": hours.length,
+            "--oc-week-track-height": `${hours.length * 52}px`,
+          } as CSSProperties
+        }
       >
         <div className="oc-week__time-axis" aria-hidden="true">
           {hours.map((hour) => (
@@ -269,6 +276,11 @@ export function WeekView({
                   ({ minutes, entries: group }) => {
                     const entry = group[0];
                     if (!entry) return null;
+                    const lastTime = group.at(-1)?.timeLabel;
+                    const timeLabel =
+                      !lastTime || lastTime === entry.timeLabel
+                        ? entry.timeLabel
+                        : `${entry.timeLabel}–${lastTime}`;
                     const top =
                       ((minutes - startHour * 60) / visibleMinutes) * 100;
                     const renderEvent = (item: CalendarEntry) => (
@@ -313,7 +325,7 @@ export function WeekView({
                             }}
                           >
                             <summary>
-                              <span>{entry.timeLabel}</span>
+                              <span>{timeLabel}</span>
                               <strong>{group.length} items</strong>
                             </summary>
                             <div className="oc-week-group-panel">

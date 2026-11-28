@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Clock3 } from "lucide-react";
 import {
   OrganatoDatePicker,
-  OrganatoSelect,
-  dueTimeOptions,
+  OrganatoTimeField,
 } from "../../components/OrganatoControls";
 import { useDialogFocus } from "../../components/useDialogFocus";
 
@@ -113,9 +112,9 @@ export function CalendarQuickCreate({
                 aria-label="Set an exact time"
               />
               {hasTime ? (
-                <OrganatoSelect
-                  ariaLabel="Due time"
-                  options={dueTimeOptions(time, timeFormat).slice(1)}
+                <OrganatoTimeField
+                  timeFormat={timeFormat}
+                  allowAllDay={false}
                   value={time}
                   onChange={setTime}
                 />
@@ -131,7 +130,7 @@ export function CalendarQuickCreate({
             <button
               type="submit"
               className="oc-quick-create__submit"
-              disabled={!name.trim()}
+              disabled={!name.trim() || (hasTime && !time)}
             >
               Create to-do
             </button>

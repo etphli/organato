@@ -124,7 +124,7 @@ describe("calendar model", () => {
     const timed = {
       ...seedItems[1]!,
       id: "timed",
-      dueAt: "2026-07-25T14:30:00.000Z",
+      dueAt: "2026-07-25T14:37:00.000Z",
       dueDateLocal: null,
       dueHasExplicitTime: true,
     };
@@ -141,7 +141,7 @@ describe("calendar model", () => {
 
     expect(entries[0]).toMatchObject({
       dateKey: "2026-07-26",
-      startMinutes: 30,
+      startMinutes: 37,
       isAllDay: false,
     });
     expect(entries[1]).toMatchObject({
@@ -151,6 +151,20 @@ describe("calendar model", () => {
     });
     expect(
       rescheduleEntry(entries[1]!, "2026-08-02", "Australia/Sydney"),
+    ).toMatchObject({
+      dueAt: null,
+      dueDateLocal: "2026-08-02",
+      dueHasExplicitTime: false,
+    });
+    expect(
+      rescheduleEntry(entries[0]!, "2026-08-02", "Australia/Sydney"),
+    ).toMatchObject({
+      dueAt: "2026-08-01T14:37:00.000Z",
+      dueDateLocal: null,
+      dueHasExplicitTime: true,
+    });
+    expect(
+      rescheduleEntry(entries[0]!, "2026-08-02", "Australia/Sydney", null),
     ).toMatchObject({
       dueAt: null,
       dueDateLocal: "2026-08-02",

@@ -827,3 +827,58 @@ export function dueTimeOptions(
     (first, second) => first.value.localeCompare(second.value),
   );
 }
+
+export function OrganatoTimeField({
+  value,
+  timeFormat,
+  disabled,
+  allowAllDay = true,
+  onChange,
+}: {
+  value: string;
+  timeFormat: "12h" | "24h";
+  disabled?: boolean;
+  allowAllDay?: boolean;
+  onChange(value: string): void;
+}) {
+  const [manual, setManual] = useState(false);
+  if (manual && !disabled) {
+    return (
+      <span className="organato-manual-time">
+        <input
+          aria-label="Exact due time"
+          autoFocus
+          type="time"
+          step={60}
+          required={!allowAllDay}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setManual(false)}
+        >
+          Time options
+        </button>
+      </span>
+    );
+  }
+
+  const options = dueTimeOptions(value, timeFormat);
+  return (
+    <OrganatoSelect
+      ariaLabel="Due time"
+      disabled={Boolean(disabled)}
+      options={[
+        ...(allowAllDay ? options : options.filter((option) => option.value)),
+        { value: "manual", label: "Enter an exact time…" },
+      ]}
+      value={value}
+      onChange={(next) => {
+        if (next === "manual") setManual(true);
+        else onChange(next);
+      }}
+    />
+  );
+}

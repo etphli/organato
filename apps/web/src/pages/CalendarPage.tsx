@@ -64,6 +64,7 @@ export default function CalendarPage() {
     requestedDateKey,
   );
   const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
+  const [newTodoHidden, setNewTodoHidden] = useState(false);
   const todayDateKey = todayKey(settings.timezone);
   const entries = useMemo(
     () =>
@@ -155,6 +156,7 @@ export default function CalendarPage() {
     [dispatch, settings.timezone],
   );
   const clearFilters = useCallback(() => {
+    setNewTodoHidden(false);
     setPreferences((current) => ({
       ...current,
       filters: defaultCalendarFilters,
@@ -197,6 +199,14 @@ export default function CalendarPage() {
         onToday={returnToToday}
         onNext={() => movePeriod(1)}
       />
+      {filterCount > 0 && newTodoHidden ? (
+        <p className="oc-filter-message" role="status">
+          Your new to-do is hidden by the current filters.
+          <button className="text-button" type="button" onClick={clearFilters}>
+            Show all calendar items
+          </button>
+        </p>
+      ) : null}
       <section className="oc-calendar-surface" aria-label="Calendar surface">
         {preferences.view === "month" ? (
           <MonthView
@@ -258,12 +268,26 @@ export default function CalendarPage() {
           timeFormat={settings.timeFormat}
           onCancel={() => setQuickCreate(null)}
           onSave={({ name, dateKey, time }) => {
+            const dueAt = time
+              ? localDateTimeToIso(dateKey, time, settings.timezone)
+              : null;
+            const overdue = dueAt
+              ? Date.parse(dueAt) < Date.now()
+              : dateKey < todayDateKey;
+            const filters = preferences.filters;
+            setNewTodoHidden(
+              filters.type === "assignment" ||
+                filters.subjectIds.length > 0 ||
+                filters.priorities.length > 0 ||
+                (filters.statuses.length > 0 &&
+                  !filters.statuses.includes(overdue ? "overdue" : "active")),
+            );
             dispatch(
               time
                 ? {
                     type: "addTodo",
                     name,
-                    dueAt: localDateTimeToIso(dateKey, time, settings.timezone),
+                    dueAt,
                     dueDateLocal: null,
                     dueHasExplicitTime: true,
                   }

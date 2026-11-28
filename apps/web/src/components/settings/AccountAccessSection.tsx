@@ -1,3 +1,4 @@
+import { searchableSettings } from "./SettingsNavigation";
 import { requestNavigationData } from "../../lib/navigationData";
 import { useEffect, useState } from "react";
 import { useAuthOwner } from "../AuthGate";
@@ -77,9 +78,13 @@ export function AccountAccessSection() {
           </span>
           <span className="field-value">{displayName}</span>
         </div>
-        <div className="field-row">
+        <div
+          className="field-row"
+          id="setting-workspace-timezone"
+          tabIndex={-1}
+        >
           <span>
-            Workspace timezone
+            {searchableSettings["workspace-timezone"].label}
             <small>Daylight-saving aware for dates and reminders.</small>
           </span>
           <span className="field-value">{settings.timezone}</span>

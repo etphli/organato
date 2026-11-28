@@ -1052,8 +1052,8 @@ export default function SettingsPage() {
                   }
                 />
               </label>
-              <label className="field-row">
-                <span>Density</span>
+              <label className="field-row" id="setting-density" tabIndex={-1}>
+                <span>{searchableSettings.density.label}</span>
                 <OrganatoSelect
                   ariaLabel="Density"
                   options={[
@@ -1078,7 +1078,7 @@ export default function SettingsPage() {
               >
                 <span>
                   {searchableSettings["font-scale"].label}{" "}
-                  <small>90–120%</small>
+                  <small>{Math.round(settings.fontScale * 100)}%</small>
                 </span>
                 <input
                   type="range"

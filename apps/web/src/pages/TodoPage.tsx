@@ -1,5 +1,5 @@
 import { Check, ChevronRight, Repeat2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createItemComparator,
   itemDeadline,
@@ -7,6 +7,7 @@ import {
   type Priority,
 } from "@organato/domain/core";
 import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import { AiQuickAdd } from "../components/ai/AiQuickAdd";
 import { OrganatoSelect } from "../components/OrganatoControls";
@@ -37,6 +38,8 @@ export default function TodoPage() {
   const { items, subjects, subjectsById, settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const [pageIndex, setPageIndex] = useState(0);
+  const now = usePlannerClock();
+  const listRef = useRef<HTMLElement>(null);
   const [showCompleted, setShowCompleted] = useState(
     loadShowCompletedPreference,
   );
@@ -53,8 +56,8 @@ export default function TodoPage() {
             return false;
           return true;
         })
-        .toSorted(createItemComparator(new Date(), settings.timezone)),
-    [items, settings.timezone, showCompleted],
+        .toSorted(createItemComparator(now, settings.timezone)),
+    [items, now, settings.timezone, showCompleted],
   );
   const activeCount = useMemo(
     () =>
@@ -124,7 +127,12 @@ export default function TodoPage() {
           />
         }
       />
-      <section className="todo-list" aria-label="To-dos">
+      <section
+        ref={listRef}
+        className="todo-list"
+        aria-label="To-dos"
+        tabIndex={-1}
+      >
         {hasTodos ? (
           <div className="todo-list-toolbar">
             <button
@@ -147,7 +155,6 @@ export default function TodoPage() {
           </div>
         ) : null}
         {visibleTodos.map((todo) => {
-          const now = new Date();
           const status = visibleStatus(todo, now, settings.timezone);
           const due = itemDeadline(todo, settings.timezone);
           const priority = priorityOptions.find(
@@ -167,7 +174,21 @@ export default function TodoPage() {
             >
               <button
                 className="todo-check"
-                onClick={() =>
+                onClick={(event) => {
+                  if (
+                    !showCompleted &&
+                    event.currentTarget === document.activeElement
+                  ) {
+                    const row = event.currentTarget.closest(".todo-record");
+                    const next =
+                      row?.nextElementSibling?.querySelector<HTMLButtonElement>(
+                        ".todo-check",
+                      ) ??
+                      row?.previousElementSibling?.querySelector<HTMLButtonElement>(
+                        ".todo-check",
+                      );
+                    (next ?? listRef.current)?.focus();
+                  }
                   dispatch({
                     type: "patchItem",
                     id: todo.id,
@@ -179,8 +200,8 @@ export default function TodoPage() {
                           ? null
                           : new Date().toISOString(),
                     },
-                  })
-                }
+                  });
+                }}
                 aria-label={
                   status === "completed"
                     ? `Reopen ${todo.displayName}`

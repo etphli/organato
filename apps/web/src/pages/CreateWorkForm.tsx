@@ -11,7 +11,7 @@ import type {
 import {
   OrganatoDatePicker,
   OrganatoSelect,
-  dueTimeOptions,
+  OrganatoTimeField,
 } from "../components/OrganatoControls";
 import { useDialogFocus } from "../components/useDialogFocus";
 import { AiQuickAdd } from "../components/ai/AiQuickAdd";
@@ -199,10 +199,9 @@ function CreateWorkFormComponent({
                   onChange={setDueDate}
                   placeholder="No date"
                 />
-                <OrganatoSelect
-                  ariaLabel="Due time"
+                <OrganatoTimeField
                   disabled={!dueDate}
-                  options={dueTimeOptions(dueTime, settings.timeFormat)}
+                  timeFormat={settings.timeFormat}
                   value={dueTime}
                   onChange={setDueTime}
                 />
@@ -499,10 +498,9 @@ function CreateTodoFormComponent({
                 onChange={setDueDate}
                 placeholder="No date"
               />
-              <OrganatoSelect
-                ariaLabel="Due time"
+              <OrganatoTimeField
                 disabled={!dueDate}
-                options={dueTimeOptions(dueTime, settings.timeFormat)}
+                timeFormat={settings.timeFormat}
                 value={dueTime}
                 onChange={setDueTime}
               />

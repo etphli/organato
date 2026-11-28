@@ -13,7 +13,7 @@ import {
   visibleStatus,
   type OrganatoItem,
 } from "@organato/domain/core";
-import { deadlineDateTime } from "../lib/deadlineDisplay";
+import { deadlineDateTime, deadlineStatusLabel } from "../lib/deadlineDisplay";
 import { localDateTimeToIso } from "../pages/calendar/model";
 import {
   useOrganatoActions,
@@ -1057,6 +1057,11 @@ export function Inspector() {
             <div className="inspector-due">
               <dt>Due</dt>
               <dd>
+                {status === "overdue" ? (
+                  <span className="inspector-deadline-status danger-text">
+                    {deadlineStatusLabel(item, new Date(), settings)}
+                  </span>
+                ) : null}
                 <span className="due-inputs">
                   <OrganatoDatePicker
                     ariaLabel="Due date"
@@ -1154,6 +1159,24 @@ export function Inspector() {
               </div>
             </section>
           ))}
+          {item.sourceType === "canvas" ? (
+            <div className="inspector-source">
+              {item.canvasHtmlUrl ? (
+                <a
+                  className="inspector-source-link"
+                  href={item.canvasHtmlUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open in Canvas <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              ) : null}
+              <small>
+                {subjectsById.get(item.subjectId ?? "")?.sourceName ??
+                  "Canvas course"}
+              </small>
+            </div>
+          ) : null}
           <section className="inspector-section">
             <h2>Notes</h2>
             <textarea
@@ -1266,22 +1289,6 @@ export function Inspector() {
               </div>
             ) : null}
           </dl>
-          {item.sourceType === "canvas" ? (
-            <section className="inspector-section source-section">
-              <h2>Canvas source</h2>
-              <p>
-                {subjectsById.get(item.subjectId ?? "")?.sourceName ??
-                  "Canvas course"}
-              </p>
-              <a
-                href={item.canvasHtmlUrl ?? "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open assignment <ExternalLink size={13} />
-              </a>
-            </section>
-          ) : null}
           <SubtaskSection item={item} />
           <section className="inspector-section">
             <h2>Attachments</h2>

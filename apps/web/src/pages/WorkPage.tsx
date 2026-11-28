@@ -35,6 +35,7 @@ import {
   type WorkspaceSettings,
 } from "@organato/domain/core";
 import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import {
   OrganatoActionMenu,
@@ -135,8 +136,10 @@ function CompactAssignmentDetails({
             )}
           </span>
         ) : null}
-        {visibleColumns.has("days") && overdue ? (
-          <span className="danger-text">
+        {visibleColumns.has("days") &&
+        due &&
+        !["completed", "submitted"].includes(item.workingStatus) ? (
+          <span className={overdue ? "danger-text" : undefined}>
             {deadlineStatusLabel(item, now, settings)}
           </span>
         ) : null}
@@ -163,6 +166,51 @@ function dueHasCurrentYear(due: Date, now: Date, timezone: string): boolean {
     localDateKey(due, timezone).slice(0, 4) ===
     localDateKey(now, timezone).slice(0, 4)
   );
+}
+
+function matchesSavedAssignment(
+  item: OrganatoItem,
+  filters: SavedView["filters"] | undefined,
+  status: ReturnType<typeof visibleStatus>,
+  now: Date,
+  timezone: string,
+) {
+  if (!filters) return true;
+  if (filters.statuses?.length && !filters.statuses.includes(status))
+    return false;
+  if (filters.kinds?.length && !filters.kinds.includes(item.kind)) return false;
+  if (
+    filters.classifications?.length &&
+    !filters.classifications.includes(item.classification)
+  )
+    return false;
+  if (filters.sources?.length && !filters.sources.includes(item.sourceType))
+    return false;
+  if (
+    filters.subjectIds?.length &&
+    (!item.subjectId || !filters.subjectIds.includes(item.subjectId))
+  )
+    return false;
+  const deadline = itemDeadline(item, timezone);
+  switch (filters.due) {
+    case "overdue":
+      return status === "overdue";
+    case "unscheduled":
+      return deadline === null;
+    case "today":
+      return (
+        deadline !== null &&
+        localDateKey(deadline, timezone) === localDateKey(now, timezone)
+      );
+    case "this_week":
+      return (
+        deadline !== null &&
+        deadline.getTime() >= now.getTime() &&
+        deadline.getTime() <= now.getTime() + 7 * 86_400_000
+      );
+    default:
+      return true;
+  }
 }
 
 export default function WorkPage() {
@@ -196,20 +244,7 @@ export default function WorkPage() {
   );
   const viewOptionsRef = useRef<HTMLDetailsElement>(null);
   const itemNoun = "assignment";
-  // Recompute "now" every minute (and when the tab regains focus) so
-  // overnight tabs do not keep stale overdue/week/remaining-day values.
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const timer = window.setInterval(refresh, 60_000);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("focus", refresh);
-    };
-  }, []);
+  const now = usePlannerClock();
   // Filtering to a smaller set must not strand the table on an empty page.
   useEffect(() => {
     setPagination((current) => ({ ...current, pageIndex: 0 }));
@@ -258,38 +293,31 @@ export default function WorkPage() {
     ],
     [views],
   );
+  const activeSavedView = pageViews.find(({ id }) => id === activeView);
   const data = useMemo(
     () =>
       items.filter((item) => {
-        if (item.kind !== "work" || item.archivedAt) {
-          return false;
-        }
+        if (item.kind !== "work" || item.archivedAt) return false;
         if (priorityFilter && item.priority !== priorityFilter) return false;
+        const status = visibleStatus(item, now, settings.timezone);
         if (activeView === "active") {
-          const status = visibleStatus(item, now, settings.timezone);
           if (status === "completed" && !showCompleted) return false;
           if (status === "submitted" && !settings.showSubmittedActive)
             return false;
         }
-        const selectedView = pageViews.find((view) => view.id === activeView);
-        if (selectedView?.filters.due === "overdue") {
-          return visibleStatus(item, now, settings.timezone) === "overdue";
-        }
-        if (selectedView?.filters.due === "this_week") {
-          const deadline = itemDeadline(item, settings.timezone);
-          return Boolean(
-            deadline &&
-            deadline.getTime() >= now.getTime() &&
-            deadline.getTime() <= now.getTime() + 7 * 86_400_000,
-          );
-        }
-        return true;
+        return matchesSavedAssignment(
+          item,
+          activeSavedView?.filters,
+          status,
+          now,
+          settings.timezone,
+        );
       }),
     [
       activeView,
+      activeSavedView,
       items,
       now,
-      pageViews,
       priorityFilter,
       settings.showSubmittedActive,
       settings.timezone,
@@ -666,7 +694,6 @@ export default function WorkPage() {
   const hasFilters = Boolean(
     query || priorityFilter || activeView !== "active",
   );
-  const activeSavedView = pageViews.find(({ id }) => id === activeView);
   const activeFilterCount =
     Number(Boolean(query)) + Number(Boolean(priorityFilter));
   const openListPanel = (panel: "sort" | "columns") => {
@@ -906,22 +933,19 @@ export default function WorkPage() {
                 "subject",
                 "created",
               ]);
+              const filters = { ...activeSavedView?.filters };
+              if (query) filters.query = query;
+              else delete filters.query;
+              if (priorityFilter)
+                filters.priorities = [
+                  priorityFilter as NonNullable<OrganatoItem["priority"]>,
+                ];
+              else delete filters.priorities;
               const view: SavedView = {
                 id: crypto.randomUUID(),
                 page,
                 name: viewName.trim(),
-                filters: {
-                  ...(query ? { query } : {}),
-                  ...(priorityFilter
-                    ? {
-                        priorities: [
-                          priorityFilter as NonNullable<
-                            OrganatoItem["priority"]
-                          >,
-                        ],
-                      }
-                    : {}),
-                },
+                filters,
                 sort: sorting.flatMap((entry) =>
                   sortable.has(entry.id)
                     ? [
@@ -943,6 +967,13 @@ export default function WorkPage() {
               };
               dispatch({ type: "saveView", view });
               setActiveView(view.id);
+              setSearchParams(
+                (current) => {
+                  current.set("view", view.id);
+                  return current;
+                },
+                { replace: true },
+              );
               setViewName("");
             }}
           >

@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
@@ -11,6 +11,7 @@ import {
   type WorkspaceSettings,
 } from "@organato/domain/core";
 import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
+import { usePlannerClock } from "../lib/usePlannerClock";
 import { PageHeader } from "../components/PageHeader";
 import { AiQuickAdd } from "../components/ai/AiQuickAdd";
 import { useAiAvailable } from "../components/ai/useAiSuggestion";
@@ -25,20 +26,6 @@ import {
   moveAnchor,
   weekdayLabels,
 } from "./calendar/model";
-
-function useToday() {
-  const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    const refresh = () => setToday(new Date());
-    const timer = window.setInterval(refresh, 60_000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, []);
-  return today;
-}
 
 function movedCloserByCanvas(item: OrganatoItem, now: Date): boolean {
   const weekAgo = now.getTime() - 7 * 86_400_000;
@@ -244,15 +231,18 @@ function DeadlineList({
                 onClick={() => dispatch({ type: "select", id: item.id })}
               >
                 <SubjectDot subjectId={item.subjectId} />
-                <span>
+                <span className="home-deadline-copy">
                   {item.displayName}
                   <small>
-                    {subjectsById.get(item.subjectId ?? "")?.displayName ??
-                      (item.kind === "todo" ? "To-do" : "Assignment")}
+                    <span>
+                      {subjectsById.get(item.subjectId ?? "")?.displayName ??
+                        (item.kind === "todo" ? "To-do" : "Assignment")}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className={overdue ? "danger-text" : undefined}>
+                      {label}
+                    </span>
                   </small>
-                </span>
-                <span className={overdue ? "danger-text" : undefined}>
-                  {label}
                 </span>
               </button>
             </li>
@@ -663,7 +653,7 @@ function WorkloadStrip({ today }: { today: Date }) {
 
 export default function HomePage() {
   const { items, settings } = useOrganatoData();
-  const today = useToday();
+  const today = usePlannerClock();
   const deadlines = useMemo(
     () =>
       attentionItems(items, today, {

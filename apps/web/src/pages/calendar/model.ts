@@ -333,10 +333,7 @@ export function localDateTimeToIso(
 }
 
 function minutesToTime(minutes: number): string {
-  const bounded = Math.max(
-    0,
-    Math.min(23 * 60 + 59, Math.round(minutes / 15) * 15),
-  );
+  const bounded = Math.max(0, Math.min(23 * 60 + 59, Math.round(minutes)));
   return `${String(Math.floor(bounded / 60)).padStart(2, "0")}:${String(
     bounded % 60,
   ).padStart(2, "0")}`;
@@ -351,7 +348,7 @@ export function rescheduleEntry(
   OrganatoItem,
   "dueAt" | "dueDateLocal" | "dueHasExplicitTime" | "calendarSyncState"
 > {
-  if (entry.isAllDay && targetMinutes === null) {
+  if (targetMinutes === null) {
     return {
       dueAt: null,
       dueDateLocal: targetDateKey,
@@ -359,9 +356,12 @@ export function rescheduleEntry(
       calendarSyncState: "pending",
     };
   }
-  const minutes = targetMinutes ?? 9 * 60;
   return {
-    dueAt: localDateTimeToIso(targetDateKey, minutesToTime(minutes), timezone),
+    dueAt: localDateTimeToIso(
+      targetDateKey,
+      minutesToTime(targetMinutes),
+      timezone,
+    ),
     dueDateLocal: null,
     dueHasExplicitTime: true,
     calendarSyncState: "pending",

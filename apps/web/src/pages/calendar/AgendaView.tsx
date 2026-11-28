@@ -34,68 +34,76 @@ export function AgendaView({
     else grouped.set(entry.dateKey, [entry]);
   }
 
+  const days = [...grouped];
+  const earlier = days.filter(([dateKey]) => dateKey < selectedDateKey);
+  const upcoming = days.filter(([dateKey]) => dateKey >= selectedDateKey);
+  if (upcoming[0]?.[0] !== selectedDateKey)
+    upcoming.unshift([selectedDateKey, []]);
+
+  function renderDay([dateKey, dayEntries]: [string, CalendarEntry[]]) {
+    const date = dateFromKey(dateKey);
+    const isToday = dateKey === todayDateKey;
+    return (
+      <section
+        className={`oc-agenda-day${dateKey === selectedDateKey ? " is-selected" : ""}`}
+        key={dateKey}
+      >
+        <header>
+          <button
+            type="button"
+            onClick={() => onSelectDate(dateKey)}
+            aria-current={isToday ? "date" : undefined}
+          >
+            <strong>{isToday ? "Today" : format(date, "EEEE")}</strong>
+            <span>{format(date, "d MMMM")}</span>
+          </button>
+          <button type="button" onClick={() => onCreate(dateKey)}>
+            Add to-do
+          </button>
+        </header>
+        <div>
+          {dayEntries.length ? (
+            dayEntries.map((entry) => (
+              <CalendarEvent
+                key={entry.item.id}
+                entry={entry}
+                variant="agenda"
+                onOpen={() => onOpenEntry(entry)}
+              />
+            ))
+          ) : (
+            <div className="oc-inline-empty">
+              <p>
+                {filtersActive
+                  ? "No matching items on this day."
+                  : monthEntries.length
+                    ? "Nothing scheduled for this day."
+                    : `Nothing scheduled for ${format(date, "MMMM")}.`}
+              </p>
+              {filtersActive ? (
+                <button type="button" onClick={onClearFilters}>
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       className="oc-agenda"
       aria-label={`${format(dateFromKey(anchorKey), "MMMM yyyy")} agenda`}
     >
-      {monthEntries.length ? (
-        Array.from(grouped).map(([dateKey, dayEntries]) => {
-          const date = dateFromKey(dateKey);
-          const isToday = dateKey === todayDateKey;
-          return (
-            <section
-              className={`oc-agenda-day${
-                dateKey === selectedDateKey ? " is-selected" : ""
-              }`}
-              key={dateKey}
-            >
-              <header>
-                <button
-                  type="button"
-                  onClick={() => onSelectDate(dateKey)}
-                  aria-current={isToday ? "date" : undefined}
-                >
-                  <strong>{isToday ? "Today" : format(date, "EEEE")}</strong>
-                  <span>{format(date, "d MMMM")}</span>
-                </button>
-                <button type="button" onClick={() => onCreate(dateKey)}>
-                  + Add to-do
-                </button>
-              </header>
-              <div>
-                {dayEntries.map((entry) => (
-                  <CalendarEvent
-                    key={entry.item.id}
-                    entry={entry}
-                    variant="agenda"
-                    onOpen={() => onOpenEntry(entry)}
-                  />
-                ))}
-              </div>
-            </section>
-          );
-        })
-      ) : (
-        <div className="oc-agenda-empty" role="status">
-          <p>
-            {filtersActive
-              ? "No items match these filters."
-              : `Nothing scheduled for ${format(
-                  dateFromKey(anchorKey),
-                  "MMMM",
-                )}.`}
-          </p>
-          <button
-            type="button"
-            onClick={
-              filtersActive ? onClearFilters : () => onCreate(selectedDateKey)
-            }
-          >
-            {filtersActive ? "Clear filters" : "Add a to-do"}
-          </button>
-        </div>
-      )}
+      {upcoming.map(renderDay)}
+      {earlier.length ? (
+        <details className="oc-agenda-earlier">
+          <summary>Earlier this month</summary>
+          {earlier.map(renderDay)}
+        </details>
+      ) : null}
     </section>
   );
 }
