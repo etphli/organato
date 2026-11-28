@@ -290,7 +290,7 @@ function SignedOutPage({
           <BrandMark size={24} />
         </span>
         <h1>Organato</h1>
-        <p>Your private school work and todos, in one quiet place.</p>
+        <p>Sign in to manage your assignments and to-dos.</p>
         <button
           disabled={busy}
           onClick={async () => {

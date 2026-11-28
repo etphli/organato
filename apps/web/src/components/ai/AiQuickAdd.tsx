@@ -96,7 +96,7 @@ export function AiQuickAdd({
           ? "Natural-language assignment"
           : destination === "auto"
             ? "Natural-language task"
-            : "Natural-language todo"
+            : "Natural-language to-do"
       }
       onKeyDown={(event) => {
         if (event.key === "Escape" && expanded) {
@@ -128,13 +128,13 @@ export function AiQuickAdd({
             placeholder={
               destination === "work"
                 ? "English essay next Friday at 5pm…"
-                : "Add a todo, e.g. read English tomorrow…"
+                : "Add a to-do, e.g. read English tomorrow…"
             }
           />
           <button
             type="submit"
             aria-label={
-              destination === "work" ? "Preview assignment" : "Preview todo"
+              destination === "work" ? "Preview assignment" : "Preview to-do"
             }
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
@@ -151,7 +151,7 @@ export function AiQuickAdd({
           disabled={state.kind === "loading"}
         >
           <span>Create from this description</span>
-          <small>Todo or assignment</small>
+          <small>To-do or assignment</small>
         </button>
       ) : null}
       {expanded ? (
@@ -253,7 +253,7 @@ export function AiQuickAdd({
                       edit((draft) => ({ ...draft, itemKind }));
                     }}
                   >
-                    <option value="todo">Todo</option>
+                    <option value="todo">To-do</option>
                     <option value="work">Assignments</option>
                   </select>
                 </label>
@@ -352,7 +352,7 @@ export function AiQuickAdd({
                 <button type="submit">
                   {state.value.itemKind === "work"
                     ? "Save assignment"
-                    : "Save todo"}
+                    : "Save to-do"}
                 </button>
                 <button type="button" onClick={dismiss}>
                   Discard

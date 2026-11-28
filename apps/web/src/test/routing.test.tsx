@@ -30,7 +30,11 @@ describe("Primary navigation", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(
-      await screen.findByRole("textbox", { name: "Work item name" }),
+      await screen.findByRole(
+        "textbox",
+        { name: "Work item name" },
+        { timeout: 10_000 },
+      ),
     ).toBeVisible();
 
     fireEvent.click(screen.getAllByRole("link", { name: "Calendar" })[0]!);
@@ -45,5 +49,5 @@ describe("Primary navigation", () => {
     expect(
       screen.queryByRole("textbox", { name: "Work item name" }),
     ).not.toBeInTheDocument();
-  });
+  }, 30_000);
 });

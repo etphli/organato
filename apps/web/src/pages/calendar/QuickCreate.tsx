@@ -3,7 +3,7 @@ import { CalendarDays, Clock3 } from "lucide-react";
 import {
   OrganatoDatePicker,
   OrganatoSelect,
-  quarterHourOptions,
+  dueTimeOptions,
 } from "../../components/OrganatoControls";
 import { useDialogFocus } from "../../components/useDialogFocus";
 
@@ -17,11 +17,13 @@ function timeFromMinutes(minutes: number | null): string {
 export function CalendarQuickCreate({
   dateKey,
   initialMinutes,
+  timeFormat,
   onCancel,
   onSave,
 }: {
   dateKey: string;
   initialMinutes: number | null;
+  timeFormat: "12h" | "24h";
   onCancel(): void;
   onSave(input: { name: string; dateKey: string; time: string | null }): void;
 }) {
@@ -63,8 +65,7 @@ export function CalendarQuickCreate({
               ✓
             </span>
             <div>
-              <h2 id="oc-quick-create-title">New todo</h2>
-              <p>Add it quietly. Refine the details later.</p>
+              <h2 id="oc-quick-create-title">New to-do</h2>
             </div>
           </div>
           <button type="button" onClick={onCancel} aria-label="Close">
@@ -114,7 +115,7 @@ export function CalendarQuickCreate({
               {hasTime ? (
                 <OrganatoSelect
                   ariaLabel="Due time"
-                  options={quarterHourOptions.slice(1)}
+                  options={dueTimeOptions(time, timeFormat).slice(1)}
                   value={time}
                   onChange={setTime}
                 />
@@ -132,7 +133,7 @@ export function CalendarQuickCreate({
               className="oc-quick-create__submit"
               disabled={!name.trim()}
             >
-              Create todo
+              Create to-do
             </button>
           </footer>
         </form>

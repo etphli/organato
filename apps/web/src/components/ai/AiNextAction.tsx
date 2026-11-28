@@ -28,7 +28,7 @@ export function AiNextAction() {
     <section className="ai-panel ai-next" aria-label="What to do next">
       <div className="ai-next-toolbar">
         <div className="ai-next-heading">
-          <h2>Next up</h2>
+          <h2>Plan a study session</h2>
         </div>
         <div className="ai-next-controls">
           <label>
@@ -63,7 +63,7 @@ export function AiNextAction() {
               );
             }}
           >
-            {state.kind === "loading" ? "Choosing…" : "Find a next step"}
+            {state.kind === "loading" ? "Choosing…" : "Suggest a task"}
             <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>

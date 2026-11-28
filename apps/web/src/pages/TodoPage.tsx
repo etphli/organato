@@ -1,11 +1,12 @@
-import { CalendarPlus, Check, MoreHorizontal, Repeat2 } from "lucide-react";
+import { Check, ChevronRight, Repeat2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createItemComparator,
-  daysRemainingLabel,
   itemDeadline,
   visibleStatus,
+  type Priority,
 } from "@organato/domain/core";
+import { deadlineStatusLabel, deadlineTime } from "../lib/deadlineDisplay";
 import { PageHeader } from "../components/PageHeader";
 import { AiQuickAdd } from "../components/ai/AiQuickAdd";
 import { OrganatoSelect } from "../components/OrganatoControls";
@@ -15,6 +16,14 @@ import { CreateTodoControl, type NewTodoItem } from "./CreateWorkForm";
 
 const todoPageSize = 50;
 const todoShowCompletedKey = "organato-todo-show-completed-v1";
+
+const priorityOptions: Array<{ value: NonNullable<Priority>; label: string }> =
+  [
+    { value: "low", label: "Low" },
+    { value: "medium", label: "Medium" },
+    { value: "high", label: "High" },
+    { value: "urgent", label: "Urgent" },
+  ];
 
 function loadShowCompletedPreference(): boolean {
   try {
@@ -57,6 +66,9 @@ export default function TodoPage() {
       ).length,
     [items],
   );
+  const hasTodos = items.some(
+    (item) => item.kind === "todo" && !item.archivedAt,
+  );
   const pageCount = Math.max(1, Math.ceil(todos.length / todoPageSize));
   const visibleTodos = todos.slice(
     pageIndex * todoPageSize,
@@ -98,39 +110,56 @@ export default function TodoPage() {
   return (
     <div className="page todo-page">
       <PageHeader
-        title="Todo"
+        title="To-do"
         creation={<AiQuickAdd variant="toolbar" />}
         meta={`${activeCount} active${showCompleted ? ` · ${todos.length} shown` : ""}`}
         actions={
-          <>
+          <CreateTodoControl
+            subjects={subjects}
+            timezone={settings.timezone}
+            calendarDefault={settings.todoCalendarDefault}
+            remindersDefault={settings.todoRemindersDefault}
+            settings={settings}
+            onCreate={createFromDialog}
+          />
+        }
+      />
+      <section className="todo-list" aria-label="To-dos">
+        {hasTodos ? (
+          <div className="todo-list-toolbar">
             <button
+              className="text-button"
               type="button"
               aria-pressed={showCompleted}
               onClick={toggleCompleted}
             >
               {showCompleted ? "Hide completed" : "Show completed"}
             </button>
-            <CreateTodoControl
-              subjects={subjects}
-              timezone={settings.timezone}
-              calendarDefault={settings.todoCalendarDefault}
-              remindersDefault={settings.todoRemindersDefault}
-              settings={settings}
-              onCreate={createFromDialog}
-            />
-          </>
-        }
-      />
-      <section className="todo-list" aria-label="Todos">
-        <div className="todo-list-head">
-          <span>Task</span>
-          <span>Due</span>
-          <span>Subject</span>
-          <span>Priority</span>
-          <span>Recurrence</span>
-        </div>
+          </div>
+        ) : null}
+        {visibleTodos.length > 0 ? (
+          <div className="todo-list-head">
+            <span>Task</span>
+            <span>Due</span>
+            <span>Subject</span>
+            <span>Priority</span>
+            <span>Recurrence</span>
+          </div>
+        ) : null}
         {visibleTodos.map((todo) => {
-          const status = visibleStatus(todo, new Date(), settings.timezone);
+          const now = new Date();
+          const status = visibleStatus(todo, now, settings.timezone);
+          const due = itemDeadline(todo, settings.timezone);
+          const priority = priorityOptions.find(
+            ({ value }) => value === todo.priority,
+          );
+          const dueLabel = due?.toLocaleDateString("en-GB", {
+            timeZone: settings.timezone,
+            day: "numeric",
+            month: "short",
+          });
+          const dueTime =
+            due && todo.dueHasExplicitTime ? deadlineTime(due, settings) : null;
           return (
             <div
               className={`todo-record${status === "completed" ? " completed" : ""}`}
@@ -166,26 +195,28 @@ export default function TodoPage() {
                 aria-haspopup="dialog"
                 onClick={() => openItem(todo.id)}
               >
-                {todo.displayName}
+                <span>{todo.displayName}</span>
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
-              <span className={status === "overdue" ? "danger-text" : ""}>
-                {daysRemainingLabel(
-                  itemDeadline(todo, settings.timezone),
-                  new Date(),
-                  settings.timezone,
+              <span
+                className={`todo-due${status === "overdue" ? " danger-text" : ""}`}
+              >
+                {due ? (
+                  <>
+                    {status === "completed"
+                      ? dueLabel
+                      : deadlineStatusLabel(todo, now, settings)}
+                    {status !== "completed" || dueTime ? (
+                      <small>
+                        {status === "completed"
+                          ? dueTime
+                          : [dueLabel, dueTime].filter(Boolean).join(" · ")}
+                      </small>
+                    ) : null}
+                  </>
+                ) : (
+                  "No due date"
                 )}
-                <small>
-                  {itemDeadline(todo, settings.timezone)
-                    ? itemDeadline(todo, settings.timezone)!.toLocaleDateString(
-                        "en-AU",
-                        {
-                          timeZone: settings.timezone,
-                          day: "numeric",
-                          month: "short",
-                        },
-                      )
-                    : "No due date"}
-                </small>
               </span>
               <OrganatoSelect
                 ariaLabel={`Subject for ${todo.displayName}`}
@@ -209,23 +240,24 @@ export default function TodoPage() {
                 <SubjectDot subjectId={todo.subjectId} />
                 {subjectsById.get(todo.subjectId ?? "")?.displayName ??
                   "No subject"}
+                {priority ? (
+                  <span className={`todo-priority priority-${priority.value}`}>
+                    {priority.label}
+                  </span>
+                ) : null}
               </span>
               <OrganatoSelect
                 ariaLabel={`Priority for ${todo.displayName}`}
-                options={[
-                  { value: "", label: "—" },
-                  { value: "low", label: "Low" },
-                  { value: "medium", label: "Medium" },
-                  { value: "high", label: "High" },
-                  { value: "urgent", label: "Urgent" },
-                ]}
+                options={[{ value: "", label: "—" }, ...priorityOptions]}
                 value={todo.priority ?? ""}
                 onChange={(value) =>
                   dispatch({
                     type: "patchItem",
                     id: todo.id,
                     patch: {
-                      priority: (value || null) as typeof todo.priority,
+                      priority:
+                        priorityOptions.find((option) => option.value === value)
+                          ?.value ?? null,
                     },
                   })
                 }
@@ -236,24 +268,19 @@ export default function TodoPage() {
                     <Repeat2 size={14} /> {todo.recurrenceRule.frequency}
                   </>
                 ) : (
-                  "Does not repeat"
+                  <span className="muted-text" aria-label="Does not repeat">
+                    —
+                  </span>
                 )}
               </span>
-              <button
-                className="row-menu"
-                type="button"
-                onClick={() => openItem(todo.id)}
-                aria-label={`More actions for ${todo.displayName}`}
-                aria-haspopup="dialog"
-              >
-                <MoreHorizontal size={16} />
-              </button>
             </div>
           );
         })}
         {!todos.length ? (
           <p className="empty-line">
-            Nothing is due. Add a todo when something comes up.
+            {showCompleted || !hasTodos
+              ? "No to-dos yet. Add your first task above."
+              : "No active to-dos."}
           </p>
         ) : null}
       </section>
@@ -282,10 +309,6 @@ export default function TodoPage() {
           </button>
         </nav>
       ) : null}
-      <p className="todo-help">
-        <CalendarPlus size={14} /> Todos with dates appear once in the internal
-        and dedicated Google calendars.
-      </p>
     </div>
   );
 }

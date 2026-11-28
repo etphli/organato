@@ -1,4 +1,10 @@
-import type { CSSProperties, Dispatch, SetStateAction } from "react";
+import {
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { formatDistanceToNow } from "date-fns";
 import {
   CalendarClock,
@@ -81,7 +87,7 @@ function FilterOption({
           aria-hidden="true"
         />
       ) : null}
-      <span>{label}</span>
+      <span className="oc-filter-label">{label}</span>
       <span className="oc-filter-check" aria-hidden="true">
         {selected ? "✓" : ""}
       </span>
@@ -98,10 +104,32 @@ export function CalendarFilterMenu({
   subjects: Subject[];
   onChange(filters: CalendarFilters): void;
 }) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const closeFilters = () => {
+    const details = detailsRef.current;
+    if (!details?.open) return;
+    details.open = false;
+    details.querySelector("summary")?.focus();
+  };
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      const details = detailsRef.current;
+      if (
+        details?.open &&
+        event.target instanceof Node &&
+        !details.contains(event.target)
+      ) {
+        details.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, []);
   const activeCount = filtersActiveCount(filters);
   const typeOptions: Array<[CalendarTypeFilter, string]> = [
-    ["assignment", "Assignments"],
-    ["todo", "Todos"],
+    ["all", "All items"],
+    ["assignment", "Assignments only"],
+    ["todo", "To-dos only"],
   ];
   const priorityOptions: Array<[NonNullable<Priority>, string]> = [
     ["urgent", "Urgent"],
@@ -116,7 +144,15 @@ export function CalendarFilterMenu({
     ["completed", "Completed"],
   ];
   return (
-    <details className="oc-filter-menu">
+    <details
+      className="oc-filter-menu"
+      ref={detailsRef}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.stopPropagation();
+        closeFilters();
+      }}
+    >
       <summary aria-label="Filter calendar">
         <SlidersHorizontal size={14} aria-hidden="true" />
         <span>Filter</span>
@@ -130,23 +166,18 @@ export function CalendarFilterMenu({
               type="button"
               onClick={() => onChange(defaultCalendarFilters)}
             >
-              Clear
+              Clear filters
             </button>
           ) : null}
         </header>
         <section>
-          <h3>Type</h3>
+          <h3>Items to show</h3>
           {typeOptions.map(([value, label]) => (
             <FilterOption
               key={value}
               label={label}
-              selected={filters.types.includes(value)}
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  types: toggleValue(filters.types, value),
-                })
-              }
+              selected={filters.type === value}
+              onClick={() => onChange({ ...filters, type: value })}
             />
           ))}
         </section>
@@ -199,6 +230,11 @@ export function CalendarFilterMenu({
             />
           ))}
         </section>
+        <footer>
+          <button type="button" onClick={closeFilters}>
+            Done
+          </button>
+        </footer>
       </div>
     </details>
   );
@@ -211,7 +247,7 @@ function integrationCopy(integration: IntegrationHealth | undefined): {
 } {
   if (!integration || integration.state === "disconnected") {
     return {
-      label: "Calendar only",
+      label: "Google Calendar not connected",
       tone: "disconnected",
       actionNeeded: true,
     };
@@ -253,11 +289,11 @@ function GoogleCalendarStatus({
   const lastSuccess =
     integration?.lastSuccessAt &&
     !Number.isNaN(new Date(integration.lastSuccessAt).getTime())
-      ? `Last reconciled ${formatDistanceToNow(
+      ? `Last synced ${formatDistanceToNow(
           new Date(integration.lastSuccessAt),
           { addSuffix: true },
         )}`
-      : "No successful reconciliation yet";
+      : "Has not synced yet";
   return (
     <div
       className={`oc-google-status oc-google-status--${copy.tone}`}
@@ -273,7 +309,7 @@ function GoogleCalendarStatus({
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open Organato calendar <ExternalLink size={11} aria-hidden="true" />
+          Open Google Calendar <ExternalLink size={11} aria-hidden="true" />
         </a>
       )}
     </div>
@@ -324,15 +360,7 @@ export function CalendarToolbar({
   );
 }
 
-export function CalendarLegend({
-  subjects,
-  filters,
-  onChange,
-}: {
-  subjects: Subject[];
-  filters: CalendarFilters;
-  onChange(filters: CalendarFilters): void;
-}) {
+export function CalendarLegend({ subjects }: { subjects: Subject[] }) {
   return (
     <footer className="oc-legend">
       <div className="oc-legend__subjects" aria-label="Subject colours">
@@ -346,16 +374,6 @@ export function CalendarLegend({
           </span>
         ))}
       </div>
-      <label>
-        <input
-          type="checkbox"
-          checked={filters.showTodos}
-          onChange={(event) =>
-            onChange({ ...filters, showTodos: event.target.checked })
-          }
-        />
-        <span>Show todos</span>
-      </label>
     </footer>
   );
 }

@@ -1,5 +1,4 @@
 import {
-  Archive,
   CalendarDays,
   ExternalLink,
   Link2,
@@ -9,7 +8,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { visibleStatus, type OrganatoItem } from "@organato/domain/core";
+import {
+  itemDeadline,
+  visibleStatus,
+  type OrganatoItem,
+} from "@organato/domain/core";
+import { deadlineDateTime } from "../lib/deadlineDisplay";
 import { localDateTimeToIso } from "../pages/calendar/model";
 import {
   useOrganatoActions,
@@ -20,7 +24,7 @@ import {
 import {
   OrganatoDatePicker,
   OrganatoSelect,
-  quarterHourOptions,
+  dueTimeOptions,
 } from "./OrganatoControls";
 import { SubjectDot } from "./SubjectDot";
 import { AiBreakdown } from "./ai/AiBreakdown";
@@ -225,7 +229,8 @@ function SubtaskSection({ item }: { item: OrganatoItem }) {
             }
           }}
         >
-          Add {templateKey} checklist ({template.length} steps)
+          Add {templateKey === "todo" ? "to-do" : templateKey} checklist (
+          {template.length} {template.length === 1 ? "step" : "steps"})
         </button>
       ) : null}
       {item.kind === "work" && !item.archivedAt ? (
@@ -554,7 +559,9 @@ export function Inspector() {
   if (selectedItem) retainedItemRef.current = selectedItem;
   const item = selectedItem ?? retainedItemRef.current;
   const inspectorRef = useRef<HTMLElement>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLTextAreaElement>(null);
+  const cancellingName = useRef(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const draftItemRef = useRef<OrganatoItem | null>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const [nameDraft, setNameDraft] = useState("");
@@ -615,8 +622,10 @@ export function Inspector() {
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!menuOpen) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) {
         setMenuOpen(false);
@@ -627,6 +636,7 @@ export function Inspector() {
   }, [menuOpen]);
   const copyLink = async () => {
     setMenuOpen(false);
+    menuTriggerRef.current?.focus();
     const url = `${window.location.origin}/items/${item?.id ?? ""}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -674,6 +684,7 @@ export function Inspector() {
   };
   const togglePin = () => {
     setMenuOpen(false);
+    menuTriggerRef.current?.focus();
     if (!item) return;
     dispatch({
       type: "patchItem",
@@ -694,7 +705,7 @@ export function Inspector() {
   useDialogFocus(
     Boolean(selectedItem),
     inspectorRef,
-    nameInputRef,
+    closeButtonRef,
     item?.id ?? "inspector-closed",
   );
   useEffect(() => {
@@ -758,12 +769,11 @@ export function Inspector() {
                 {
                   fieldName: "due" as const,
                   label: "Canvas due date",
-                  value: item.sourceDueAt
-                    ? new Date(item.sourceDueAt).toLocaleString("en-AU", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })
-                    : "No due date",
+                  value: deadlineDateTime(
+                    item.sourceDueAt ? new Date(item.sourceDueAt) : null,
+                    settings,
+                    true,
+                  ),
                 },
               ]
             : []),
@@ -807,11 +817,19 @@ export function Inspector() {
         <header>
           <div className="inspector-title">
             <SubjectDot subjectId={item.subjectId} />
-            <input
+            <textarea
+              key={item.id}
               ref={nameInputRef}
+              rows={2}
               value={nameDraft}
-              onChange={(event) => setNameDraft(event.target.value)}
+              onChange={(event) =>
+                setNameDraft(event.target.value.replaceAll(/\s*\n\s*/g, " "))
+              }
               onBlur={(event) => {
+                if (cancellingName.current) {
+                  cancellingName.current = false;
+                  return;
+                }
                 const displayName = event.target.value.trim();
                 if (displayName && displayName !== item.displayName) {
                   dispatch({
@@ -824,21 +842,77 @@ export function Inspector() {
                 }
               }}
               onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.stopPropagation();
+                if (event.key === "Enter") {
+                  event.preventDefault();
                   event.currentTarget.blur();
-                  close();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  cancellingName.current = true;
+                  setNameDraft(item.displayName);
+                  closeButtonRef.current?.focus();
                 }
               }}
               aria-label="Item name"
             />
           </div>
-          <div className="inspector-header-actions" ref={menuRef}>
+          <div
+            className="inspector-header-actions"
+            ref={menuRef}
+            onKeyDown={(event) => {
+              if (!menuOpen) return;
+              if (event.key === "Escape" || event.key === "Tab") {
+                event.preventDefault();
+                event.stopPropagation();
+                setMenuOpen(false);
+                if (event.key === "Tab" && !event.shiftKey)
+                  closeButtonRef.current?.focus();
+                else menuTriggerRef.current?.focus();
+                return;
+              }
+              const menuItems = [
+                ...event.currentTarget.querySelectorAll<HTMLElement>(
+                  '[role="menuitem"]',
+                ),
+              ];
+              if (!menuItems.length) return;
+              const current = menuItems.indexOf(
+                document.activeElement as HTMLElement,
+              );
+              const first = 0;
+              const last = menuItems.length - 1;
+              let next: number;
+              switch (event.key) {
+                case "ArrowDown":
+                  next = current === last ? first : current + 1;
+                  break;
+                case "ArrowUp":
+                  next = current <= first ? last : current - 1;
+                  break;
+                case "Home":
+                  next = first;
+                  break;
+                case "End":
+                  next = last;
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              menuItems[next]?.focus();
+            }}
+          >
             {item ? (
               <>
                 <button
+                  ref={menuTriggerRef}
                   className="icon-button"
                   onClick={() => setMenuOpen((open) => !open)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowDown" || menuOpen) return;
+                    event.preventDefault();
+                    setMenuOpen(true);
+                  }}
                   aria-label="Item actions"
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
@@ -850,12 +924,6 @@ export function Inspector() {
                     className="inspector-menu"
                     role="menu"
                     aria-label="Item actions"
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        event.stopPropagation();
-                        setMenuOpen(false);
-                      }
-                    }}
                   >
                     <button
                       type="button"
@@ -886,6 +954,9 @@ export function Inspector() {
                     >
                       {item.archivedAt ? "Restore from archive" : "Archive"}
                     </button>
+                    <Link to="/settings/data" onClick={close} role="menuitem">
+                      Manage archive
+                    </Link>
                     <button
                       type="button"
                       role="menuitem"
@@ -903,6 +974,7 @@ export function Inspector() {
               </>
             ) : null}
             <button
+              ref={closeButtonRef}
               className="icon-button"
               onClick={close}
               aria-label="Close details"
@@ -982,7 +1054,7 @@ export function Inspector() {
             }
           />
           <dl className="property-list">
-            <div>
+            <div className="inspector-due">
               <dt>Due</dt>
               <dd>
                 <span className="due-inputs">
@@ -1002,26 +1074,33 @@ export function Inspector() {
                     }
                     placeholder="No due date"
                   />
-                  <OrganatoSelect
-                    ariaLabel="Due time (optional)"
-                    disabled={!dueInput.date}
-                    options={quarterHourOptions}
-                    value={dueInput.time}
-                    onChange={(time) =>
-                      dispatch({
-                        type: "patchItem",
-                        id: item.id,
-                        patch: duePatchFromInputs(
-                          dueInput.date,
-                          time,
-                          settings.timezone,
-                        ),
-                      })
-                    }
-                  />
+                  {dueInput.date ? (
+                    <OrganatoSelect
+                      ariaLabel="Due time (optional)"
+                      options={dueTimeOptions(
+                        dueInput.time,
+                        settings.timeFormat,
+                      )}
+                      value={dueInput.time}
+                      onChange={(time) =>
+                        dispatch({
+                          type: "patchItem",
+                          id: item.id,
+                          patch: duePatchFromInputs(
+                            dueInput.date,
+                            time,
+                            settings.timezone,
+                          ),
+                        })
+                      }
+                    />
+                  ) : null}
                 </span>
                 {item.sourceType === "canvas" &&
-                item.overrides.some((entry) => entry.fieldName === "due") ? (
+                item.overrides.some((entry) => entry.fieldName === "due") &&
+                !sourceDifferences.some(
+                  ({ fieldName }) => fieldName === "due",
+                ) ? (
                   <button
                     className="icon-button"
                     aria-label="Reset due override"
@@ -1033,18 +1112,75 @@ export function Inspector() {
                       })
                     }
                   >
-                    <RotateCcw size={13} />
+                    <RotateCcw size={13} aria-hidden="true" />
+                    Use Canvas due date
                   </button>
                 ) : null}
               </dd>
             </div>
+          </dl>
+          {sourceDifferences.map((difference) => (
+            <section className="source-comparison" key={difference.fieldName}>
+              <dl>
+                {difference.fieldName === "due" ? (
+                  <>
+                    <dt>Your due date</dt>
+                    <dd>
+                      {deadlineDateTime(
+                        itemDeadline(item, settings.timezone),
+                        settings,
+                        item.dueHasExplicitTime,
+                      )}
+                    </dd>
+                  </>
+                ) : null}
+                <dt>{difference.label}</dt>
+                <dd>{difference.value}</dd>
+              </dl>
+              <div>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() =>
+                    dispatch({
+                      type: "resetOverride",
+                      id: item.id,
+                      fieldName: difference.fieldName,
+                    })
+                  }
+                >
+                  Use {difference.label}
+                </button>
+              </div>
+            </section>
+          ))}
+          <section className="inspector-section">
+            <h2>Notes</h2>
+            <textarea
+              key={item.id}
+              aria-label="Notes"
+              ref={notesRef}
+              defaultValue={item.notesMarkdown}
+              onBlur={(event) => {
+                if (event.target.value !== item.notesMarkdown) {
+                  dispatch({
+                    type: "patchItem",
+                    id: item.id,
+                    patch: { notesMarkdown: event.target.value },
+                  });
+                }
+              }}
+              placeholder="Add notes…"
+            />
+          </section>
+          <dl className="property-list">
             <div>
               <dt>Subject</dt>
               <dd>
                 <OrganatoSelect
                   ariaLabel="Subject"
                   options={[
-                    { value: "", label: "None" },
+                    { value: "", label: "No subject" },
                     ...subjects.map((subject) => ({
                       value: subject.id,
                       label: subject.displayName,
@@ -1067,11 +1203,11 @@ export function Inspector() {
                 <OrganatoSelect
                   ariaLabel="Priority"
                   options={[
-                    { value: "", label: "Blank" },
-                    { value: "low", label: "low" },
-                    { value: "medium", label: "medium" },
-                    { value: "high", label: "high" },
-                    { value: "urgent", label: "urgent" },
+                    { value: "", label: "No priority" },
+                    { value: "low", label: "Low" },
+                    { value: "medium", label: "Medium" },
+                    { value: "high", label: "High" },
+                    { value: "urgent", label: "Urgent" },
                   ]}
                   value={item.priority ?? ""}
                   onChange={(value) =>
@@ -1146,27 +1282,9 @@ export function Inspector() {
               </a>
             </section>
           ) : null}
-          <section className="inspector-section">
-            <h2>Notes</h2>
-            <textarea
-              aria-label="Notes"
-              ref={notesRef}
-              defaultValue={item.notesMarkdown}
-              onBlur={(event) => {
-                if (event.target.value !== item.notesMarkdown) {
-                  dispatch({
-                    type: "patchItem",
-                    id: item.id,
-                    patch: { notesMarkdown: event.target.value },
-                  });
-                }
-              }}
-              placeholder="Add notes in Markdown…"
-            />
-          </section>
           <SubtaskSection item={item} />
           <section className="inspector-section">
-            <h2>Linked attachments</h2>
+            <h2>Attachments</h2>
             {item.attachments.length ? (
               item.attachments.map((attachment) => (
                 <a
@@ -1327,36 +1445,6 @@ export function Inspector() {
               />
             </label>
           </section>
-          {sourceDifferences.map((difference) => (
-            <section className="source-comparison" key={difference.fieldName}>
-              <p>
-                <strong>{difference.label}</strong> · {difference.value}
-              </p>
-              <div>
-                <button
-                  onClick={() =>
-                    dispatch({
-                      type: "toast",
-                      message: "Your Organato override remains active",
-                    })
-                  }
-                >
-                  Keep my value
-                </button>
-                <button
-                  onClick={() =>
-                    dispatch({
-                      type: "resetOverride",
-                      id: item.id,
-                      fieldName: difference.fieldName,
-                    })
-                  }
-                >
-                  Use Canvas value
-                </button>
-              </div>
-            </section>
-          ))}
           <details className="inspector-section activity">
             <summary>
               <h2>Recent activity</h2>
@@ -1380,9 +1468,6 @@ export function Inspector() {
             <EffortInput item={item} />
           </section>
         </div>
-        <Link className="archive-button" to="/settings/data" onClick={close}>
-          <Archive size={15} /> Manage archive in Settings
-        </Link>
       </aside>
     </div>
   );

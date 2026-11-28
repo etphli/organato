@@ -158,7 +158,7 @@ describe("unified assignments", () => {
       legacyItems,
       new Map(seedSubjects.map((subject) => [subject.id, subject])),
       seedSettings,
-      { ...defaultCalendarFilters, types: ["assignment"] },
+      { ...defaultCalendarFilters, type: "assignment" },
     );
     expect(entries.map((entry) => entry.item.id).toSorted()).toEqual(
       legacyItems.map((item) => item.id).toSorted(),
@@ -176,6 +176,7 @@ describe("unified assignments", () => {
         selectedDateKey: "2026-10-15",
         filters: {
           ...defaultCalendarFilters,
+          type: undefined,
           types: ["checkpoint", "unclassified"],
           subjectIds: ["maths"],
           priorities: ["high"],
@@ -189,7 +190,7 @@ describe("unified assignments", () => {
       view: "agenda",
       anchorKey: "2026-10-15",
       filters: {
-        types: ["assignment"],
+        type: "assignment",
         subjectIds: ["maths"],
         priorities: ["high"],
       },

@@ -112,8 +112,31 @@ describe("Assignment controls", () => {
     expect(screen.getByText("Scene rehearsal")).toBeInTheDocument();
 
     fireEvent.click(assignmentViewButton());
-    fireEvent.click(screen.getByRole("option", { name: "All active" }));
+    fireEvent.click(screen.getByRole("option", { name: "Active assignments" }));
     expect(screen.queryByText("Scene rehearsal")).not.toBeInTheDocument();
+  });
+
+  it("clears bulk selection when a priority filter removes the selected item", () => {
+    renderAssignments();
+    const essay = screen.getByRole("row", {
+      name: "Open details for Comparative essay draft",
+    });
+    fireEvent.click(within(essay).getByRole("checkbox"));
+    expect(
+      screen.getByRole("toolbar", { name: "Bulk actions" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter by priority" }));
+    fireEvent.click(screen.getByRole("option", { name: "Urgent" }));
+
+    const algebra = screen.getByRole("row", {
+      name: "Open details for Algebra checkpoint",
+    });
+    expect(within(algebra).getByRole("checkbox")).not.toBeChecked();
+    expect(
+      screen.queryByRole("toolbar", { name: "Bulk actions" }),
+    ).not.toBeInTheDocument();
   });
 
   it("uses the custom date picker in the create form", () => {
@@ -136,20 +159,22 @@ describe("Assignment controls", () => {
     ).toBeInTheDocument();
   });
 
-  it("closes the mobile actions menu when it opens filters", () => {
+  it("shows the active filter count even with the filter controls closed", () => {
     renderAssignments();
 
-    const summary = screen.getByLabelText("More page actions");
-    const menu = summary.closest("details");
-    expect(menu).not.toBeNull();
-    menu!.open = true;
-
-    fireEvent.click(screen.getByRole("menuitem", { name: "Filter" }));
-
-    expect(menu).not.toHaveAttribute("open");
-    expect(
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    fireEvent.change(
       screen.getByRole("textbox", { name: "Filter this view" }),
-    ).toBeInTheDocument();
+      {
+        target: { value: "essay" },
+      },
+    );
+    const filterButton = screen.getByRole("button", { name: "Filter (1)" });
+    fireEvent.click(filterButton);
+    expect(filterButton).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("textbox", { name: "Filter this view" }),
+    ).toBeNull();
   });
 
   it("opens and cancels the create form repeatedly without document navigation", () => {

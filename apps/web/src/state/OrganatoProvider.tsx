@@ -671,7 +671,14 @@ function baseReducer(state: State, action: Action): State {
             : item,
         ),
       ],
-      toast: "Change saved",
+      toast:
+        current?.kind === "todo" && completedNow
+          ? `Completed ${current.displayName}`
+          : current?.kind === "todo" &&
+              current.workingStatus === "completed" &&
+              action.patch.workingStatus === "not_started"
+            ? `Reopened ${current.displayName}`
+            : "Change saved",
       undo:
         current && !(completedNow && current.recurrenceRule)
           ? {
@@ -817,7 +824,7 @@ function baseReducer(state: State, action: Action): State {
     return persist({
       ...state,
       items: [todo, ...state.items],
-      toast: isTodo ? "Todo created" : "Work item created",
+      toast: isTodo ? "To-do created" : "Work item created",
       undo: null,
     });
   }
@@ -1480,7 +1487,7 @@ export function OrganatoProvider({ children }: { children: ReactNode }) {
             baseDispatch({ type: "replaceItem", item: result.item });
             baseDispatch({
               type: "toast",
-              message: isTodo ? "Todo created" : "Assignment created",
+              message: isTodo ? "To-do created" : "Assignment created",
             });
             return;
           }

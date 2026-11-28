@@ -60,7 +60,7 @@ export function AgendaView({
                   <span>{format(date, "d MMMM")}</span>
                 </button>
                 <button type="button" onClick={() => onCreate(dateKey)}>
-                  + Add todo
+                  + Add to-do
                 </button>
               </header>
               <div>
@@ -92,7 +92,7 @@ export function AgendaView({
               filtersActive ? onClearFilters : () => onCreate(selectedDateKey)
             }
           >
-            {filtersActive ? "Clear filters" : "Add a todo"}
+            {filtersActive ? "Clear filters" : "Add a to-do"}
           </button>
         </div>
       )}

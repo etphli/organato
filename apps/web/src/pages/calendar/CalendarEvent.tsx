@@ -38,12 +38,14 @@ export function CalendarEvent({
   entry,
   variant,
   draggable = false,
+  tabIndex,
   onOpen,
   onDragStart,
 }: {
   entry: CalendarEntry;
-  variant: "month" | "week" | "agenda" | "overflow";
+  variant: "month" | "week" | "agenda";
   draggable?: boolean;
+  tabIndex?: number;
   onOpen(): void;
   onDragStart?(event: DragEvent<HTMLButtonElement>): void;
 }) {
@@ -63,6 +65,7 @@ export function CalendarEvent({
       }${entry.isCompleted ? " is-completed" : ""}`}
       style={{ "--oc-subject": entry.subjectColour } as CSSProperties}
       draggable={draggable}
+      tabIndex={tabIndex}
       onDragStart={onDragStart}
       onClick={(event) => {
         event.stopPropagation();
@@ -78,17 +81,26 @@ export function CalendarEvent({
       ) : (
         <span className="oc-event__dot" aria-hidden="true" />
       )}
-      <span className="oc-event__copy">
-        <span className="oc-event__primary">
-          {!isDeadline && !entry.isAllDay ? (
-            <time>{entry.timeLabel}</time>
-          ) : null}
+      {variant === "month" ? (
+        <span className="oc-event__month-preview" aria-hidden="true">
           <strong>{entry.item.displayName}</strong>
+          <small>{entry.timeLabel}</small>
         </span>
-        {isDeadline ? (
-          <small>{entry.isAllDay ? "All day" : `Due ${entry.timeLabel}`}</small>
-        ) : null}
-      </span>
+      ) : (
+        <span className="oc-event__copy">
+          <span className="oc-event__primary">
+            {!isDeadline && !entry.isAllDay ? (
+              <time>{entry.timeLabel}</time>
+            ) : null}
+            <strong>{entry.item.displayName}</strong>
+          </span>
+          {isDeadline ? (
+            <small>
+              {entry.isAllDay ? "All day" : `Due ${entry.timeLabel}`}
+            </small>
+          ) : null}
+        </span>
+      )}
       <span className="oc-event__signals">
         {entry.item.priority === "high" || entry.item.priority === "urgent" ? (
           <Flag

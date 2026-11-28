@@ -202,7 +202,7 @@ export function SearchOverlay() {
                 openResult(Math.min(activeIndex, allResults.length - 1));
               }
             }}
-            placeholder="Search work, todos, subjects, and notes…"
+            placeholder="Search assignments, to-dos, subjects, and notes…"
           />
         </label>
         <div
@@ -245,7 +245,7 @@ export function SearchOverlay() {
               <span>
                 <strong>{item.displayName}</strong>
                 <small>
-                  {item.kind === "todo" ? "Todo" : "Assignment"} ·{" "}
+                  {item.kind === "todo" ? "To-do" : "Assignment"} ·{" "}
                   {visibleStatus(item).replaceAll("_", " ")}
                 </small>
               </span>

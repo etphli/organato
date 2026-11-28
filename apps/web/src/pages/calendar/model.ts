@@ -19,24 +19,22 @@ import {
 } from "date-fns";
 
 export type CalendarView = "month" | "week" | "agenda";
-export type CalendarTypeFilter = "assignment" | "todo";
+export type CalendarTypeFilter = "all" | CalendarEntryType;
 export type CalendarStatusFilter =
   "active" | "overdue" | "submitted" | "completed";
 
 export interface CalendarFilters {
-  types: CalendarTypeFilter[];
+  type: CalendarTypeFilter;
   subjectIds: string[];
   priorities: Array<NonNullable<Priority>>;
   statuses: CalendarStatusFilter[];
-  showTodos: boolean;
 }
 
 export const defaultCalendarFilters: CalendarFilters = {
-  types: [],
+  type: "all",
   subjectIds: [],
   priorities: [],
   statuses: [],
-  showTodos: true,
 };
 
 export type CalendarEntryType = "assignment" | "todo";
@@ -156,14 +154,6 @@ function completedItemIsVisible(
   );
 }
 
-function typeMatches(
-  type: CalendarEntryType,
-  selected: CalendarTypeFilter[],
-): boolean {
-  if (!selected.length) return true;
-  return selected.includes(type);
-}
-
 function statusMatches(
   status: ReturnType<typeof visibleStatus>,
   selected: CalendarStatusFilter[],
@@ -187,8 +177,7 @@ export function buildCalendarEntries(
     if (item.archivedAt || (!item.dueAt && !item.dueDateLocal)) continue;
     if (!completedItemIsVisible(item, settings, now)) continue;
     const type = entryType(item);
-    if (!filters.showTodos && type === "todo") continue;
-    if (!typeMatches(type, filters.types)) continue;
+    if (filters.type !== "all" && filters.type !== type) continue;
     if (
       filters.subjectIds.length &&
       (!item.subjectId || !filters.subjectIds.includes(item.subjectId))
@@ -381,14 +370,13 @@ export function rescheduleEntry(
 
 export function filtersActiveCount(filters: CalendarFilters): number {
   return (
-    filters.types.length +
+    (filters.type === "all" ? 0 : 1) +
     filters.subjectIds.length +
     filters.priorities.length +
-    filters.statuses.length +
-    (filters.showTodos ? 0 : 1)
+    filters.statuses.length
   );
 }
 
 export function calendarEntryTypeLabel(type: CalendarEntryType): string {
-  return `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`;
+  return type === "todo" ? "To-do" : "Assignment";
 }

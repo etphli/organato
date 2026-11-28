@@ -1,6 +1,13 @@
-import type { CSSProperties, DragEvent, MouseEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type DragEvent,
+  type MouseEvent,
+} from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
+import { SelectedCalendarDay } from "./SelectedCalendarDay";
 import {
   dateKeyFromDate,
   minutesInTimezone,
@@ -11,7 +18,7 @@ const startHour = 7;
 const endHour = 24;
 const visibleMinutes = (endHour - startHour) * 60;
 const hours = Array.from(
-  { length: endHour - startHour + 1 },
+  { length: endHour - startHour },
   (_, index) => startHour + index,
 );
 
@@ -32,12 +39,31 @@ function minuteFromPointer(
   );
 }
 
+function groupsByStart(entries: CalendarEntry[]) {
+  const groups: Array<{ minutes: number; entries: CalendarEntry[] }> = [];
+  const scheduled = entries.toSorted(
+    (first, second) => (first.startMinutes ?? 0) - (second.startMinutes ?? 0),
+  );
+  for (const entry of scheduled) {
+    const minutes = Math.max(
+      startHour * 60,
+      entry.startMinutes ?? startHour * 60,
+    );
+    const previous = groups.at(-1);
+    if (previous && minutes - previous.minutes < 60)
+      previous.entries.push(entry);
+    else groups.push({ minutes, entries: [entry] });
+  }
+  return groups;
+}
+
 export function WeekView({
   dates,
   entries,
   selectedDateKey,
   todayDateKey,
   timezone,
+  timeFormat,
   dragEnabled,
   filtersActive,
   onSelectDate,
@@ -51,6 +77,7 @@ export function WeekView({
   selectedDateKey: string;
   todayDateKey: string;
   timezone: string;
+  timeFormat: "12h" | "24h";
   dragEnabled: boolean;
   filtersActive: boolean;
   onSelectDate(dateKey: string): void;
@@ -73,6 +100,19 @@ export function WeekView({
   const currentTop = ((currentMinutes - startHour * 60) / visibleMinutes) * 100;
   const selectedEntries = entries.get(selectedDateKey) ?? [];
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const firstScheduledMinute = selectedEntries.find(
+    (entry) => entry.startMinutes !== null,
+  )?.startMinutes;
+  const focusMinute =
+    selectedDateKey === todayDateKey ? currentMinutes : firstScheduledMinute;
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || focusMinute == null) return;
+    const ratio = (focusMinute - startHour * 60 - 90) / visibleMinutes;
+    scroll.scrollTop = Math.max(0, ratio * scroll.scrollHeight);
+  }, [selectedDateKey, focusMinute]);
+
   const findDragged = (event: DragEvent<HTMLElement>) => {
     const itemId = event.dataTransfer.getData("application/x-organato-item");
     return visibleEntries.find((entry) => entry.item.id === itemId);
@@ -86,6 +126,7 @@ export function WeekView({
           const dateKey = dateKeyFromDate(date);
           const isToday = dateKey === todayDateKey;
           const isSelected = dateKey === selectedDateKey;
+          const itemCount = entries.get(dateKey)?.length ?? 0;
           return (
             <button
               type="button"
@@ -95,9 +136,15 @@ export function WeekView({
               }`}
               onClick={() => onSelectDate(dateKey)}
               aria-current={isToday ? "date" : undefined}
+              aria-pressed={isSelected}
             >
               <span>{format(date, "EEE")}</span>
               <strong>{date.getDate()}</strong>
+              <span className="oc-week-day-count" aria-hidden={!itemCount}>
+                {itemCount > 0
+                  ? `${itemCount} ${itemCount === 1 ? "item" : "items"}`
+                  : null}
+              </span>
             </button>
           );
         })}
@@ -146,7 +193,11 @@ export function WeekView({
           );
         })}
       </div>
-      <div className="oc-week__scroll">
+      <div
+        ref={scrollRef}
+        className="oc-week__scroll"
+        style={{ "--oc-week-hours": hours.length } as CSSProperties}
+      >
         <div className="oc-week__time-axis" aria-hidden="true">
           {hours.map((hour) => (
             <span
@@ -159,7 +210,9 @@ export function WeekView({
                 } as CSSProperties
               }
             >
-              {hour === 24 ? "" : `${String(hour).padStart(2, "0")}:00`}
+              {timeFormat === "12h"
+                ? `${hour % 12 || 12} ${hour < 12 ? "am" : "pm"}`
+                : `${String(hour).padStart(2, "0")}:00`}
             </span>
           ))}
         </div>
@@ -175,7 +228,7 @@ export function WeekView({
                 key={dateKey}
                 role="button"
                 tabIndex={0}
-                aria-label={`Add timed todo on ${format(date, "EEEE d MMMM")}`}
+                aria-label={`Add timed to-do on ${format(date, "EEEE d MMMM")}`}
                 onClick={(event) => {
                   const minutes = minuteFromPointer(event);
                   onSelectDate(dateKey);
@@ -212,81 +265,81 @@ export function WeekView({
                     aria-hidden="true"
                   />
                 ) : null}
-                {timedEntries.map((entry, index) => {
-                  const top =
-                    ((Math.max(
-                      startHour * 60,
-                      Math.min(endHour * 60, entry.startMinutes ?? 0),
-                    ) -
-                      startHour * 60) /
-                      visibleMinutes) *
-                    100;
-                  const collisions = timedEntries
-                    .slice(0, index)
-                    .filter(
-                      (candidate) =>
-                        Math.abs(
-                          (candidate.startMinutes ?? 0) -
-                            (entry.startMinutes ?? 0),
-                        ) < 25,
-                    ).length;
-                  return (
-                    <div
-                      className="oc-week-event-slot"
-                      key={entry.item.id}
-                      style={
-                        {
-                          "--oc-event-top": `${top}%`,
-                          "--oc-collision": collisions,
-                        } as CSSProperties
-                      }
-                    >
+                {groupsByStart(timedEntries).map(
+                  ({ minutes, entries: group }) => {
+                    const entry = group[0];
+                    if (!entry) return null;
+                    const top =
+                      ((minutes - startHour * 60) / visibleMinutes) * 100;
+                    const renderEvent = (item: CalendarEntry) => (
                       <CalendarEvent
-                        entry={entry}
+                        key={item.item.id}
+                        entry={item}
                         variant="week"
                         draggable={dragEnabled}
                         onDragStart={(event) => {
                           event.stopPropagation();
                           event.dataTransfer.setData(
                             "application/x-organato-item",
-                            entry.item.id,
+                            item.item.id,
                           );
                         }}
-                        onOpen={() => onOpenEntry(entry)}
+                        onOpen={() => onOpenEntry(item)}
                       />
-                    </div>
-                  );
-                })}
+                    );
+                    return (
+                      <div
+                        className="oc-week-event-slot"
+                        key={entry.item.id}
+                        style={{ "--oc-event-top": `${top}%` } as CSSProperties}
+                      >
+                        {group.length === 1 ? (
+                          renderEvent(entry)
+                        ) : (
+                          <details
+                            className="oc-week-group"
+                            onClick={(event) => event.stopPropagation()}
+                            onKeyDown={(event) => {
+                              if (
+                                event.key !== "Escape" ||
+                                !event.currentTarget.open
+                              )
+                                return;
+                              event.stopPropagation();
+                              event.currentTarget.open = false;
+                              event.currentTarget
+                                .querySelector("summary")
+                                ?.focus();
+                            }}
+                          >
+                            <summary>
+                              <span>{entry.timeLabel}</span>
+                              <strong>{group.length} items</strong>
+                            </summary>
+                            <div className="oc-week-group-panel">
+                              {group.map(renderEvent)}
+                            </div>
+                          </details>
+                        )}
+                      </div>
+                    );
+                  },
+                )}
               </div>
             );
           })}
         </div>
       </div>
-      <div className="oc-week-mobile-agenda">
-        <h2>
-          {format(new Date(`${selectedDateKey}T12:00:00`), "EEEE d MMMM")}
-        </h2>
-        {selectedEntries.length ? (
-          selectedEntries.map((entry) => (
-            <CalendarEvent
-              key={entry.item.id}
-              entry={entry}
-              variant="agenda"
-              onOpen={() => onOpenEntry(entry)}
-            />
-          ))
-        ) : (
-          <div className="oc-inline-empty">
-            <p>Nothing due this day.</p>
-            <button
-              type="button"
-              onClick={() => onCreate(selectedDateKey, null)}
-            >
-              Add a todo
-            </button>
-          </div>
-        )}
-      </div>
+      <SelectedCalendarDay
+        dateKey={selectedDateKey}
+        entries={selectedEntries}
+        filtersActive={filtersActive}
+        rangeHasEntries={visibleEntries.length > 0}
+        rangeName="this week"
+        onCreate={() => onCreate(selectedDateKey, null)}
+        onOpenEntry={onOpenEntry}
+        onClearFilters={onClearFilters}
+      />
       {!visibleEntries.length ? (
         <div className="oc-week-empty" role="status">
           <p>
@@ -302,7 +355,7 @@ export function WeekView({
                 : () => onCreate(selectedDateKey, null)
             }
           >
-            {filtersActive ? "Clear filters" : "Add a todo"}
+            {filtersActive ? "Clear filters" : "Add a to-do"}
           </button>
         </div>
       ) : null}

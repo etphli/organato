@@ -32,7 +32,9 @@ import { AiSettingsSection } from "../components/settings/AiSettingsSection";
 import { EmailDeliverySection } from "../components/settings/EmailDeliverySection";
 import {
   SettingsNavigation,
+  searchableSettings,
   settingsCategories,
+  type SettingsCategoryId,
 } from "../components/settings/SettingsNavigation";
 import {
   beginGoogleConnection,
@@ -42,7 +44,9 @@ import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 
 const archivePageSize = 50;
 
-const genericOptions: Record<string, Array<[string, string]>> = {
+const genericOptions: Partial<
+  Record<SettingsCategoryId, Array<[string, string]>>
+> = {
   home: [
     ["Show mini calendar", "Use the compact month on desktop."],
     ["Show quick todo", "Keep fast creation on Home."],
@@ -52,7 +56,10 @@ const genericOptions: Record<string, Array<[string, string]>> = {
     ["Sticky Name column", "Keep identity visible on wide tables."],
     ["Inline editing", "Save cell changes immediately."],
     ["Show source icons", "Canvas and override signals."],
-    ["Show Submitted in active tables", "Do not archive automatically."],
+    [
+      "Show submitted assignments in the active list",
+      "Keep submitted work visible until you archive it.",
+    ],
     ["Ask before bulk archive", "Archive remains reversible."],
   ],
   todo: [
@@ -86,6 +93,19 @@ const genericOptions: Record<string, Array<[string, string]>> = {
     ],
   ],
 };
+
+function settingId(label: string) {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+const genericSearchEntries = Object.fromEntries(
+  (Object.keys(genericOptions) as SettingsCategoryId[]).flatMap((category) =>
+    (genericOptions[category] ?? []).map(([label, description]) => [
+      settingId(label),
+      { category, label, aliases: description },
+    ]),
+  ),
+);
 
 function download(filename: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -135,7 +155,7 @@ function itemCsv(rows: OrganatoItem[], subjectNames: Map<string, string>) {
   ].join("\r\n");
 }
 
-function ToggleRows({ category }: { category: string }) {
+function ToggleRows({ category }: { category: SettingsCategoryId }) {
   const { settings } = useOrganatoData();
   const { dispatch } = useOrganatoActions();
   const settingFields: Record<string, keyof typeof settings> = {
@@ -145,7 +165,7 @@ function ToggleRows({ category }: { category: string }) {
     "Sticky Name column": "stickyNameColumn",
     "Inline editing": "inlineEditing",
     "Show source icons": "showSourceIcons",
-    "Show Submitted in active tables": "showSubmittedActive",
+    "Show submitted assignments in the active list": "showSubmittedActive",
     "Ask before bulk archive": "confirmBulkArchive",
     "Natural shorthand parsing": "naturalTodoParsing",
     "Calendar inclusion by default": "todoCalendarDefault",
@@ -166,7 +186,12 @@ function ToggleRows({ category }: { category: string }) {
   return (
     <div className="setting-list">
       {(genericOptions[category] ?? []).map(([label, description]) => (
-        <label className="setting-row" key={label}>
+        <label
+          className="setting-row"
+          key={label}
+          id={`setting-${settingId(label)}`}
+          tabIndex={-1}
+        >
           <span>
             <strong>{label}</strong>
             <small>{description}</small>
@@ -370,7 +395,12 @@ function ConfirmAction({
 }
 
 export default function SettingsPage() {
-  const { pathname } = useLocation();
+  const { key, pathname, state } = useLocation();
+  const settingsTarget: unknown = state?.settingsTarget;
+  useEffect(() => {
+    if (typeof settingsTarget !== "string") return;
+    document.getElementById(`setting-${settingsTarget}`)?.focus();
+  }, [key, settingsTarget]);
   const active =
     settingsCategories.find(([id]) => pathname.endsWith(`/${id}`))?.[0] ??
     "account";
@@ -980,8 +1010,15 @@ export default function SettingsPage() {
     <div className="page settings-page">
       <PageHeader title="Settings" showSync={false} />
       <div className="settings-layout">
-        <SettingsNavigation active={active} />
-        <section className="settings-content">
+        <SettingsNavigation
+          active={active}
+          additionalSettings={genericSearchEntries}
+        />
+        <section
+          className="settings-content"
+          id="setting-section"
+          tabIndex={-1}
+        >
           {active !== "canvas" ? (
             <h2>{settingsCategories.find(([id]) => id === active)?.[1]}</h2>
           ) : null}
@@ -990,10 +1027,10 @@ export default function SettingsPage() {
           {active === "appearance" ? (
             <div className="settings-block">
               <h3>Interface</h3>
-              <label className="field-row">
+              <label className="field-row" id="setting-theme" tabIndex={-1}>
                 <span>
-                  Theme
-                  <small>Surfaces change; semantic meaning does not.</small>
+                  {searchableSettings.theme.label}
+                  <small>Use your device appearance or choose a theme.</small>
                 </span>
                 <OrganatoSelect
                   ariaLabel="Theme"
@@ -1034,9 +1071,14 @@ export default function SettingsPage() {
                   }
                 />
               </label>
-              <label className="field-row">
+              <label
+                className="field-row"
+                id="setting-font-scale"
+                tabIndex={-1}
+              >
                 <span>
-                  Font size <small>90–120%</small>
+                  {searchableSettings["font-scale"].label}{" "}
+                  <small>90–120%</small>
                 </span>
                 <input
                   type="range"
@@ -1058,7 +1100,9 @@ export default function SettingsPage() {
           {genericOptions[active] ? <ToggleRows category={active} /> : null}
           {active === "work" ? (
             <div className="settings-block">
-              <h3>Checklist templates</h3>
+              <h3 id="setting-checklist" tabIndex={-1}>
+                {searchableSettings.checklist.label}
+              </h3>
               <p>
                 One step per line. From an item, “Add template checklist” copies
                 the matching list into subtasks. Legacy templates are kept for
@@ -1069,7 +1113,7 @@ export default function SettingsPage() {
                   ["assignment", "Assignment"],
                   ["checkpoint", "Legacy checkpoint template"],
                   ["both", "Legacy combined template"],
-                  ["todo", "Todo"],
+                  ["todo", "To-do"],
                 ] as const
               ).map(([key, label]) => (
                 <label className="field-row" key={key}>
@@ -1101,8 +1145,12 @@ export default function SettingsPage() {
             <>
               <div className="settings-block">
                 <h3>Internal calendar</h3>
-                <label className="field-row">
-                  <span>Default view</span>
+                <label
+                  className="field-row"
+                  id="setting-calendar-view"
+                  tabIndex={-1}
+                >
+                  <span>{searchableSettings["calendar-view"].label}</span>
                   <OrganatoSelect
                     ariaLabel="Default calendar view"
                     options={[
@@ -1122,11 +1170,15 @@ export default function SettingsPage() {
                     }
                   />
                 </label>
-                <label className="setting-row">
+                <label
+                  className="setting-row"
+                  id="setting-calendar-drag"
+                  tabIndex={-1}
+                >
                   <span>
-                    <strong>Drag to reschedule</strong>
+                    <strong>{searchableSettings["calendar-drag"].label}</strong>
                     <small>
-                      Canvas items receive a durable due-date override.
+                      Organato keeps your new due date after Canvas syncs.
                     </small>
                   </span>
                   <input
@@ -1329,7 +1381,6 @@ export default function SettingsPage() {
           ) : null}
           {active === "subjects" ? (
             <div className="settings-block">
-              <h3>Subjects</h3>
               {subjects.map((subject) => (
                 <div className="subject-setting" key={subject.id}>
                   <SubjectDot subjectId={subject.id} />
@@ -1504,7 +1555,7 @@ export default function SettingsPage() {
                     options={[
                       { value: "all", label: "All types" },
                       { value: "work", label: "School work" },
-                      { value: "todo", label: "Todos" },
+                      { value: "todo", label: "To-dos" },
                     ]}
                     value={archiveKind}
                     onChange={(value) =>
@@ -1636,7 +1687,7 @@ export default function SettingsPage() {
                         <strong>{item.displayName}</strong>
                         <small>
                           {item.archiveReason ?? "Archived"} ·{" "}
-                          {item.kind === "todo" ? "Todo" : itemTypeLabel(item)}
+                          {item.kind === "todo" ? "To-do" : itemTypeLabel(item)}
                         </small>
                       </button>
                       <button
@@ -1694,7 +1745,7 @@ export default function SettingsPage() {
                     <div>
                       <span>
                         {archivePreview.kind === "todo"
-                          ? "Todo"
+                          ? "To-do"
                           : itemTypeLabel(archivePreview)}
                       </span>
                       <button

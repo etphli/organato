@@ -11,7 +11,7 @@ import type {
 import {
   OrganatoDatePicker,
   OrganatoSelect,
-  quarterHourOptions,
+  dueTimeOptions,
 } from "../components/OrganatoControls";
 import { useDialogFocus } from "../components/useDialogFocus";
 import { AiQuickAdd } from "../components/ai/AiQuickAdd";
@@ -202,7 +202,7 @@ function CreateWorkFormComponent({
                 <OrganatoSelect
                   ariaLabel="Due time"
                   disabled={!dueDate}
-                  options={quarterHourOptions}
+                  options={dueTimeOptions(dueTime, settings.timeFormat)}
                   value={dueTime}
                   onChange={setDueTime}
                 />
@@ -437,7 +437,7 @@ function CreateTodoFormComponent({
       >
         <header>
           <div>
-            <span>New todo</span>
+            <span>New to-do</span>
             <h2 id="create-todo-title">Add the details</h2>
           </div>
           <button
@@ -502,7 +502,7 @@ function CreateTodoFormComponent({
               <OrganatoSelect
                 ariaLabel="Due time"
                 disabled={!dueDate}
-                options={quarterHourOptions}
+                options={dueTimeOptions(dueTime, settings.timeFormat)}
                 value={dueTime}
                 onChange={setDueTime}
               />
@@ -588,7 +588,7 @@ function CreateTodoFormComponent({
               Cancel
             </button>
             <button type="submit" className="create-work-submit">
-              Create todo
+              Create to-do
             </button>
           </footer>
         </form>

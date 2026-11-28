@@ -1,19 +1,13 @@
-import {
-  useMemo,
-  useRef,
-  useState,
-  type DragEvent,
-  type KeyboardEvent,
-} from "react";
+import { useMemo, useRef, type DragEvent, type KeyboardEvent } from "react";
 import { format } from "date-fns";
 import { CalendarEvent } from "./CalendarEvent";
+import { SelectedCalendarDay } from "./SelectedCalendarDay";
 import {
   dateFromKey,
   dateKeyFromDate,
   weekdayLabels,
   type CalendarEntry,
 } from "./model";
-import { useDialogFocus } from "../../components/useDialogFocus";
 
 export function MonthView({
   anchorKey,
@@ -44,15 +38,7 @@ export function MonthView({
   onMoveEntry(entry: CalendarEntry, dateKey: string): void;
   onClearFilters(): void;
 }) {
-  const [overflowDateKey, setOverflowDateKey] = useState<string | null>(null);
-  const overflowDialogRef = useRef<HTMLDivElement>(null);
-  const overflowCloseRef = useRef<HTMLButtonElement>(null);
-  useDialogFocus(
-    overflowDateKey !== null,
-    overflowDialogRef,
-    overflowCloseRef,
-    overflowDateKey ?? "closed",
-  );
+  const selectedDayRef = useRef<HTMLElement>(null);
   const monthKey = anchorKey.slice(0, 7);
   const visibleDateKeys = new Set(dates.map(dateKeyFromDate));
   const visibleEntryCount = Array.from(entries).reduce(
@@ -88,11 +74,15 @@ export function MonthView({
     const target = new Date(dateFromKey(dateKey));
     target.setDate(target.getDate() + offset);
     const targetKey = dateKeyFromDate(target);
-    document
-      .querySelector<HTMLButtonElement>(`[data-oc-date="${targetKey}"]`)
-      ?.focus();
+    const targetButton = event.currentTarget
+      .closest(".oc-month__grid")
+      ?.querySelector<HTMLButtonElement>(`[data-oc-date="${targetKey}"]`);
+    if (targetButton) {
+      onSelectDate(targetKey);
+      targetButton.focus();
+    }
   };
-  const closeOverflow = () => setOverflowDateKey(null);
+
   const weeks: Date[][] = [];
   for (let index = 0; index < dates.length; index += 7) {
     weeks.push(dates.slice(index, index + 7));
@@ -121,7 +111,10 @@ export function MonthView({
               const outside = !dateKey.startsWith(monthKey);
               const isToday = dateKey === todayDateKey;
               const isSelected = dateKey === selectedDateKey;
-              const hiddenCount = Math.max(0, dayEntries.length - 3);
+              const hiddenCount = Math.max(0, dayEntries.length - 2);
+              const hasAssignments = dayEntries.some(
+                (entry) => entry.type === "assignment",
+              );
               return (
                 <div
                   className={`oc-month-day${outside ? " is-outside" : ""}${
@@ -153,17 +146,7 @@ export function MonthView({
                     tabIndex={isSelected ? 0 : -1}
                     aria-current={isToday ? "date" : undefined}
                     aria-label={`${format(date, "EEEE d MMMM yyyy")}${dayEntries.length ? `, ${dayEntries.length} scheduled` : ", nothing scheduled"}`}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Escape" &&
-                        overflowDateKey === dateKey
-                      ) {
-                        event.stopPropagation();
-                        closeOverflow();
-                        return;
-                      }
-                      focusDate(event, dateKey);
-                    }}
+                    onKeyDown={(event) => focusDate(event, dateKey)}
                     onClick={(event) => {
                       event.stopPropagation();
                       onSelectDate(dateKey);
@@ -171,24 +154,13 @@ export function MonthView({
                   >
                     {date.getDate()}
                   </button>
-                  <button
-                    type="button"
-                    className="oc-day-add"
-                    aria-label={`Add todo on ${format(date, "d MMMM")}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelectDate(dateKey);
-                      onCreate(dateKey);
-                    }}
-                  >
-                    +
-                  </button>
                   <div className="oc-day-events">
-                    {dayEntries.slice(0, 3).map((entry) => (
+                    {dayEntries.slice(0, 2).map((entry) => (
                       <CalendarEvent
                         key={entry.item.id}
                         entry={entry}
                         variant="month"
+                        tabIndex={-1}
                         draggable={dragEnabled}
                         onDragStart={(event) => {
                           event.stopPropagation();
@@ -205,64 +177,24 @@ export function MonthView({
                       <button
                         type="button"
                         className="oc-more-events"
+                        tabIndex={-1}
                         onClick={(event) => {
                           event.stopPropagation();
-                          setOverflowDateKey(dateKey);
+                          onSelectDate(dateKey);
+                          selectedDayRef.current?.focus();
                         }}
                       >
                         +{hiddenCount} more
                       </button>
                     ) : null}
                   </div>
-                  {overflowDateKey === dateKey ? (
-                    <div
-                      ref={overflowDialogRef}
-                      className="oc-day-popover"
-                      role="dialog"
-                      aria-label={`Items on ${format(date, "d MMMM")}`}
-                      onClick={(event) => event.stopPropagation()}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          event.stopPropagation();
-                          closeOverflow();
-                        }
-                      }}
+                  {dayEntries.length ? (
+                    <span
+                      className={`oc-mobile-day-count${hasAssignments ? " has-assignment" : ""}`}
+                      aria-hidden="true"
                     >
-                      <header>
-                        <strong>{format(date, "EEEE d MMMM")}</strong>
-                        <button
-                          ref={overflowCloseRef}
-                          type="button"
-                          onClick={() => closeOverflow()}
-                          aria-label={`Close items on ${format(date, "d MMMM")}`}
-                        >
-                          ×
-                        </button>
-                      </header>
-                      <div>
-                        {dayEntries.map((entry) => (
-                          <CalendarEvent
-                            key={entry.item.id}
-                            entry={entry}
-                            variant="overflow"
-                            onOpen={() => {
-                              setOverflowDateKey(null);
-                              onOpenEntry(entry);
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        className="oc-day-popover__add"
-                        onClick={() => {
-                          setOverflowDateKey(null);
-                          onCreate(dateKey);
-                        }}
-                      >
-                        + Add todo
-                      </button>
-                    </div>
+                      {dayEntries.length}
+                    </span>
                   ) : null}
                 </div>
               );
@@ -270,46 +202,17 @@ export function MonthView({
           </div>
         ))}
       </div>
-      <div className="oc-month-mobile-agenda">
-        <header>
-          <strong>{format(dateFromKey(selectedDateKey), "EEEE d MMMM")}</strong>
-          <button type="button" onClick={() => onCreate(selectedDateKey)}>
-            + Add todo
-          </button>
-        </header>
-        {selectedEntries.length ? (
-          selectedEntries.map((entry) => (
-            <CalendarEvent
-              key={entry.item.id}
-              entry={entry}
-              variant="agenda"
-              onOpen={() => onOpenEntry(entry)}
-            />
-          ))
-        ) : (
-          <p>Nothing due this day.</p>
-        )}
-      </div>
-      {!visibleEntryCount ? (
-        <div className="oc-range-empty" role="status">
-          <p>
-            {filtersActive
-              ? "No items match these filters."
-              : `Nothing scheduled for ${format(
-                  dateFromKey(anchorKey),
-                  "MMMM",
-                )}.`}
-          </p>
-          <button
-            type="button"
-            onClick={
-              filtersActive ? onClearFilters : () => onCreate(selectedDateKey)
-            }
-          >
-            {filtersActive ? "Clear filters" : "Add a todo"}
-          </button>
-        </div>
-      ) : null}
+      <SelectedCalendarDay
+        ref={selectedDayRef}
+        dateKey={selectedDateKey}
+        entries={selectedEntries}
+        filtersActive={filtersActive}
+        rangeHasEntries={visibleEntryCount > 0}
+        rangeName={`in ${format(dateFromKey(anchorKey), "MMMM")}`}
+        onCreate={() => onCreate(selectedDateKey)}
+        onOpenEntry={onOpenEntry}
+        onClearFilters={onClearFilters}
+      />
     </section>
   );
 }

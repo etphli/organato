@@ -24,6 +24,10 @@ describe("Assignments completion visibility", () => {
     expect(
       screen.queryByText("Design folio submission"),
     ).not.toBeInTheDocument();
+    const options = screen
+      .getByLabelText("Assignment options")
+      .closest("details");
+    if (options) options.open = true;
     const showCompleted = screen.getByRole("button", {
       name: "Show completed",
     });

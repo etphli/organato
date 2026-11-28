@@ -44,7 +44,7 @@ describe("Inspector planning sections", () => {
         </OrganatoProvider>
       </MemoryRouter>,
     );
-    const notes = await screen.findByPlaceholderText("Add notes in Markdown…");
+    const notes = await screen.findByRole("textbox", { name: "Notes" });
     act(() => notes.focus());
     act(() => update?.("Latest server notes"));
     expect(notes).toHaveValue("Latest server notes");
@@ -89,7 +89,9 @@ describe("Inspector planning sections", () => {
     expect(name).toHaveValue("My unsaved name");
     expect(name).toHaveFocus();
     act(() => selectNext?.());
-    expect(name).toHaveValue(next.displayName);
+    expect(screen.getByRole("textbox", { name: "Item name" })).toHaveValue(
+      next.displayName,
+    );
   });
 
   it("shows checklist, dependencies, and effort controls", async () => {
@@ -191,6 +193,8 @@ describe("Inspector planning sections", () => {
     expect(
       screen.getByRole("menuitem", { name: "Delete forever…" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Manage archive in Settings")).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Manage archive" }),
+    ).toHaveAttribute("href", "/settings/data");
   });
 });

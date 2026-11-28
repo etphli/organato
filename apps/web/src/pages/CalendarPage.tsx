@@ -56,7 +56,7 @@ export default function CalendarPage() {
   const { items, subjects, subjectsById, settings, integrations } =
     useOrganatoData();
   const { dispatch } = useOrganatoActions();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedDateKey = requestedCalendarDate(searchParams);
   const [preferences, setPreferences] = useCalendarPreferences(
     settings.calendarDefaultView,
@@ -113,15 +113,27 @@ export default function CalendarPage() {
 
   const changeView = useCallback(
     (view: CalendarView) => {
-      setPreferences((current) => ({ ...current, view }));
+      setPreferences((current) => ({
+        ...current,
+        view,
+        anchorKey: current.selectedDateKey,
+      }));
     },
     [setPreferences],
   );
   const selectDate = useCallback(
     (selectedDateKey: string) => {
       setPreferences((current) => ({ ...current, selectedDateKey }));
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.set("date", selectedDateKey);
+          return next;
+        },
+        { replace: true },
+      );
     },
-    [setPreferences],
+    [setPreferences, setSearchParams],
   );
   const openCreate = useCallback((dateKey: string, minutes: number | null) => {
     setQuickCreate({ dateKey, minutes });
@@ -148,22 +160,11 @@ export default function CalendarPage() {
       filters: defaultCalendarFilters,
     }));
   }, [setPreferences]);
-  const movePeriod = useCallback(
-    (amount: number) => {
-      setPreferences((current) => ({
-        ...current,
-        anchorKey: moveAnchor(current.anchorKey, current.view, amount),
-      }));
-    },
-    [setPreferences],
-  );
-  const returnToToday = useCallback(() => {
-    setPreferences((current) => ({
-      ...current,
-      anchorKey: todayDateKey,
-      selectedDateKey: todayDateKey,
-    }));
-  }, [setPreferences, todayDateKey]);
+  const movePeriod = (amount: number) => {
+    const dateKey = moveAnchor(preferences.anchorKey, preferences.view, amount);
+    selectDate(dateKey);
+  };
+  const returnToToday = () => selectDate(todayDateKey);
 
   return (
     <div className="page calendar-page oc-calendar-page">
@@ -223,6 +224,7 @@ export default function CalendarPage() {
             selectedDateKey={preferences.selectedDateKey}
             todayDateKey={todayDateKey}
             timezone={settings.timezone}
+            timeFormat={settings.timeFormat}
             dragEnabled={settings.dragCalendarReschedule}
             filtersActive={filterCount > 0}
             onSelectDate={selectDate}
@@ -247,18 +249,13 @@ export default function CalendarPage() {
         ) : null}
       </section>
       {preferences.view === "month" ? (
-        <CalendarLegend
-          subjects={visibleSubjects}
-          filters={preferences.filters}
-          onChange={(filters) =>
-            setPreferences((current) => ({ ...current, filters }))
-          }
-        />
+        <CalendarLegend subjects={visibleSubjects} />
       ) : null}
       {quickCreate ? (
         <CalendarQuickCreate
           dateKey={quickCreate.dateKey}
           initialMinutes={quickCreate.minutes}
+          timeFormat={settings.timeFormat}
           onCancel={() => setQuickCreate(null)}
           onSave={({ name, dateKey, time }) => {
             dispatch(

@@ -22,7 +22,7 @@ const navigation = [
   { to: "/", label: "Home", icon: Home },
   { to: "/assignments", label: "Assignments", icon: ClipboardList },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/todo", label: "Todo", icon: CheckSquare2 },
+  { to: "/todo", label: "To-do", icon: CheckSquare2 },
 ];
 type ShellSyncTone = "neutral" | "healthy" | "busy" | "attention";
 
@@ -102,18 +102,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <NavLink
-        to="/settings"
-        onMouseEnter={() => prefetchRoute("/settings")}
-        onFocus={() => prefetchRoute("/settings")}
-        onTouchStart={() => prefetchRoute("/settings")}
-        className="mobile-account-link"
-        aria-label={`Open Settings for ${displayName}`}
-      >
-        <span className="avatar" aria-hidden="true">
-          {initials}
-        </span>
-      </NavLink>
       <aside className="sidebar" aria-label="Sidebar navigation">
         <NavLink
           to="/"
@@ -183,7 +171,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="avatar" aria-hidden="true">
               {initials}
             </span>
-            <span>{displayName}</span>
+            <span className="account-link__label">
+              <strong>Settings</strong>
+              <small>{displayName}</small>
+            </span>
             <Settings size={17} strokeWidth={1.7} aria-hidden="true" />
           </NavLink>
         </div>
@@ -210,6 +201,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>{label}</span>
           </NavLink>
         ))}
+        <NavLink
+          to="/settings"
+          aria-label={`Open Settings for ${displayName}`}
+          onClick={closeInspector}
+          onMouseEnter={() => prefetchRoute("/settings")}
+          onFocus={() => prefetchRoute("/settings")}
+          onTouchStart={() => prefetchRoute("/settings")}
+        >
+          <Settings size={21} strokeWidth={1.7} aria-hidden="true" />
+          <span>Settings</span>
+        </NavLink>
       </nav>
     </div>
   );

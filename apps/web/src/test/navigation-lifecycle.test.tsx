@@ -23,7 +23,7 @@ describe("primary navigation lifecycle", () => {
     const destinations = [
       { name: "Assignments", heading: "Assignments" },
       { name: "Calendar", heading: "Calendar" },
-      { name: "Todo", heading: "Todo" },
+      { name: "To-do", heading: "To-do" },
       { name: "Home", heading: "Home" },
     ];
 

@@ -1,6 +1,6 @@
-import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Search, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 export const settingsCategories = [
   ["account", "Account & access"],
@@ -8,7 +8,7 @@ export const settingsCategories = [
   ["appearance", "Appearance"],
   ["home", "Home"],
   ["work", "Assignments"],
-  ["todo", "Todo"],
+  ["todo", "To-do"],
   ["calendar", "Calendar"],
   ["canvas", "Canvas / Reshet"],
   ["email", "Email & reminders"],
@@ -54,20 +54,20 @@ const searchTerms: Record<SettingsCategoryId, string> = {
   account:
     "profile display name timezone sydney google account allowed identity owner sign in active sessions browser revoke",
   appearance:
-    "theme obsidian dark black light system density compact comfortable font size sidebar corners animation colour",
+    "theme obsidian dark mode black light system density compact comfortable font size sidebar corners animation colour",
   home: "mini calendar quick todo upcoming workload panels",
   work: "assignment checkpoint both table columns inline editing source icons submitted bulk archive sort view",
   todo: "task quick add natural shorthand recurrence repeat reminder calendar attachment",
   calendar:
-    "month week agenda first day drag reschedule all day google calendar event",
+    "month week agenda default view first day drag to reschedule all day google calendar event",
   canvas:
     "canvas reshet Emanuel School session cookie course upcoming assignment import sync read only connect",
   email:
-    "gmail email digest reminder 6 am Sydney recipient test message short notice",
+    "gmail email digest reminders notifications notification 6 am Sydney recipient test message short notice",
   ai: "ai artificial intelligence openrouter api key model planning suggestions",
   subjects: "course subject name rename short label colour color active hidden",
   search:
-    "search notes fuzzy recent command palette keyboard shortcut key bindings",
+    "search notes fuzzy recent command palette keyboard shortcuts key bindings",
   accessibility:
     "reduced motion contrast underline links icon text screen reader focus font",
   data: "archive restore export csv json backup import retention delete reset statistics",
@@ -78,64 +78,180 @@ const searchTerms: Record<SettingsCategoryId, string> = {
   about: "version build schema license privacy free policy update PWA source",
 };
 
+type SearchableSetting = {
+  category: SettingsCategoryId;
+  label: string;
+  aliases?: string;
+};
+
+export const searchableSettings = {
+  theme: {
+    category: "appearance",
+    label: "Theme",
+    aliases: "dark mode Obsidian light appearance",
+  },
+  "font-scale": {
+    category: "appearance",
+    label: "Font size",
+    aliases: "larger text",
+  },
+  checklist: { category: "work", label: "Checklist templates" },
+  "calendar-view": { category: "calendar", label: "Default view" },
+  "calendar-drag": { category: "calendar", label: "Drag to reschedule" },
+} as const satisfies Record<string, SearchableSetting>;
+
 function normalize(value: string) {
   return value.trim().toLocaleLowerCase();
 }
 
-export function SettingsNavigation({ active }: { active: SettingsCategoryId }) {
+export function SettingsNavigation({
+  active,
+  additionalSettings,
+}: {
+  active: SettingsCategoryId;
+  additionalSettings: Record<string, SearchableSetting>;
+}) {
   const [query, setQuery] = useState("");
-  const visible = useMemo(() => {
-    const normalized = normalize(query);
-    if (!normalized) return new Set(settingsCategories.map(([id]) => id));
-    return new Set(
-      settingsCategories
-        .filter(
-          ([id, label]) =>
-            normalize(label).includes(normalized) ||
-            searchTerms[id].includes(normalized),
-        )
-        .map(([id]) => id),
-    );
-  }, [query]);
-  const resultCount = visible.size;
+  const searchInput = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const normalizedQuery = normalize(query);
+  const words = normalizedQuery.split(/\s+/);
+  const indexedSettings: Record<string, SearchableSetting> = {
+    ...searchableSettings,
+    ...additionalSettings,
+  };
+  const visibleGroups = groups
+    .map(({ label, categories }) => ({
+      label,
+      categories: categories.flatMap((id) => {
+        const category = settingsCategories.find(
+          ([categoryId]) => categoryId === id,
+        );
+        if (!category) return [];
+        const name = category[1];
+        const matches = Object.entries(indexedSettings).find(([, setting]) => {
+          if (setting.category !== id) return false;
+          const searchable = normalize(
+            `${setting.label} ${setting.aliases ?? ""}`,
+          );
+          return (
+            words.some((word) => searchable.includes(word)) &&
+            words.every((word) =>
+              `${normalize(name)} ${searchable}`.includes(word),
+            )
+          );
+        });
+        if (
+          normalizedQuery &&
+          !matches &&
+          !words.every((word) =>
+            `${normalize(name)} ${searchTerms[id]}`.includes(word),
+          )
+        ) {
+          return [];
+        }
+        return [{ id, name, match: normalizedQuery ? matches : undefined }];
+      }),
+    }))
+    .filter(({ categories }) => categories.length > 0);
+  const results = visibleGroups.flatMap(({ categories }) => categories);
+  const sortedResults = results.toSorted(
+    (first, second) =>
+      Number(normalize(second.name) === normalizedQuery) -
+        Number(normalize(first.name) === normalizedQuery) ||
+      Number(Boolean(second.match)) - Number(Boolean(first.match)),
+  );
+  const resultCount = results.length;
 
   return (
-    <aside className="settings-nav" aria-label="Settings navigation">
-      <label>
+    <aside
+      className={`settings-nav${normalize(query) ? " settings-nav--searching" : ""}`}
+      aria-label="Settings navigation"
+    >
+      <div className="settings-search">
         <Search size={15} aria-hidden="true" />
         <input
+          ref={searchInput}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search settings"
           aria-label="Search settings"
         />
-      </label>
-      {groups.map((group) => {
-        const visibleIds = group.categories.filter((id) => visible.has(id));
-        if (!visibleIds.length) return null;
-        return (
-          <div className="settings-nav-group" key={group.label}>
-            <strong>{group.label}</strong>
-            {visibleIds.map((id) => {
-              const category = settingsCategories.find(
-                ([categoryId]) => categoryId === id,
-              );
-              if (!category) return null;
-              return (
-                <Link
-                  key={id}
-                  to={`/settings/${id}`}
-                  className={active === id ? "active" : ""}
-                >
-                  {category[1]}
-                </Link>
-              );
-            })}
+        {query ? (
+          <button
+            type="button"
+            aria-label="Clear settings search"
+            onClick={() => {
+              setQuery("");
+              searchInput.current?.focus();
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      <select
+        className="settings-section-picker"
+        aria-label="Settings section"
+        value={results.some(({ id }) => id === active) ? active : ""}
+        disabled={!resultCount}
+        onChange={(event) => {
+          void navigate(`/settings/${event.target.value}`);
+          setQuery("");
+        }}
+      >
+        <option value="" disabled>
+          Choose a section
+        </option>
+        {visibleGroups.map(({ label, categories }) => (
+          <optgroup key={label} label={label}>
+            {categories.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      {normalizedQuery && resultCount ? (
+        <p className="settings-results" aria-live="polite">
+          {resultCount}{" "}
+          {resultCount === 1 ? "matching section" : "matching sections"}
+        </p>
+      ) : null}
+      {normalizedQuery ? (
+        <div className="settings-search-results">
+          {sortedResults.map(({ id, name, match }) => (
+            <Link
+              key={id}
+              to={`/settings/${id}`}
+              state={{ settingsTarget: match?.[0] ?? "section" }}
+              onClick={() => setQuery("")}
+            >
+              <span>{name}</span>
+              {match ? <small>{match[1].label}</small> : null}
+            </Link>
+          ))}
+        </div>
+      ) : (
+        visibleGroups.map(({ label, categories }) => (
+          <div className="settings-nav-group" key={label}>
+            <strong>{label}</strong>
+            {categories.map(({ id, name }) => (
+              <Link
+                key={id}
+                to={`/settings/${id}`}
+                aria-current={active === id ? "page" : undefined}
+                className={active === id ? "active" : ""}
+              >
+                {name}
+              </Link>
+            ))}
           </div>
-        );
-      })}
+        ))
+      )}
       {!resultCount ? (
-        <p className="settings-nav-empty">No matching setting.</p>
+        <p className="settings-nav-empty">No matching sections.</p>
       ) : null}
     </aside>
   );
