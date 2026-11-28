@@ -300,7 +300,7 @@ export function WeekView({
                 key={label}
                 type="button"
                 disabled={!count}
-                aria-label={`${label}, ${count} ${count === 1 ? "deadline" : "deadlines"}`}
+                aria-label={`${label}, ${count} scheduled ${count === 1 ? "item" : "items"}`}
                 onClick={() => {
                   const timeline = scrollRef.current;
                   if (!timeline) return;
@@ -452,7 +452,7 @@ export function WeekView({
                                     {overdueCount} overdue
                                   </span>
                                 ) : (
-                                  `${group.length} due`
+                                  `${group.length} items`
                                 )}
                               </strong>
                               <span>{firstTime}</span>

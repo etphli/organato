@@ -382,7 +382,7 @@
   }
 
   .oc-week-grid.has-time-bands {
-    --week-band-label-width: 3.5rem;
+    --week-band-label-width: 3.625rem;
   }
 
   .has-time-bands .oc-week__header {
@@ -422,6 +422,7 @@
   .oc-week-time-bands th {
     font-size: 0.75rem;
     font-weight: 550;
+    padding-inline-end: 4px;
     text-align: left;
   }
 

@@ -19,6 +19,7 @@ export function HomeDeadlineList({
   previewSize,
   reviewLink,
   note,
+  missedToday = 0,
   showHeading = true,
 }: {
   deadlines: HomeDeadline[];
@@ -26,6 +27,7 @@ export function HomeDeadlineList({
   previewSize?: number;
   reviewLink?: string;
   note?: string | undefined;
+  missedToday?: number;
   showHeading?: boolean;
 }) {
   const { settings, subjectsById } = useOrganatoData();
@@ -90,19 +92,31 @@ export function HomeDeadlineList({
           <h2 id={headingId} ref={headingRef} tabIndex={-1}>
             {title}
           </h2>
-          {review ? (
-            <Link
-              id={`home-review-${kind}`}
-              to={reviewLink}
-              aria-label={reviewLabel}
-            >
-              See all {deadlines.length}
-            </Link>
-          ) : kind !== "next" ? (
-            <span className={kind === "overdue" ? "danger-text" : undefined}>
-              {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
-            </span>
-          ) : null}
+          <div className="home-deadline-heading-actions">
+            {missedToday > 0 ? (
+              <Link
+                id="home-missed-today"
+                className="home-missed-today"
+                to="/?deadlines=overdue"
+                state={{ returnToMissedToday: true }}
+              >
+                {missedToday} missed today
+              </Link>
+            ) : null}
+            {review ? (
+              <Link
+                id={`home-review-${kind}`}
+                to={reviewLink}
+                aria-label={reviewLabel}
+              >
+                See all {deadlines.length}
+              </Link>
+            ) : kind !== "next" ? (
+              <span className={kind === "overdue" ? "danger-text" : undefined}>
+                {deadlines.length} {deadlines.length === 1 ? "item" : "items"}
+              </span>
+            ) : null}
+          </div>
         </header>
       ) : null}
       {fullList &&
@@ -176,6 +190,7 @@ export function HomeDeadlineList({
                     type="button"
                     className="home-deadline-open"
                     data-dialog-item={item.id}
+                    data-dialog-return-target
                     aria-haspopup="dialog"
                     onClick={() => dispatch({ type: "select", id: item.id })}
                   >
@@ -183,6 +198,11 @@ export function HomeDeadlineList({
                     <span className="home-deadline-copy">
                       <strong>{item.displayName}</strong>
                       <small>
+                        {showExactTime ? (
+                          <span className="home-deadline-mobile-time">
+                            {label}
+                          </span>
+                        ) : null}
                         {dateLabel ? <span>{dateLabel} ·</span> : null}
                         <span>
                           {subject

@@ -531,6 +531,12 @@
   padding-top: 12px;
 }
 
+@media (max-width: 375px) {
+  .work-view-controls > .work-search {
+    flex-basis: 100%;
+  }
+}
+
 @media (min-width: 901px) and (max-width: 1100px) {
   .database-table {
     min-width: 790px;
@@ -700,13 +706,6 @@
 
 @media (max-width: 760px) {
   .work-sort-label {
-    display: none;
-  }
-}
-
-@media (max-width: 375px) {
-  .work-filter-label,
-  .work-sort-trigger-label {
     display: none;
   }
 }

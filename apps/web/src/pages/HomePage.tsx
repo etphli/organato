@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import {
   createItemComparator,
@@ -74,7 +74,7 @@ function WorkloadOverview({ today }: { today: Date }) {
       <header>
         <div>
           <h2>Upcoming workload</h2>
-          <p>Time estimates use defaults where no estimate is set.</p>
+          <p>Estimated effort by due date. Uses defaults where needed.</p>
         </div>
         <Link to="/calendar">Open calendar</Link>
       </header>
@@ -360,6 +360,7 @@ export default function HomePage() {
   );
   const today = usePlannerClock();
   const [searchParams] = useSearchParams();
+  const { state } = useLocation();
   useEffect(() => {
     if (!createdTodoId || searchParams.get("new") === "1") return;
     dispatch({ type: "select", id: createdTodoId });
@@ -367,20 +368,22 @@ export default function HomePage() {
   }, [createdTodoId, dispatch, searchParams]);
   const queue = searchParams.get("deadlines");
   const isQueue = queue === "today" || queue === "overdue";
-  const lastQueue = useRef<string | null>(null);
+  const queueOpener = useRef<string | null>(null);
+  const fromMissedToday = state?.returnToMissedToday === true;
   const homeHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (isQueue) {
       homeHeading.current?.focus({ preventScroll: true });
       homeHeading.current?.scrollIntoView?.({ block: "start" });
-    } else if (lastQueue.current) {
-      const reviewLink = document.getElementById(
-        `home-review-${lastQueue.current}`,
-      );
+      queueOpener.current = fromMissedToday
+        ? "home-missed-today"
+        : `home-review-${queue}`;
+    } else if (queueOpener.current) {
+      const reviewLink = document.getElementById(queueOpener.current);
       (reviewLink ?? homeHeading.current)?.focus();
+      queueOpener.current = null;
     }
-    lastQueue.current = isQueue ? queue : null;
-  }, [isQueue, queue]);
+  }, [fromMissedToday, isQueue, queue]);
   const deadlines = useMemo(
     () =>
       buildHomeDeadlines(items, today, {
@@ -480,6 +483,7 @@ export default function HomePage() {
                     deadlines={[featured]}
                     note={risks.get(featured.item.id)}
                     previewSize={1}
+                    missedToday={deadlines.missedToday}
                   />
                 ) : null}
                 {deadlines.dueToday.length ? (
@@ -488,6 +492,7 @@ export default function HomePage() {
                     deadlines={deadlines.dueToday}
                     previewSize={3}
                     reviewLink="/?deadlines=today"
+                    missedToday={deadlines.missedToday}
                   />
                 ) : null}
                 {deadlines.overdue.length ? (

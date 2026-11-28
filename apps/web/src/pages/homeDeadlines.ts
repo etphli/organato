@@ -103,6 +103,7 @@ export function buildHomeDeadlines(
     : null;
   return {
     overdue: [...missedToday, ...overdue],
+    missedToday: missedToday.length,
     approaching,
     dueToday,
     nextDue,

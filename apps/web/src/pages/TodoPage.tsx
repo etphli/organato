@@ -265,7 +265,7 @@ export default function TodoPage() {
       remindersDefault={settings.todoRemindersDefault}
       settings={settings}
       onCreate={createFromDialog}
-      label={hasTodos ? "New to-do" : "Add a to-do"}
+      label={hasTodos ? "Add to-do" : "Add a to-do"}
     />
   );
   return (

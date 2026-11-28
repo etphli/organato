@@ -1,4 +1,4 @@
-import { History, Search, Settings2 } from "lucide-react";
+import { History, Search, Settings2, X } from "lucide-react";
 import {
   useCallback,
   useDeferredValue,
@@ -279,7 +279,7 @@ export function SearchOverlay() {
         aria-label="Search Organato"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <label className="search-input">
+        <div className="search-input">
           <Search size={19} aria-hidden="true" />
           <input
             ref={inputRef}
@@ -308,9 +308,17 @@ export function SearchOverlay() {
                 }
               }
             }}
-            placeholder="Search assignments, to-dos, subjects, and notes…"
+            placeholder="Search items…"
           />
-        </label>
+          <button
+            type="button"
+            className="search-close"
+            aria-label="Close search"
+            onClick={() => dispatch({ type: "search", open: false })}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
         {!query && settings.recentSearches && recent.length ? (
           <div className="recent-searches" aria-label="Recent searches">
             {recent.map((entry) => (

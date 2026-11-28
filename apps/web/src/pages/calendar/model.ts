@@ -137,9 +137,9 @@ function formatEntryTime(
   return entryTimeFormatter(timezone, timeFormat).format(date);
 }
 
-function completedItemIsVisible(
+export function completedItemIsVisible(
   item: OrganatoItem,
-  settings: WorkspaceSettings,
+  settings: Pick<WorkspaceSettings, "completedVisibility" | "timezone">,
   now: Date,
 ): boolean {
   if (item.workingStatus !== "completed") return true;

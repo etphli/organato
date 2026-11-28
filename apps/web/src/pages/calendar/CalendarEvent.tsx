@@ -8,7 +8,7 @@ import {
   Flag,
   TriangleAlert,
 } from "lucide-react";
-import { itemKindLabel } from "../../lib/itemDisplay";
+import { itemKindLabel, itemStatusLabel } from "../../lib/itemDisplay";
 import type { CalendarEntry } from "./model";
 
 function TypeIcon({ entry }: { entry: CalendarEntry }) {
@@ -57,6 +57,10 @@ export function CalendarEvent({
   const isDeadline = entry.item.kind === "work";
   const typeLabel = itemKindLabel(entry.item);
   const timeLabel = entry.timeLabel;
+  const completionLabel =
+    entry.visibleStatus === "submitted" || entry.visibleStatus === "completed"
+      ? itemStatusLabel(entry.visibleStatus)
+      : null;
   const syncState =
     !entry.item.calendarEnabled || entry.item.calendarSyncState === "suppressed"
       ? "not in Google Calendar"
@@ -81,14 +85,18 @@ export function CalendarEvent({
       aria-label={[
         entry.item.displayName,
         timeLabel,
-        entry.overdueLabel,
+        entry.overdueLabel ?? completionLabel,
         entry.subject?.displayName ?? "no subject",
         typeLabel,
         syncState,
       ]
         .filter(Boolean)
         .join(", ")}
-      title={[entry.item.displayName, timeLabel, entry.overdueLabel]
+      title={[
+        entry.item.displayName,
+        timeLabel,
+        entry.overdueLabel ?? completionLabel,
+      ]
         .filter(Boolean)
         .join(" · ")}
     >
@@ -115,7 +123,7 @@ export function CalendarEvent({
                 </span>
               ) : null}
               {[
-                entry.visibleStatus === "submitted" ? "Submitted" : null,
+                completionLabel,
                 hideTime || entry.overdueLabel?.startsWith("Overdue since")
                   ? null
                   : timeLabel,
@@ -125,10 +133,8 @@ export function CalendarEvent({
                 .filter(Boolean)
                 .join(" · ")}
             </small>
-          ) : isDeadline || !entry.isAllDay ? (
-            <small>
-              {entry.visibleStatus === "submitted" ? "Submitted" : timeLabel}
-            </small>
+          ) : isDeadline || !entry.isAllDay || completionLabel ? (
+            <small>{completionLabel ?? timeLabel}</small>
           ) : null}
         </span>
       )}

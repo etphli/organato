@@ -13,6 +13,7 @@ export function AgendaView({
   searchReset,
   filtersActive,
   onSelectDate,
+  onReturnToToday,
   onCreate,
   onOpenEntry,
   onClearFilters,
@@ -25,6 +26,7 @@ export function AgendaView({
   searchReset: number;
   filtersActive: boolean;
   onSelectDate(dateKey: string): void;
+  onReturnToToday(): void;
   onCreate(dateKey: string): void;
   onOpenEntry(entry: CalendarEntry): void;
   onClearFilters(): void;
@@ -82,7 +84,9 @@ export function AgendaView({
     ? days.filter(([dateKey]) => dateKey >= todayDateKey)
     : days;
 
-  const showDateIndex = days.length > 1;
+  const canJumpDates = days.length > 1;
+  const offToday = selectedDateKey !== todayDateKey;
+  const showDateIndex = canJumpDates || (offToday && monthEntries.length > 0);
   useLayoutEffect(() => {
     const surface = agenda.current;
     const index = dateIndex.current;
@@ -201,31 +205,44 @@ export function AgendaView({
     >
       {showDateIndex ? (
         <div className="oc-agenda-index" ref={dateIndex}>
-          <span>Jump to date</span>
-          <OrganatoSelect
-            ariaLabel="Jump to date"
-            options={days.map(([key, entries]) => ({
-              value: key,
-              label: `${format(dateFromKey(key), "EEE d MMM")} · ${entries.length} ${entries.length === 1 ? "item" : "items"}`,
-            }))}
-            value={selectedDateKey}
-            onChange={(dateKey) => {
-              if (dateKey < todayDateKey && earlierDates.current) {
-                earlierDates.current.open = true;
-              }
-              if (dateKey === selectedDateKey) {
-                requestAnimationFrame(() => {
-                  selectedHeading.current?.focus({ preventScroll: true });
-                  selectedHeading.current?.scrollIntoView?.({
-                    block: "nearest",
-                  });
-                });
-                return;
-              }
-              requestedDay.current = dateKey;
-              onSelectDate(dateKey);
-            }}
-          />
+          {canJumpDates ? (
+            <>
+              <span>Jump to date</span>
+              <OrganatoSelect
+                ariaLabel="Jump to date"
+                options={days.map(([key, entries]) => ({
+                  value: key,
+                  label: `${format(dateFromKey(key), "EEE d MMM")} · ${entries.length} ${entries.length === 1 ? "item" : "items"}`,
+                }))}
+                value={selectedDateKey}
+                onChange={(dateKey) => {
+                  if (dateKey < todayDateKey && earlierDates.current) {
+                    earlierDates.current.open = true;
+                  }
+                  if (dateKey === selectedDateKey) {
+                    requestAnimationFrame(() => {
+                      selectedHeading.current?.focus({ preventScroll: true });
+                      selectedHeading.current?.scrollIntoView?.({
+                        block: "nearest",
+                      });
+                    });
+                    return;
+                  }
+                  requestedDay.current = dateKey;
+                  onSelectDate(dateKey);
+                }}
+              />
+            </>
+          ) : null}
+          {offToday ? (
+            <button
+              type="button"
+              className="oc-agenda-earlier-jump"
+              onClick={onReturnToToday}
+            >
+              Back to today
+            </button>
+          ) : null}
           {earlier.length ? (
             <button
               className="oc-agenda-earlier-jump"

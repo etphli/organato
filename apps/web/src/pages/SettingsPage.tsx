@@ -1096,16 +1096,13 @@ export default function SettingsPage() {
                   }
                 />
               </label>
-              <label
-                className="field-row"
-                id="setting-font-scale"
-                tabIndex={-1}
-              >
+              <label className="field-row">
                 <span>
                   {searchableSettings["font-scale"].label}{" "}
                   <small>{Math.round(settings.fontScale * 100)}%</small>
                 </span>
                 <input
+                  id="setting-font-scale"
                   type="range"
                   min=".9"
                   max="1.2"

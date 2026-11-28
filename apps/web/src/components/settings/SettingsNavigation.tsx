@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 
 export const settingsCategories = [
   ["account", "Account & access"],
@@ -148,6 +148,9 @@ export function SettingsNavigation({
   additionalSettings: Record<string, SearchableSetting>;
 }) {
   const { key, state } = useLocation();
+  const navigationType = useNavigationType();
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const returnTo = useRef<{ key: string; id: SettingsCategoryId } | null>(null);
   const searchFromResult: unknown = state?.settingsSearch;
   const restoreSearch: unknown = state?.restoreSettingsSearch;
   const [draft, setDraft] = useState<{ key: string; value: string }>();
@@ -159,6 +162,16 @@ export function SettingsNavigation({
         : "";
   const setQuery = (value: string) => setDraft({ key, value });
   const searchInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const origin = returnTo.current;
+    if (!origin || navigationType !== "POP" || origin.key !== key) return;
+    const result = resultsRef.current?.querySelector<HTMLElement>(
+      `[data-settings-result="${origin.id}"]`,
+    );
+    (result ?? searchInput.current)?.focus();
+    returnTo.current = null;
+  }, [key, navigationType]);
+
   const normalizedQuery = normalize(query);
   const words = normalizedQuery.split(/\s+/);
   const indexedSettings: Record<string, SearchableSetting> = {
@@ -258,11 +271,15 @@ export function SettingsNavigation({
         </p>
       ) : null}
       {normalizedQuery ? (
-        <div className="settings-search-results">
+        <div className="settings-search-results" ref={resultsRef}>
           {sortedResults.map(({ id, name, match }) => (
             <Link
               key={id}
               to={`/settings/${id}`}
+              data-settings-result={id}
+              onClick={() => {
+                returnTo.current = { key, id };
+              }}
               state={{
                 settingsTarget: match?.[0] ?? "section",
                 settingsSearch: query,

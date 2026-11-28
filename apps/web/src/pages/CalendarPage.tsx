@@ -321,6 +321,7 @@ export default function CalendarPage() {
             searchReset={searchReset}
             filtersActive={filterCount > 0}
             onSelectDate={selectDate}
+            onReturnToToday={returnToToday}
             onCreate={(dateKey) => openCreate(dateKey, null)}
             onOpenEntry={openEntry}
             onClearFilters={clearFilters}

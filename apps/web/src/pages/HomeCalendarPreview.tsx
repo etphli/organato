@@ -12,6 +12,7 @@ import { itemKindLabel } from "../lib/itemDisplay";
 import { SubjectDot } from "../components/SubjectDot";
 import { useOrganatoActions, useOrganatoData } from "../state/OrganatoProvider";
 import {
+  completedItemIsVisible,
   dateFromKey,
   dateKeyFromDate,
   monthDates,
@@ -39,20 +40,25 @@ export function HomeCalendarPreview({ today }: { today: Date }) {
     );
   const monthKey = selectedKey.slice(0, 7);
   const calendarDays = monthDates(selectedKey, settings.firstDayOfWeek);
+  const { completedVisibility, timezone } = settings;
   const itemsByDate = useMemo(() => {
     const grouped = new Map<string, OrganatoItem[]>();
-    const compare = createItemComparator(today, settings.timezone);
+    const compare = createItemComparator(today, timezone);
     for (const item of items.toSorted(compare)) {
-      if (item.archivedAt) continue;
-      const due = itemDeadline(item, settings.timezone);
+      if (
+        item.archivedAt ||
+        !completedItemIsVisible(item, { completedVisibility, timezone }, today)
+      )
+        continue;
+      const due = itemDeadline(item, timezone);
       if (!due) continue;
-      const key = item.dueDateLocal ?? localDateKey(due, settings.timezone);
+      const key = item.dueDateLocal ?? localDateKey(due, timezone);
       const existing = grouped.get(key);
       if (existing) existing.push(item);
       else grouped.set(key, [item]);
     }
     return grouped;
-  }, [items, settings.timezone, today]);
+  }, [completedVisibility, items, timezone, today]);
   const selectedItems = (itemsByDate.get(selectedKey) ?? []).slice(0, 3);
   return (
     <section className="mini-calendar" aria-label="Upcoming calendar">

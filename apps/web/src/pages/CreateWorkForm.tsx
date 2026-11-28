@@ -603,7 +603,7 @@ export const CreateTodoControl = memo(function CreateTodoControl({
   remindersDefault,
   settings,
   onCreate,
-  label = "New to-do",
+  label = "Add to-do",
 }: Omit<CreateTodoFormProps, "onCancel"> & { label?: string }) {
   const { open, setOpen } = useCreateDialogLocation();
   const close = useCallback(() => setOpen(false), [setOpen]);

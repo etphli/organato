@@ -144,6 +144,9 @@ export function CalendarFilterMenu({
     <details
       className="oc-filter-menu"
       ref={detailsRef}
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (!currentTarget.contains(relatedTarget)) currentTarget.open = false;
+      }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !event.currentTarget.open) return;
         event.stopPropagation();

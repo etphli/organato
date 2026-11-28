@@ -34,6 +34,14 @@
   outline: 0;
 }
 
+.search-close {
+  align-items: center;
+  display: grid;
+  justify-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
 .search-results {
   max-height: 430px;
   min-height: 0;
