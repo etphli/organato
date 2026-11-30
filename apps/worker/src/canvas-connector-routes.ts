@@ -402,7 +402,7 @@ canvasDeviceRoutes.post("/attachment-upload", async (c) => {
       "DELETE FROM storage_deletion_queue WHERE workspace_id = ? AND storage_key = ? AND changes() > 0",
     ).bind(workspaceId, target.key),
   ]);
-  if (!updated.meta.changes) {
+  if (!updated?.meta.changes) {
     return c.json({ error: "Assignment or connection changed. Retry." }, 409);
   }
   const previousKey = storageKeyFromUrl(target.url);

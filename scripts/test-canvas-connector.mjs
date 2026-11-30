@@ -554,11 +554,22 @@ try {
   });
   assert.equal(failedUpdate.status, 500);
   await db.prepare("DROP TRIGGER abort_notification_link").run();
-  const stagedUpload = await db
+  const queuedAfterAbort = await db
     .prepare(
-      "SELECT storage_key, next_attempt_at FROM storage_deletion_queue WHERE workspace_id = 'alice' ORDER BY next_attempt_at DESC LIMIT 1",
+      "SELECT storage_key, next_attempt_at FROM storage_deletion_queue WHERE workspace_id = 'alice'",
     )
-    .first();
+    .all();
+  const previouslyQueued = new Set(
+    deletionKeys.results.map((row) => row.storage_key),
+  );
+  const [stagedUpload, ...otherUploads] = queuedAfterAbort.results.filter(
+    (row) => !previouslyQueued.has(row.storage_key),
+  );
+  assert.ok(
+    stagedUpload,
+    "The aborted upload must leave its own cleanup entry",
+  );
+  assert.equal(otherUploads.length, 0);
   assert.ok(Date.parse(stagedUpload.next_attempt_at) > Date.now());
   assert.notEqual(`kv://${stagedUpload.storage_key}`, linkedAfterRetry.url);
   assert.ok(
