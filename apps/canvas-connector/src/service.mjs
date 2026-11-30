@@ -2,6 +2,7 @@
 /* global setTimeout */
 
 import { CanvasBrowserError } from "./canvas-browser.mjs";
+import { NotificationRequestError } from "./notification-files.mjs";
 import {
   DeviceApiError,
   DeviceRevokedError,
@@ -28,6 +29,20 @@ function resultForError(error) {
       ? { diagnostic: error.diagnostic }
       : {}),
   };
+}
+
+function retryableNotificationError(error) {
+  if (
+    error instanceof DeviceApiError ||
+    error instanceof NotificationRequestError
+  )
+    return [0, 409, 429].includes(error.status) || error.status >= 500;
+  if (error instanceof CanvasBrowserError)
+    return ["login_required", "network_error"].includes(error.code);
+  return (
+    error instanceof TypeError ||
+    ["AbortError", "TimeoutError"].includes(error?.name)
+  );
 }
 
 export class ConnectorService {
@@ -70,6 +85,8 @@ export class ConnectorService {
     this.revocationHandled = false;
     this.busy = false;
     this.backoffMs = pollIntervalMs;
+    this.notificationRetryAt = 0;
+    this.notificationBackoffMs = pollIntervalMs;
   }
 
   async init() {
@@ -110,22 +127,16 @@ export class ConnectorService {
         logger: this.logger,
       });
     }
-    this.client.syncFiles = (result) => this.syncNotificationFiles(result);
     return this;
   }
 
   async syncNotificationFiles(result) {
-    let identity;
-    try {
-      identity = await this.browser.readIdentity();
-    } catch {
-      this.logger("notification_files_deferred");
-      return;
-    }
+    const identity = await this.browser.readIdentity();
     if (identity.id !== result.identity.id) {
-      this.logger("notification_files_deferred");
-      return;
+      this.logger("notification_identity_changed");
+      return true;
     }
+    let retry = false;
     const jobs = result.data.assignments.flatMap((assignment) =>
       (assignment.notificationFiles ?? []).map((file) => ({
         target: { kind: "assignment", id: assignment.id },
@@ -167,12 +178,8 @@ export class ConnectorService {
         jobs.push(...matches);
       }
     } catch (error) {
-      if (
-        error instanceof DeviceRevokedError ||
-        (error instanceof DeviceApiError &&
-          (error.status === 0 || error.status === 429 || error.status >= 500))
-      )
-        throw error;
+      if (error instanceof DeviceRevokedError) throw error;
+      if (retryableNotificationError(error)) retry = true;
       this.logger("notification_discovery_unavailable");
     }
     for (const job of jobs) {
@@ -210,15 +217,36 @@ export class ConnectorService {
         });
         this.logger("notification_file_copied");
       } catch (error) {
-        if (
-          error instanceof DeviceRevokedError ||
-          (error instanceof DeviceApiError &&
-            (error.status === 0 || error.status === 429 || error.status >= 500))
-        )
-          throw error;
+        if (error instanceof DeviceRevokedError) throw error;
+        if (retryableNotificationError(error)) {
+          retry = true;
+          if (error instanceof DeviceApiError) break;
+        }
         this.logger("notification_file_unavailable");
       }
     }
+    return !retry;
+  }
+
+  async flushPendingNotifications() {
+    if (this.now() < this.notificationRetryAt) return;
+    const pending = await this.state.loadPendingNotifications();
+    if (!pending) return;
+    try {
+      if (await this.syncNotificationFiles(pending.result)) {
+        await this.state.clearPendingNotifications();
+        this.notificationBackoffMs = this.pollIntervalMs;
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DeviceRevokedError) throw error;
+    }
+    this.logger("notification_files_deferred");
+    this.notificationRetryAt = this.now() + this.notificationBackoffMs;
+    this.notificationBackoffMs = Math.min(
+      MAX_BACKOFF_MS,
+      this.notificationBackoffMs * 2,
+    );
   }
 
   async runOnce() {
@@ -234,6 +262,8 @@ export class ConnectorService {
           throw new ProtocolError("The command Canvas origin changed.");
         }
         await this.processCommand(poll.command);
+      } else if (!poll.loginSession) {
+        await this.flushPendingNotifications();
       }
       return { kind: poll.command ? "command" : "idle" };
     } catch (error) {

@@ -512,6 +512,64 @@ try {
     /^kv:\/\//,
     "Sync must preserve downloaded notification",
   );
+  const retriedMetadata = {
+    ...newerMetadata,
+    updatedAt: new Date(Date.now() + 2000).toISOString(),
+  };
+  await db
+    .prepare(
+      `CREATE TRIGGER reject_notification_link BEFORE UPDATE OF url ON attachment_link
+    BEGIN SELECT RAISE(IGNORE); END;`,
+    )
+    .run();
+  assert.equal((await uploadNotification(retriedMetadata)).status, 409);
+  await db.prepare("DROP TRIGGER reject_notification_link").run();
+  assert.equal((await ok(uploadNotification(retriedMetadata))).copied, true);
+  const linkedAfterRetry = await db
+    .prepare("SELECT url FROM attachment_link WHERE id = ?")
+    .bind(notification.id)
+    .first();
+  const deletionKeys = await db
+    .prepare(
+      "SELECT storage_key FROM storage_deletion_queue WHERE workspace_id = 'alice'",
+    )
+    .all();
+  assert.equal(deletionKeys.results.length, 3);
+  assert.ok(
+    deletionKeys.results.every(
+      (row) => `kv://${row.storage_key}` !== linkedAfterRetry.url,
+    ),
+    "Cleanup must never target the successful copy of the same source version",
+  );
+  const restoreHeaders = {
+    Cookie: "organato_session=alice",
+    "Content-Type": "application/json",
+    Origin: "https://organato.test",
+    "X-CSRF-Token": "csrf",
+  };
+  const backup = await ok(
+    mf.dispatchFetch("https://worker.test/api/export", {
+      headers: restoreHeaders,
+    }),
+  );
+  const backedUpAttachment = backup.items
+    .flatMap((item) => item.attachments)
+    .find((entry) => entry.id === notification.id);
+  assert.ok(backedUpAttachment);
+  backedUpAttachment.url = "kv://bob/private.pdf";
+  const restore = await mf.dispatchFetch(
+    "https://worker.test/api/import/apply",
+    {
+      method: "POST",
+      headers: restoreHeaders,
+      body: JSON.stringify({ backup, confirmation: "RESTORE ORGANATO" }),
+    },
+  );
+  assert.equal(restore.status, 400);
+  assert.equal(
+    (await restore.json()).error,
+    "Backup references a file outside this workspace.",
+  );
   // Broader discovery attaches notices to manual work and empty Canvas descriptions.
   const matchingYear = new Date(expiry).getUTCFullYear();
   const discoveryCases = [

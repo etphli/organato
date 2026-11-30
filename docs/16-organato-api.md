@@ -558,8 +558,9 @@ Canvas announcements as assignment notification sheets.
 The Pi copies readable PDF, Word, text, PNG and JPEG files into your workspace's
 private storage. Files are limited to 10 MB each and the workspace storage limit
 is 1 GB. Locked, inaccessible, unsupported or oversized files retain their
-original Canvas link. Only files explicitly linked by an assignment are copied.
-Repeated syncs reuse each file's attachment ID and unchanged stored file.
+original Canvas link. Repeated syncs reuse each file's attachment ID and unchanged
+stored copy. Course searches can also find notices that the assignment
+description leaves out.
 
 Use the existing Organato API key with read or read-and-write permission:
 

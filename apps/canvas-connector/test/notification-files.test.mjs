@@ -1,4 +1,4 @@
-/* global Response, Buffer */
+/* global Response, Buffer, URL, DOMException */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -9,7 +9,7 @@ import {
 } from "../src/notification-files.mjs";
 import { ConnectorService } from "../src/service.mjs";
 import { DeviceClient } from "../src/client.mjs";
-import { DeviceApiError } from "../src/protocol.mjs";
+import { CanvasBrowserError } from "../src/canvas-browser.mjs";
 const origin = "https://school.instructure.com";
 
 test("finds notification documents, deduplicates Canvas links and rejects unrelated URLs", () => {
@@ -83,35 +83,103 @@ test("file download enforces size even when the server omits Content-Length", as
   );
 });
 
-test("acknowledged sync stays pending when a notification upload has a transient failure", async () => {
-  let pending = {
-    commandId: "command",
+test("file retries survive a failed download and upload while commands keep polling", async () => {
+  let result = {
+    commandId: "sync-command",
     result: {
       status: "sync",
       identity: { id: "42" },
-      data: { assignments: [] },
+      data: {
+        assignments: [
+          { id: "9", courseId: "7", notificationFiles: [{ id: "99" }] },
+        ],
+      },
     },
   };
-  let attempts = 0;
+  let notifications = null;
+  let now = Date.now();
+  let polls = 0;
+  let resultPosts = 0;
+  let downloads = 0;
+  let uploads = 0;
+  let login = false;
+  const state = {
+    loadPending: async () => result,
+    clearPending: async () => {
+      result = null;
+    },
+    savePendingNotifications: async (commandId, pending) => {
+      notifications = { commandId, result: pending };
+    },
+    loadPendingNotifications: async () => notifications,
+    clearPendingNotifications: async () => {
+      notifications = null;
+    },
+  };
   const client = new DeviceClient({
     apiBase: "https://api.example.org",
     token: "a".repeat(64),
-    state: {
-      loadPending: async () => pending,
-      clearPending: async () => {
-        pending = null;
-      },
-    },
-    fetcher: async () => Response.json({ ok: true }),
-    syncFiles: async () => {
-      if (++attempts === 1) throw new DeviceApiError(503);
+    state,
+    fetcher: async (url) => {
+      switch (new URL(url).pathname) {
+        case "/api/canvas-device/result":
+          resultPosts++;
+          return Response.json({ ok: true });
+        case "/api/canvas-device/notification-courses":
+          return Response.json({ courseIds: [] });
+        case "/api/canvas-device/attachment-status":
+          return Response.json({ needed: true });
+        case "/api/canvas-device/attachment-upload":
+          return Response.json(
+            { ok: ++uploads > 1 },
+            { status: uploads === 1 ? 409 : 200 },
+          );
+        default:
+          throw new Error("Unexpected request");
+      }
     },
   });
-  await assert.rejects(client.flushPending(), DeviceApiError);
-  assert.ok(pending);
-  await client.flushPending();
-  assert.equal(pending, null);
-  assert.equal(attempts, 2);
+  client.poll = async () => {
+    polls++;
+    return { command: null, loginSession: login ? { id: "session" } : null };
+  };
+  const service = new ConnectorService({
+    state,
+    client,
+    relay: { update: async () => {} },
+    now: () => now,
+    browser: {
+      readIdentity: async () => ({ id: "42" }),
+      readNotificationFile: async () => ({
+        name: "Notification.pdf",
+        mime: "application/pdf",
+        updatedAt: "2026-10-30T00:00:00Z",
+      }),
+      downloadNotification: async () => {
+        if (++downloads === 1)
+          throw new DOMException("Timed out", "TimeoutError");
+        return Buffer.from("%PDF notice");
+      },
+    },
+  });
+  await service.runOnce();
+  assert.equal(result, null);
+  assert.equal(downloads, 1);
+  assert.ok(notifications);
+  login = true;
+  now += 15_000;
+  await service.runOnce();
+  assert.equal(downloads, 1);
+  login = false;
+  await service.runOnce();
+  assert.ok(notifications);
+  assert.equal(uploads, 1);
+  now += 30_000;
+  await service.runOnce();
+  assert.equal(notifications, null);
+  assert.equal(uploads, 2);
+  assert.equal(resultPosts, 1);
+  assert.equal(polls, 4);
 });
 
 test("service skips unchanged files and copies changed notifications with multipart upload", async () => {
@@ -216,14 +284,17 @@ test("expired Canvas login during file copy does not prevent polling for a fresh
   const service = new ConnectorService({
     browser: {
       readIdentity: async () => {
-        throw new Error("login expired");
+        throw new CanvasBrowserError("login_required");
       },
     },
   });
-  await service.syncNotificationFiles({
-    identity: { id: "42" },
-    data: { assignments: [{ notificationFiles: [{ id: "99" }] }] },
-  });
+  await assert.rejects(
+    service.syncNotificationFiles({
+      identity: { id: "42" },
+      data: { assignments: [{ notificationFiles: [{ id: "99" }] }] },
+    }),
+    /login_required/,
+  );
 });
 
 test("Canvas regional login is navigable and browser chrome cannot become the sign-in tab", async () => {

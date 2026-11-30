@@ -78,9 +78,21 @@ export function matchNotification(
     (target.dueAt ? localDateKey(new Date(target.dueAt), timezone) : null);
   const year =
     date?.slice(0, 4) ?? target.subjectName.match(/\b20\d{2}\b/)?.[0];
+  const sourceKey = (candidate: NotificationCandidate) =>
+    `${candidate.source.kind}:${candidate.source.id}`;
+  const datedSources = new Set(
+    candidates
+      .filter(
+        (candidate) =>
+          candidate.courseId === target.courseId && candidate.dueAt,
+      )
+      .map(sourceKey),
+  );
   const matches = new Map<string, NotificationCandidate>();
   for (const candidate of candidates) {
     if (candidate.courseId !== target.courseId) continue;
+    const key = sourceKey(candidate);
+    if (!candidate.dueAt && datedSources.has(key)) continue;
     const title = words(`${candidate.name} ${candidate.contextTitle}`);
     if (!/\bnotification\b|\bassessment notice\b/.test(title)) continue;
     if (
@@ -141,7 +153,6 @@ export function matchNotification(
       )
         continue;
     }
-    const key = `${candidate.source.kind}:${candidate.source.id}`;
     if (!matches.has(key)) matches.set(key, candidate);
   }
   return matches.size === 1 ? (matches.values().next().value ?? null) : null;

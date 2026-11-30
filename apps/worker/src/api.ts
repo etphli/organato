@@ -1309,11 +1309,12 @@ apiRoutes.get("/attachments/:attachmentId/file", async (context) => {
   )
     .bind(context.req.param("attachmentId"), context.get("user").workspaceId)
     .first<{ url: string }>();
-  if (!row || !row.url.startsWith("kv://")) {
+  const key = storageKeyFromUrl(row?.url ?? null);
+  if (!key?.startsWith(`${context.get("user").workspaceId}/`)) {
     return context.json({ error: "Not found." }, 404);
   }
   const stored = await bucket.getWithMetadata<{ contentType?: string }>(
-    row.url.slice("kv://".length),
+    key,
     "arrayBuffer",
   );
   if (!stored.value) return context.json({ error: "Not found." }, 404);
@@ -1350,7 +1351,7 @@ apiRoutes.delete("/items/:id/attachments/:attachmentId", async (context) => {
   // Remove the stored file; on failure retain a queued tombstone so the
   // scheduled drain retries instead of silently orphaning the object.
   const storageKey = existing ? storageKeyFromUrl(existing.url) : null;
-  if (storageKey) {
+  if (storageKey?.startsWith(`${context.get("user").workspaceId}/`)) {
     try {
       await context.env.ATTACHMENTS?.delete(storageKey);
     } catch {
@@ -2383,6 +2384,20 @@ apiRoutes.post("/import/apply", requireRecentSession(), async (context) => {
     );
   }
   const backup = result.data;
+  const workspacePrefix = `${context.get("user").workspaceId}/`;
+  if (
+    backup.items.some((item) =>
+      item.attachments.some((attachment) => {
+        const key = storageKeyFromUrl(attachment.url);
+        return key !== null && !key.startsWith(workspacePrefix);
+      }),
+    )
+  ) {
+    return context.json(
+      { error: "Backup references a file outside this workspace." },
+      400,
+    );
+  }
   // Refuse to merge an item-less backup over a non-empty workspace: that
   // shape means a truncated or corrupt file, and the per-item child deletes
   // below would destroy data. Explicit opt-in overrides for a real wipe.

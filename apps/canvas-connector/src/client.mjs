@@ -49,7 +49,6 @@ export class DeviceClient {
     state,
     fetcher = globalThis.fetch,
     logger = () => undefined,
-    syncFiles,
   }) {
     this.apiBase = validateApiBase(apiBase);
     if (typeof token !== "string" || !token.trim())
@@ -58,7 +57,6 @@ export class DeviceClient {
     this.state = state;
     this.fetcher = fetcher;
     this.logger = logger;
-    this.syncFiles = syncFiles;
   }
 
   endpoint(pathname) {
@@ -215,8 +213,11 @@ export class DeviceClient {
       this.logger("invalid_result_dropped");
       return true;
     }
-    if (result.status === "sync" && this.syncFiles)
-      await this.syncFiles(result);
+    if (result.status === "sync")
+      await this.state.savePendingNotifications(
+        pending.commandId,
+        pending.result,
+      );
     await this.state.clearPending();
     this.logger("result_acknowledged");
     return true;

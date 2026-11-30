@@ -11,6 +11,8 @@ export async function notificationDiscoveryInPage({ origin, courseIds }) {
       redirect: "error",
       signal: AbortSignal.timeout(20_000),
     });
+    if (response.status === 429 || response.status >= 500)
+      throw new Error("Canvas course discovery temporarily unavailable");
     if (!response.ok) return null;
     const text = await response.text();
     if (new TextEncoder().encode(text).length > 3_000_000)

@@ -6,6 +6,13 @@ import {
 
 export const MAX_NOTIFICATION_BYTES = 10_000_000;
 
+export class NotificationRequestError extends Error {
+  constructor(status) {
+    super(`Notification request failed (${status})`);
+    this.status = status;
+  }
+}
+
 export function assignmentNotificationFiles(html, origin) {
   if (typeof html !== "string") return [];
   const files = new Map();
@@ -37,8 +44,7 @@ export function assignmentNotificationFiles(html, origin) {
       });
     }
   }
-  if (files.size > 40) throw new Error("Too many assignment files");
-  return [...files.values()];
+  return [...files.values()].slice(0, 40);
 }
 
 export function isCanvasFileDestination(value, canvasOrigin) {
@@ -83,8 +89,7 @@ export async function downloadNotificationFile({
       url = new URL(location, target).href;
       continue;
     }
-    if (!response.ok)
-      throw new Error(`File request failed (${response.status})`);
+    if (!response.ok) throw new NotificationRequestError(response.status);
     if (
       Number(response.headers.get("content-length")) > MAX_NOTIFICATION_BYTES
     ) {

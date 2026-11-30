@@ -99,6 +99,17 @@ describe("automatic notification matching", () => {
       ]),
     ).toEqual(candidate);
   });
+  it("uses a dated assignment reference when the file index lists the same file without a date", () => {
+    const conflicting = { ...candidate, dueAt: "2026-12-11T00:20:00Z" };
+    const compatible = { ...candidate, dueAt: target.dueAt };
+    expect(matchNotification(target, [candidate, conflicting])).toBeNull();
+    expect(matchNotification(target, [candidate, compatible])).toEqual(
+      compatible,
+    );
+    expect(
+      matchNotification({ ...target, dueAt: null }, [candidate, compatible]),
+    ).toEqual(compatible);
+  });
   it("does not attach a notice from another due date or assessment number", () => {
     expect(
       matchNotification(target, [

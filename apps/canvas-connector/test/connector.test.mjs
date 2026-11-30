@@ -192,6 +192,25 @@ test("DurableState persists credentials and pending results with private modes",
     assert.equal((await fs.stat(state.credentialFile)).mode & 0o777, 0o600);
     assert.equal((await fs.stat(state.pendingFile)).mode & 0o777, 0o600);
 
+    const identity = { id: "42" };
+    await state.savePendingNotifications("sync-1", {
+      identity,
+      data: {
+        assignments: [
+          { id: "9", courseId: "7", notificationFiles: [{ id: "99" }] },
+        ],
+      },
+    });
+    await state.savePendingNotifications("sync-2", {
+      identity,
+      data: { assignments: [] },
+    });
+    assert.deepEqual(
+      (await state.loadPendingNotifications()).result.data.assignments,
+      [{ id: "9", courseId: "7", notificationFiles: [{ id: "99" }] }],
+    );
+    assert.equal((await fs.stat(state.notificationFile)).mode & 0o777, 0o600);
+
     await fs.mkdir(path.join(state.profileDir, "Default"), { recursive: true });
     await fs.writeFile(
       path.join(state.profileDir, "Default", "Cookies"),
@@ -203,6 +222,7 @@ test("DurableState persists credentials and pending results with private modes",
 
     assert.equal(await state.loadCredential(), null);
     assert.equal(await state.loadPending(), null);
+    assert.equal(await state.loadPendingNotifications(), null);
     await assert.rejects(fs.access(state.profileDir), /ENOENT/);
     assert.equal(await fs.readFile(sibling, "utf8"), "unrelated");
   });
@@ -608,6 +628,40 @@ test("syncInPage follows bounded same-origin pagination and emits Worker-compati
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("large assignment descriptions do not exceed the normalized browser result limit", async (t) => {
+  const description = `<p>${"details ".repeat(800)}</p>`;
+  t.mock.method(globalThis, "fetch", async (value) => {
+    const url = new URL(value);
+    if (url.pathname === "/api/v1/courses")
+      return jsonResponse([{ id: 7, name: "Science" }]);
+    const page = Number(url.searchParams.get("page") ?? 1);
+    return jsonResponse(
+      Array.from({ length: page < 5 ? 100 : 80 }, (_, offset) => {
+        const id = (page - 1) * 100 + offset + 1;
+        return {
+          id,
+          course_id: 7,
+          description,
+          name: `Assignment ${id}`,
+          due_at: "2099-10-01T09:00:00.000Z",
+          html_url: `${CANVAS_BASE}/courses/7/assignments/${id}`,
+          updated_at: ISO_NOW,
+        };
+      }),
+      200,
+      page < 5
+        ? {
+            link: `<${CANVAS_BASE}/api/v1/courses/7/assignments?page=${page + 1}>; rel="next"`,
+          }
+        : {},
+    );
+  });
+  const result = await syncInPage(CANVAS_BASE);
+  assert.equal(result.ok, true);
+  assert.equal(result.value.assignments.length, 480);
+  assert.equal("description" in result.value.assignments[0], false);
 });
 
 test("syncInPage rejects a cross-origin pagination link", async () => {

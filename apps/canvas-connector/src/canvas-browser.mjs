@@ -1,8 +1,8 @@
-/* global URL, TextEncoder, fetch, process, AbortController, AbortSignal */
+/* global URL, TextEncoder, fetch, process, AbortController, AbortSignal, document */
 
 import {
-  assignmentNotificationFiles,
   downloadNotificationFile,
+  NotificationRequestError,
 } from "./notification-files.mjs";
 
 import {
@@ -182,16 +182,9 @@ function normalizeAssignment(row, canvasOrigin) {
     updatedAt: updatedAt.trim(),
     published: typeof row.published === "boolean" ? row.published : true,
     submitted,
-    ...(typeof row.description === "string" && row.description
-      ? {
-          notificationFiles: assignmentNotificationFiles(
-            row.description,
-            canvasOrigin,
-          ),
-        }
-      : row.notificationFiles
-        ? { notificationFiles: row.notificationFiles }
-        : {}),
+    ...(row.notificationFiles?.length
+      ? { notificationFiles: row.notificationFiles }
+      : {}),
   };
 }
 
@@ -864,6 +857,46 @@ async function syncInPage(baseOrigin) {
     });
   }
 
+  const readFileReferences = (description) => {
+    if (typeof description !== "string" || !/<a\b/i.test(description))
+      return [];
+    const template = document.createElement("template");
+    try {
+      template.innerHTML = description;
+    } catch {
+      return [];
+    }
+    const files = new Map();
+    for (const link of template.content.querySelectorAll(
+      "a[href], a[data-api-endpoint]",
+    )) {
+      for (const attribute of ["href", "data-api-endpoint"]) {
+        const value = link.getAttribute(attribute);
+        if (!value) continue;
+        let url;
+        try {
+          url = new URL(value, baseOrigin);
+        } catch {
+          continue;
+        }
+        if (url.origin !== baseOrigin || url.username || url.password) continue;
+        const id =
+          /^\/(?:api\/v1\/)?(?:courses\/\d+\/)?files\/(\d{1,100})(?:\/|$)/.exec(
+            url.pathname,
+          )?.[1];
+        if (id && !files.has(id)) {
+          const name = link.textContent.replace(/\s+/g, " ").trim();
+          files.set(id, {
+            id,
+            name: (name || `Notification ${id}`).slice(0, 500),
+          });
+          if (files.size === 40) return [...files.values()];
+        }
+      }
+    }
+    return [...files.values()];
+  };
+
   const assignments = [];
   const successfulCourseIds = [];
   const fetchCourse = async (course) => {
@@ -912,16 +945,14 @@ async function syncInPage(baseOrigin) {
         malformedForCourse += 1;
         continue;
       }
+      const notificationFiles =
+        row.published !== false && dueAt && Date.parse(dueAt) >= Date.now()
+          ? readFileReferences(row.description)
+          : [];
       normalized.push({
         id,
         courseId,
-        description:
-          typeof row.description === "string" &&
-          row.published !== false &&
-          row.due_at &&
-          Date.parse(row.due_at) >= Date.now()
-            ? row.description
-            : "",
+        ...(notificationFiles.length ? { notificationFiles } : {}),
         name: row.name.trim().slice(0, 500),
         dueAt,
         htmlUrl: htmlUrl.href,
@@ -985,6 +1016,9 @@ async function syncInPage(baseOrigin) {
     catalogueComplete: !catalogue.truncated && skippedMalformedItems === 0,
     skippedMalformedItems,
   };
+  if (utf8ByteLengthInPage(JSON.stringify(value)) > maximumResultBytes) {
+    for (const assignment of assignments) delete assignment.notificationFiles;
+  }
   if (utf8ByteLengthInPage(JSON.stringify(value)) > maximumResultBytes) {
     return { ok: false, category: "read_failed", limit: true };
   }
@@ -1265,11 +1299,16 @@ export class CanvasBrowserAdapter {
     )
       throw new CanvasBrowserError("read_failed");
     await this.ensureCanvasOrigin();
-    const courses = await this.evaluateWithTimeout(
-      notificationDiscoveryInPage,
-      { origin: this.baseUrl.origin, courseIds },
-      180_000,
-    );
+    let courses;
+    try {
+      courses = await this.evaluateWithTimeout(
+        notificationDiscoveryInPage,
+        { origin: this.baseUrl.origin, courseIds },
+        180_000,
+      );
+    } catch {
+      throw new CanvasBrowserError("network_error");
+    }
     return notificationCandidates(courses, this.baseUrl.origin);
   }
 
@@ -1282,7 +1321,7 @@ export class CanvasBrowserAdapter {
     )
       throw new CanvasBrowserError("read_failed");
     await this.ensureCanvasOrigin();
-    const page = await this.evaluateWithTimeout(
+    const page = await this.readNotificationResource(
       async ({ origin, courseId, slug }) => {
         const response = await fetch(
           `${origin}/api/v1/courses/${courseId}/pages/${encodeURIComponent(slug)}`,
@@ -1292,7 +1331,7 @@ export class CanvasBrowserAdapter {
             signal: AbortSignal.timeout(20_000),
           },
         );
-        if (!response.ok) throw new Error("Notification page unavailable");
+        if (!response.ok) return { status: response.status };
         const page = await response.json();
         return {
           id: String(page.page_id),
@@ -1331,14 +1370,14 @@ export class CanvasBrowserAdapter {
   async readNotificationFile(fileId) {
     if (!/^\d+$/.test(fileId)) throw new CanvasBrowserError("read_failed");
     await this.ensureCanvasOrigin();
-    const file = await this.evaluateWithTimeout(
+    const file = await this.readNotificationResource(
       async ({ origin, id }) => {
         const response = await fetch(`${origin}/api/v1/files/${id}`, {
           credentials: "include",
           redirect: "error",
           signal: AbortSignal.timeout(20_000),
         });
-        if (!response.ok) throw new Error("File metadata unavailable");
+        if (!response.ok) return { status: response.status };
         const value = await response.json();
         return {
           id: String(value.id),
@@ -1364,6 +1403,17 @@ export class CanvasBrowserAdapter {
     )
       throw new CanvasBrowserError("read_failed");
     return file;
+  }
+
+  async readNotificationResource(read, argument, timeoutMs) {
+    let result;
+    try {
+      result = await this.evaluateWithTimeout(read, argument, timeoutMs);
+    } catch {
+      throw new CanvasBrowserError("network_error");
+    }
+    if (result.status) throw new NotificationRequestError(result.status);
+    return result;
   }
 
   async downloadNotification(file) {

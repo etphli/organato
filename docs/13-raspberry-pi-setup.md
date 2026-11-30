@@ -177,7 +177,7 @@ downloads, password saving, autofill, and browser sync.
 
 Use Disconnect in Organato before giving away or retiring the Pi. When the
 Worker returns HTTP 410, the connector stops the viewer and browser, removes
-only its credential, pending result, and Chromium profile inside the owned
+only its credential, pending results and notifications, and Chromium profile inside the owned
 state directory, and then acknowledges erasure with the old in-memory Bearer
 token. It clears that token immediately and stops; it never restores access
 after revocation. If the acknowledgement cannot reach the Worker, Organato
@@ -417,7 +417,9 @@ assignment and Canvas permits the download.
 
 The original Canvas link stays available when a file is locked, unsupported, over
 10 MB, or cannot be copied. Copies are retried on later syncs; unchanged copies
-are skipped. Transient upload failures retain the pending sync result for retry.
+are skipped. The Pi retains acknowledged file work in
+`pending-notifications.json` and retries transient failures between command
+polls. An active sign-in takes priority.
 The existing 1 GB workspace limit applies. The file-transfer requests are separate
 from the assignment result, so documents do not exceed its 3 MB JSON limit.
 

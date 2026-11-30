@@ -198,12 +198,19 @@ export async function canvasNotificationTarget(
     "image/png": "png",
     "image/jpeg": "jpeg",
   }[metadata.mime];
-  const key = `${workspaceId}/${row.item_id}/${link.id}-${version}.${extension}`;
+  const keyPrefix = `${workspaceId}/${row.item_id}/${link.id}-${version}`;
+  const storedKey = attachment.url.startsWith(`kv://${keyPrefix}`)
+    ? attachment.url.slice(`kv://${keyPrefix}`.length)
+    : null;
+  const currentVersion =
+    storedKey === `.${extension}` ||
+    (storedKey?.endsWith(`.${extension}`) &&
+      /^-[0-9a-f-]{36}$/.test(storedKey.slice(0, -extension.length - 1)));
   return {
     ...row,
     ...attachment,
     id: link.id,
-    key,
-    needed: attachment.url !== `kv://${key}`,
+    key: `${keyPrefix}-${crypto.randomUUID()}.${extension}`,
+    needed: !currentVersion,
   };
 }
