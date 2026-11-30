@@ -541,6 +541,31 @@ try {
     ),
     "Cleanup must never target the successful copy of the same source version",
   );
+  // A failed D1 batch must leave the staged KV key discoverable by cleanup.
+  await db
+    .prepare(
+      `CREATE TRIGGER abort_notification_link BEFORE UPDATE OF url ON attachment_link
+    BEGIN SELECT RAISE(ABORT, 'injected link failure'); END;`,
+    )
+    .run();
+  const failedUpdate = await uploadNotification({
+    ...retriedMetadata,
+    updatedAt: new Date(Date.now() + 3000).toISOString(),
+  });
+  assert.equal(failedUpdate.status, 500);
+  await db.prepare("DROP TRIGGER abort_notification_link").run();
+  const stagedUpload = await db
+    .prepare(
+      "SELECT storage_key, next_attempt_at FROM storage_deletion_queue WHERE workspace_id = 'alice' ORDER BY next_attempt_at DESC LIMIT 1",
+    )
+    .first();
+  assert.ok(Date.parse(stagedUpload.next_attempt_at) > Date.now());
+  assert.notEqual(`kv://${stagedUpload.storage_key}`, linkedAfterRetry.url);
+  assert.ok(
+    await (
+      await mf.getKVNamespace("ATTACHMENTS")
+    ).get(stagedUpload.storage_key),
+  );
   const restoreHeaders = {
     Cookie: "organato_session=alice",
     "Content-Type": "application/json",

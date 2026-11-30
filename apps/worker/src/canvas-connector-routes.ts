@@ -365,50 +365,44 @@ canvasDeviceRoutes.post("/attachment-upload", async (c) => {
     .first<{ total: number }>();
   if (Number(usage?.total ?? 0) - target.size_bytes + file.size > 1_000_000_000)
     return c.json({ error: "Workspace storage is full." }, 413);
+  // Allow the request to finish before cleanup can delete an unlinked upload.
+  await enqueueStorageDeletions(
+    c.env.DB,
+    workspaceId,
+    [target.key],
+    new Date(Date.now() + 10 * 60_000),
+  );
   await c.env.ATTACHMENTS.put(target.key, await file.arrayBuffer(), {
     metadata: { contentType: parsed.data.mime },
   });
-  let linked;
-  try {
-    const updated = await c.env.DB.prepare(
+  const [updated] = await c.env.DB.batch([
+    c.env.DB.prepare(
       `UPDATE attachment_link SET url = ?, size_bytes = ?, label = ?
       WHERE id = ? AND workspace_id = ? AND url = ?
       AND (SELECT COALESCE(SUM(size_bytes), 0) FROM attachment_link WHERE workspace_id = ?) - size_bytes + ? <= 1000000000
       AND EXISTS (SELECT 1 FROM item WHERE item.id = attachment_link.item_id AND item.workspace_id = ? AND item.archived_at IS NULL)
       AND EXISTS (SELECT 1 FROM integration_connection WHERE workspace_id = ? AND provider = 'canvas' AND status <> 'disconnected' AND metadata_json = ?)
       AND EXISTS (SELECT 1 FROM canvas_connector_device WHERE workspace_id = ? AND token_hash = ? AND revoked_at IS NULL)`,
-    )
-      .bind(
-        `kv://${target.key}`,
-        file.size,
-        parsed.data.name.slice(0, 200),
-        target.id,
-        workspaceId,
-        target.url,
-        workspaceId,
-        file.size,
-        workspaceId,
-        workspaceId,
-        target.metadata_json,
-        workspaceId,
-        c.get("connectorKey"),
-      )
-      .run();
-    linked = Boolean(updated.meta.changes);
-  } catch (error) {
-    const current = await c.env.DB.prepare(
-      "SELECT url FROM attachment_link WHERE id = ? AND workspace_id = ?",
-    )
-      .bind(target.id, workspaceId)
-      .first<{ url: string }>();
-    if (current?.url !== `kv://${target.key}`) {
-      await enqueueStorageDeletions(c.env.DB, workspaceId, [target.key]);
-      throw error;
-    }
-    linked = true;
-  }
-  if (!linked) {
-    await enqueueStorageDeletions(c.env.DB, workspaceId, [target.key]);
+    ).bind(
+      `kv://${target.key}`,
+      file.size,
+      parsed.data.name.slice(0, 200),
+      target.id,
+      workspaceId,
+      target.url,
+      workspaceId,
+      file.size,
+      workspaceId,
+      workspaceId,
+      target.metadata_json,
+      workspaceId,
+      c.get("connectorKey"),
+    ),
+    c.env.DB.prepare(
+      "DELETE FROM storage_deletion_queue WHERE workspace_id = ? AND storage_key = ? AND changes() > 0",
+    ).bind(workspaceId, target.key),
+  ]);
+  if (!updated.meta.changes) {
     return c.json({ error: "Assignment or connection changed. Retry." }, 409);
   }
   const previousKey = storageKeyFromUrl(target.url);
