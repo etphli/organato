@@ -1,4 +1,15 @@
-/* global URL, TextEncoder, fetch, process, AbortController */
+/* global URL, TextEncoder, fetch, process, AbortController, AbortSignal, document */
+
+import {
+  downloadNotificationFile,
+  NotificationRequestError,
+} from "./notification-files.mjs";
+
+import {
+  notificationDiscoveryInPage,
+  notificationCandidates,
+  notificationPageText,
+} from "./notification-discovery.mjs";
 
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
@@ -140,6 +151,22 @@ function normalizeAssignment(row, canvasOrigin) {
         ? dueAtValue.trim()
         : dueAtValue;
   if (dueAt !== null && !isIsoDateTime(dueAt)) return null;
+  if (
+    row.notificationFiles !== undefined &&
+    (!Array.isArray(row.notificationFiles) ||
+      row.notificationFiles.length > 40 ||
+      row.notificationFiles.some(
+        (file) =>
+          !file ||
+          typeof file.id !== "string" ||
+          !/^\d+$/.test(file.id) ||
+          file.id.length > 100 ||
+          typeof file.name !== "string" ||
+          !file.name.trim() ||
+          file.name.length > 500,
+      ))
+  )
+    return null;
   const submitted =
     typeof row.submitted === "boolean"
       ? row.submitted
@@ -155,6 +182,9 @@ function normalizeAssignment(row, canvasOrigin) {
     updatedAt: updatedAt.trim(),
     published: typeof row.published === "boolean" ? row.published : true,
     submitted,
+    ...(row.notificationFiles?.length
+      ? { notificationFiles: row.notificationFiles }
+      : {}),
   };
 }
 
@@ -827,6 +857,46 @@ async function syncInPage(baseOrigin) {
     });
   }
 
+  const readFileReferences = (description) => {
+    if (typeof description !== "string" || !/<a\b/i.test(description))
+      return [];
+    const template = document.createElement("template");
+    try {
+      template.innerHTML = description;
+    } catch {
+      return [];
+    }
+    const files = new Map();
+    for (const link of template.content.querySelectorAll(
+      "a[href], a[data-api-endpoint]",
+    )) {
+      for (const attribute of ["href", "data-api-endpoint"]) {
+        const value = link.getAttribute(attribute);
+        if (!value) continue;
+        let url;
+        try {
+          url = new URL(value, baseOrigin);
+        } catch {
+          continue;
+        }
+        if (url.origin !== baseOrigin || url.username || url.password) continue;
+        const id =
+          /^\/(?:api\/v1\/)?(?:courses\/\d+\/)?files\/(\d{1,100})(?:\/|$)/.exec(
+            url.pathname,
+          )?.[1];
+        if (id && !files.has(id)) {
+          const name = link.textContent.replace(/\s+/g, " ").trim();
+          files.set(id, {
+            id,
+            name: (name || `Notification ${id}`).slice(0, 500),
+          });
+          if (files.size === 40) return [...files.values()];
+        }
+      }
+    }
+    return [...files.values()];
+  };
+
   const assignments = [];
   const successfulCourseIds = [];
   const fetchCourse = async (course) => {
@@ -875,9 +945,14 @@ async function syncInPage(baseOrigin) {
         malformedForCourse += 1;
         continue;
       }
+      const notificationFiles =
+        row.published !== false && dueAt && Date.parse(dueAt) >= Date.now()
+          ? readFileReferences(row.description)
+          : [];
       normalized.push({
         id,
         courseId,
+        ...(notificationFiles.length ? { notificationFiles } : {}),
         name: row.name.trim().slice(0, 500),
         dueAt,
         htmlUrl: htmlUrl.href,
@@ -941,6 +1016,9 @@ async function syncInPage(baseOrigin) {
     catalogueComplete: !catalogue.truncated && skippedMalformedItems === 0,
     skippedMalformedItems,
   };
+  if (utf8ByteLengthInPage(JSON.stringify(value)) > maximumResultBytes) {
+    for (const assignment of assignments) delete assignment.notificationFiles;
+  }
   if (utf8ByteLengthInPage(JSON.stringify(value)) > maximumResultBytes) {
     return { ok: false, category: "read_failed", limit: true };
   }
@@ -1096,7 +1174,17 @@ export class CanvasBrowserAdapter {
       const url = page.url();
       return url !== "about:blank" && this.policy.isNavigationAllowed(url);
     });
-    return allowedPage ?? pages.at(-1);
+    return (
+      allowedPage ??
+      pages.find((page) => page.url() === "about:blank") ??
+      pages.find((page) => {
+        try {
+          return this.policy.allowedOrigins.has(new URL(page.url()).origin);
+        } catch {
+          return false;
+        }
+      })
+    );
   }
 
   async openLogin() {
@@ -1201,6 +1289,143 @@ export class CanvasBrowserAdapter {
     } catch {
       throw new CanvasBrowserError("read_failed");
     }
+  }
+
+  async discoverNotificationCandidates(courseIds) {
+    if (
+      !Array.isArray(courseIds) ||
+      courseIds.length > 200 ||
+      courseIds.some((id) => typeof id !== "string" || !/^\d+$/.test(id))
+    )
+      throw new CanvasBrowserError("read_failed");
+    await this.ensureCanvasOrigin();
+    let courses;
+    try {
+      courses = await this.evaluateWithTimeout(
+        notificationDiscoveryInPage,
+        { origin: this.baseUrl.origin, courseIds },
+        180_000,
+      );
+    } catch {
+      throw new CanvasBrowserError("network_error");
+    }
+    return notificationCandidates(courses, this.baseUrl.origin);
+  }
+
+  async readNotificationPage(source, courseId) {
+    if (
+      !/^\d+$/.test(source.id) ||
+      !/^\d+$/.test(courseId) ||
+      typeof source.slug !== "string" ||
+      /[/?#]/.test(source.slug)
+    )
+      throw new CanvasBrowserError("read_failed");
+    await this.ensureCanvasOrigin();
+    const page = await this.readNotificationResource(
+      async ({ origin, courseId, slug }) => {
+        const response = await fetch(
+          `${origin}/api/v1/courses/${courseId}/pages/${encodeURIComponent(slug)}`,
+          {
+            credentials: "include",
+            redirect: "error",
+            signal: AbortSignal.timeout(20_000),
+          },
+        );
+        if (!response.ok) return { status: response.status };
+        const page = await response.json();
+        return {
+          id: String(page.page_id),
+          title: page.title,
+          body: page.body,
+          updatedAt: page.updated_at,
+          published: page.published,
+        };
+      },
+      { origin: this.baseUrl.origin, courseId, slug: source.slug },
+      30_000,
+    );
+    if (
+      page.id !== source.id ||
+      page.published === false ||
+      typeof page.body !== "string" ||
+      page.body.length > 500_000 ||
+      typeof page.title !== "string" ||
+      typeof page.updatedAt !== "string"
+    )
+      throw new CanvasBrowserError("read_failed");
+    const url = new URL(
+      `/courses/${courseId}/pages/${encodeURIComponent(source.slug)}`,
+      this.baseUrl,
+    ).href;
+    const text = `${page.title}\nSource: ${url}\n\n${notificationPageText(page.body)}\n`;
+    return {
+      id: page.id,
+      name: `${page.title}.txt`,
+      updatedAt: page.updatedAt,
+      mime: "text/plain",
+      text,
+    };
+  }
+
+  async readNotificationFile(fileId) {
+    if (!/^\d+$/.test(fileId)) throw new CanvasBrowserError("read_failed");
+    await this.ensureCanvasOrigin();
+    const file = await this.readNotificationResource(
+      async ({ origin, id }) => {
+        const response = await fetch(`${origin}/api/v1/files/${id}`, {
+          credentials: "include",
+          redirect: "error",
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!response.ok) return { status: response.status };
+        const value = await response.json();
+        return {
+          id: String(value.id),
+          name: value.display_name || value.filename,
+          url: value.url,
+          updatedAt: value.updated_at,
+          size: value.size,
+          mime: value["content-type"],
+          locked: value.locked_for_user,
+        };
+      },
+      { origin: this.baseUrl.origin, id: fileId },
+      30_000,
+    );
+    if (
+      file.id !== fileId ||
+      file.locked ||
+      !Number.isSafeInteger(file.size) ||
+      file.size <= 0 ||
+      file.size > 10_000_000 ||
+      typeof file.name !== "string" ||
+      typeof file.updatedAt !== "string"
+    )
+      throw new CanvasBrowserError("read_failed");
+    return file;
+  }
+
+  async readNotificationResource(read, argument, timeoutMs) {
+    let result;
+    try {
+      result = await this.evaluateWithTimeout(read, argument, timeoutMs);
+    } catch {
+      throw new CanvasBrowserError("network_error");
+    }
+    if (result.status) throw new NotificationRequestError(result.status);
+    return result;
+  }
+
+  async downloadNotification(file) {
+    const cookies = await this.context.cookies(this.baseUrl.origin);
+    const cookie = cookies
+      .map(({ name, value }) => `${name}=${value}`)
+      .join("; ");
+    return downloadNotificationFile({
+      url: file.url,
+      canvasOrigin: this.baseUrl.origin,
+      cookie,
+    });
   }
 
   async close() {

@@ -7,8 +7,13 @@ export const DEFAULT_API_BASE = "https://organato.etphli.workers.dev";
 export const MAX_JSON_BYTES = 8 * 1024 * 1024;
 export const MAX_RESULT_BYTES = 3_000_000;
 export const MAX_ORIGIN_LIST_ENTRIES = 16;
-export const DEFAULT_SSO_ALLOWLIST = Object.freeze([
+export const CANVAS_SIGN_IN_ORIGINS = Object.freeze([
   "https://emanuelschool-login.cloudworkengine.net",
+  "https://fc63458d-dae7-4444-9cbe-912a1c3529e1.syd.login.instructure.com",
+  "https://sso.canvaslms.com",
+]);
+export const DEFAULT_SSO_ALLOWLIST = Object.freeze([
+  ...CANVAS_SIGN_IN_ORIGINS,
   "https://emanuel.files.cloudworkengine.net.au",
   "https://theme.files.cloudworkengine.net.au",
   "https://fonts.googleapis.com",
@@ -294,7 +299,7 @@ export class DestinationPolicy {
         !url.username &&
         !url.password &&
         (url.origin === this.canvasOrigin ||
-          url.origin === "https://emanuelschool-login.cloudworkengine.net")
+          CANVAS_SIGN_IN_ORIGINS.includes(url.origin))
       );
     } catch {
       return false;

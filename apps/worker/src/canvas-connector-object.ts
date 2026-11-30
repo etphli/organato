@@ -147,6 +147,22 @@ export class CanvasConnector {
       return json({ ok: true });
     }
     const state = await this.ctx.storage.get<ConnectorState>("state");
+    const rotation = await this.ctx.storage.get<{
+      oldKey: string;
+      newKey: string;
+    }>("keyRotation");
+    if (state && rotation) {
+      const device = await this.env.DB.prepare(
+        "SELECT token_hash FROM canvas_connector_device WHERE workspace_id = ? AND token_hash IN (?, ?) AND revoked_at IS NULL",
+      )
+        .bind(state.workspaceId, rotation.oldKey, rotation.newKey)
+        .first<{ token_hash: string }>();
+      if (device) {
+        state.deviceKey = device.token_hash;
+        await this.save(state);
+      }
+      await this.ctx.storage.delete("keyRotation");
+    }
     if (!state || !state.paired) {
       if (url.pathname === "/status")
         return json({
@@ -164,10 +180,52 @@ export class CanvasConnector {
       return fail("Pair your Raspberry Pi first.", 410);
     }
     if (
-      ["/poll", "/result", "/device-socket"].includes(url.pathname) &&
+      [
+        "/poll",
+        "/result",
+        "/device-socket",
+        "/rotate-key",
+        "/notification-updated",
+      ].includes(url.pathname) &&
       request.headers.get("X-Connector-Key") !== state.deviceKey
     ) {
       return fail("This connector has been replaced.", 410);
+    }
+    if (url.pathname === "/notification-updated") {
+      const input = z
+        .object({ userId: z.string().min(1).max(100) })
+        .strict()
+        .parse(await request.json());
+      if (state.identity?.id !== input.userId)
+        return fail("Canvas account changed.", 409);
+      state.lastSyncAt = new Date().toISOString();
+      await this.save(state);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/rotate-key") {
+      const input = z
+        .object({ newTokenHash: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+        .strict()
+        .parse(await request.json());
+      await this.ctx.storage.put("keyRotation", {
+        oldKey: state.deviceKey,
+        newKey: input.newTokenHash,
+      });
+      const updated = await this.env.DB.prepare(
+        "UPDATE canvas_connector_device SET token_hash = ? WHERE workspace_id = ? AND token_hash = ? AND revoked_at IS NULL",
+      )
+        .bind(input.newTokenHash, state.workspaceId, state.deviceKey)
+        .run();
+      if (!updated.meta.changes) {
+        await this.ctx.storage.delete("keyRotation");
+        return fail("Device credential changed.", 409);
+      }
+      state.deviceKey = input.newTokenHash;
+      await this.save(state);
+      await this.ctx.storage.delete("keyRotation");
+      for (const ws of this.ctx.getWebSockets("device"))
+        ws.close(1000, "Device credential rotated");
+      return json({ ok: true });
     }
     await this.expire(state);
     if (url.pathname === "/status") {
@@ -424,12 +482,18 @@ export class CanvasConnector {
           : {}),
       });
       if (result.status === "error") {
+        if (state.loginSession) await this.closeView(state);
+        state.candidateIdentity = null;
         state.error =
           result.error === "login_required"
             ? "Canvas needs you to sign in again."
             : "Canvas could not be read. Try again shortly.";
         if (result.diagnostic) {
           const messages = {
+            login_navigation_failed:
+              "The Pi could not reach the Canvas sign-in page. Check the school sign-in allowlist, then try sign-in again.",
+            login_page_blank:
+              "The Canvas sign-in page did not open. Try sign-in again.",
             profile_in_use:
               "The Pi browser profile is already in use. Restart the connector service.",
             display_unavailable:

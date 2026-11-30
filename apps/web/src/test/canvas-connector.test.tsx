@@ -495,3 +495,51 @@ describe("Canvas connector settings", () => {
     );
   });
 });
+
+describe("Canvas sign-in error recovery", () => {
+  it("offers sign-in recovery when a failed login left an active session and a previous identity", async () => {
+    let currentStatus = connectorStatus("error", {
+      identity,
+      loginExpiresAt: futureIso(600_000),
+      error: "Canvas could not be read. Try again shortly.",
+    });
+    const request = requestRecorder(async (path) => {
+      if (path === "/api/session") return { recentAuthentication: true };
+      if (path === "/api/integrations/canvas/connector") return currentStatus;
+      if (path.endsWith("/login")) {
+        currentStatus = connectorStatus("signing_in", {
+          identity,
+          loginExpiresAt: futureIso(600_000),
+        });
+        return { ok: true };
+      }
+      if (path.endsWith("/view"))
+        return {
+          url: "wss://organato.etphli.workers.dev/api/canvas-view?ticket=test",
+          expiresAt: futureIso(600_000),
+        };
+      throw new Error(`Unexpected request ${path}`);
+    });
+    render(
+      <CanvasConnectorSection
+        request={request}
+        rfbFactory={async () => ({
+          disconnect: vi.fn(),
+          focus: vi.fn(),
+          sendKey: vi.fn(),
+        })}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Try sign-in again" }),
+    );
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => path.endsWith("/login"))).toBe(
+        true,
+      ),
+    );
+    expect(request.mock.calls.some(([path]) => path.endsWith("/sync"))).toBe(
+      false,
+    );
+  });
+});

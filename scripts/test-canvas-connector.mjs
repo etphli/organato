@@ -53,6 +53,7 @@ try {
       CANVAS_CONNECTOR: { className: "CanvasConnector", useSQLite: true },
     },
     d1Databases: { DB: "connector-test" },
+    kvNamespaces: ["ATTACHMENTS"],
     bindings: {
       APP_ORIGIN: "https://organato.test",
       CONNECTOR_PUBLIC_ORIGIN: "https://worker.test",
@@ -167,13 +168,36 @@ try {
   await ok(userRequest("/login", "alice", {}));
   let poll = await ok(deviceRequest("/poll", paired.token));
   assert.equal(poll.command.kind, "login");
-  const loginSession = poll.loginSession.id;
+  let loginSession = poll.loginSession.id;
   await ok(
     deviceRequest("/result", paired.token, {
       commandId: poll.command.id,
       status: "login_ready",
     }),
   );
+  await ok(userRequest("/verify", "alice", {}));
+  const failedVerify = await ok(deviceRequest("/poll", paired.token));
+  await ok(
+    deviceRequest("/result", paired.token, {
+      commandId: failedVerify.command.id,
+      status: "error",
+      error: "read_failed",
+    }),
+  );
+  assert.equal(
+    (await ok(userRequest(""))).loginExpiresAt,
+    null,
+    "Failed sign-in must release the sign-in session",
+  );
+  await ok(userRequest("/login", "alice", {}));
+  poll = await ok(deviceRequest("/poll", paired.token));
+  await ok(
+    deviceRequest("/result", paired.token, {
+      commandId: poll.command.id,
+      status: "login_ready",
+    }),
+  );
+  loginSession = poll.loginSession.id;
   const deviceSocketResponse = await mf.dispatchFetch(
     `https://worker.test/api/canvas-device/socket?sessionId=${loginSession}`,
     {
@@ -252,6 +276,7 @@ try {
         updatedAt: now,
         published: true,
         submitted: false,
+        notificationFiles: [{ id: "99", name: "Assessment notification.pdf" }],
       },
     ],
     partialFailures: [],
@@ -298,6 +323,544 @@ try {
     ).encrypted_credential,
     null,
   );
+  const notification = await db
+    .prepare("SELECT * FROM attachment_link WHERE workspace_id = 'alice'")
+    .first();
+  assert.equal(notification.url, "https://canvas.test/courses/7/files/99");
+  assert.equal(notification.link_type, "brief");
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM attachment_link WHERE workspace_id = 'alice'",
+        )
+        .first()
+    ).n,
+    1,
+    "Replay must not duplicate notification links",
+  );
+  const notificationMetadata = {
+    assignmentId: "12",
+    courseId: "7",
+    fileId: "99",
+    userId: "42",
+    name: "Assessment notification.pdf",
+    updatedAt: now,
+    mime: "application/pdf",
+  };
+  assert.equal(
+    (
+      await ok(
+        deviceRequest("/attachment-status", paired.token, notificationMetadata),
+      )
+    ).needed,
+    true,
+  );
+  assert.equal(
+    (
+      await ok(
+        deviceRequest("/attachment-status", paired.token, {
+          ...notificationMetadata,
+          userId: "bob",
+        }),
+      )
+    ).needed,
+    false,
+  );
+  async function uploadNotification(
+    metadata = notificationMetadata,
+    contents = "%PDF-1.4 notification",
+  ) {
+    const form = new FormData();
+    form.set("metadata", JSON.stringify(metadata));
+    form.set(
+      "file",
+      new File([contents], "notification.pdf", { type: "application/pdf" }),
+    );
+    const request = new Request(
+      "https://worker.test/api/canvas-device/attachment-upload",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${paired.token}` },
+        body: form,
+      },
+    );
+    return mf.dispatchFetch(request.url, {
+      method: "POST",
+      headers: Object.fromEntries(request.headers),
+      body: await request.arrayBuffer(),
+    });
+  }
+  assert.equal(
+    (await uploadNotification({ ...notificationMetadata, userId: "bob" }))
+      .status,
+    404,
+  );
+  assert.equal(
+    (await uploadNotification({ ...notificationMetadata, fileId: "100" }))
+      .status,
+    404,
+  );
+  assert.equal((await ok(uploadNotification())).copied, true);
+  assert.equal(
+    (await ok(uploadNotification())).copied,
+    false,
+    "Duplicate delivery reuses stored notification",
+  );
+  assert.equal(
+    (
+      await ok(
+        deviceRequest("/attachment-status", paired.token, notificationMetadata),
+      )
+    ).needed,
+    false,
+  );
+  const storedNotification = await db
+    .prepare("SELECT * FROM attachment_link WHERE workspace_id = 'alice'")
+    .first();
+  const storedBytes = await (
+    await mf.getKVNamespace("ATTACHMENTS")
+  ).get(storedNotification.url.slice(5));
+  assert.equal(storedBytes, "%PDF-1.4 notification");
+  const fileResponse = await mf.dispatchFetch(
+    `https://worker.test/api/attachments/${notification.id}/file`,
+    { headers: { Cookie: "organato_session=alice" } },
+  );
+  assert.equal(fileResponse.status, 200);
+  assert.match(fileResponse.headers.get("cache-control"), /\bno-store\b/);
+  assert.equal(await fileResponse.text(), "%PDF-1.4 notification");
+  assert.equal(
+    (
+      await mf.dispatchFetch(
+        `https://worker.test/api/attachments/${notification.id}/file`,
+        { headers: { Cookie: "organato_session=bob" } },
+      )
+    ).status,
+    404,
+  );
+  const oldDeviceToken = paired.token;
+  const rotatedDeviceToken = "r".repeat(64);
+  await ok(
+    deviceRequest("/rotate-token", oldDeviceToken, {
+      newTokenHash: hash(rotatedDeviceToken),
+    }),
+  );
+  assert.equal(
+    (
+      await mf.dispatchFetch(
+        "https://worker.test/api/canvas-device/credential",
+        { headers: { Authorization: `Bearer ${oldDeviceToken}` } },
+      )
+    ).status,
+    410,
+  );
+  assert.equal(
+    (
+      await mf.dispatchFetch(
+        "https://worker.test/api/canvas-device/credential",
+        { headers: { Authorization: `Bearer ${rotatedDeviceToken}` } },
+      )
+    ).status,
+    200,
+  );
+  paired.token = rotatedDeviceToken;
+  assert.equal(
+    (await ok(userRequest(""))).identity.id,
+    identity.id,
+    "Credential rotation preserves the confirmed Canvas account",
+  );
+  assert.equal(
+    (await ok(deviceRequest("/poll", paired.token))).command,
+    null,
+    "Rotated credential also authenticates to the Durable Object",
+  );
+  const newerMetadata = {
+    ...notificationMetadata,
+    updatedAt: new Date(Date.now() + 1000).toISOString(),
+  };
+  assert.equal(
+    (await ok(uploadNotification(newerMetadata, "%PDF-1.4 updated"))).copied,
+    true,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM attachment_link WHERE workspace_id = 'alice'",
+        )
+        .first()
+    ).n,
+    1,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM storage_deletion_queue WHERE workspace_id = 'alice'",
+        )
+        .first()
+    ).n,
+    1,
+  );
+  await ok(deviceRequest("/result", paired.token, result));
+  assert.match(
+    (
+      await db
+        .prepare("SELECT url FROM attachment_link WHERE workspace_id = 'alice'")
+        .first()
+    ).url,
+    /^kv:\/\//,
+    "Sync must preserve downloaded notification",
+  );
+  const retriedMetadata = {
+    ...newerMetadata,
+    updatedAt: new Date(Date.now() + 2000).toISOString(),
+  };
+  await db
+    .prepare(
+      `CREATE TRIGGER reject_notification_link BEFORE UPDATE OF url ON attachment_link
+    BEGIN SELECT RAISE(IGNORE); END;`,
+    )
+    .run();
+  assert.equal((await uploadNotification(retriedMetadata)).status, 409);
+  await db.prepare("DROP TRIGGER reject_notification_link").run();
+  assert.equal((await ok(uploadNotification(retriedMetadata))).copied, true);
+  const linkedAfterRetry = await db
+    .prepare("SELECT url FROM attachment_link WHERE id = ?")
+    .bind(notification.id)
+    .first();
+  const deletionKeys = await db
+    .prepare(
+      "SELECT storage_key FROM storage_deletion_queue WHERE workspace_id = 'alice'",
+    )
+    .all();
+  assert.equal(deletionKeys.results.length, 3);
+  assert.ok(
+    deletionKeys.results.every(
+      (row) => `kv://${row.storage_key}` !== linkedAfterRetry.url,
+    ),
+    "Cleanup must never target the successful copy of the same source version",
+  );
+  // A failed D1 batch must leave the staged KV key discoverable by cleanup.
+  await db
+    .prepare(
+      `CREATE TRIGGER abort_notification_link BEFORE UPDATE OF url ON attachment_link
+    BEGIN SELECT RAISE(ABORT, 'injected link failure'); END;`,
+    )
+    .run();
+  const failedUpdate = await uploadNotification({
+    ...retriedMetadata,
+    updatedAt: new Date(Date.now() + 3000).toISOString(),
+  });
+  assert.equal(failedUpdate.status, 500);
+  await db.prepare("DROP TRIGGER abort_notification_link").run();
+  const queuedAfterAbort = await db
+    .prepare(
+      "SELECT storage_key, next_attempt_at FROM storage_deletion_queue WHERE workspace_id = 'alice'",
+    )
+    .all();
+  const previouslyQueued = new Set(
+    deletionKeys.results.map((row) => row.storage_key),
+  );
+  const [stagedUpload, ...otherUploads] = queuedAfterAbort.results.filter(
+    (row) => !previouslyQueued.has(row.storage_key),
+  );
+  assert.ok(
+    stagedUpload,
+    "The aborted upload must leave its own cleanup entry",
+  );
+  assert.equal(otherUploads.length, 0);
+  assert.ok(Date.parse(stagedUpload.next_attempt_at) > Date.now());
+  assert.notEqual(`kv://${stagedUpload.storage_key}`, linkedAfterRetry.url);
+  assert.ok(
+    await (
+      await mf.getKVNamespace("ATTACHMENTS")
+    ).get(stagedUpload.storage_key),
+  );
+  const restoreHeaders = {
+    Cookie: "organato_session=alice",
+    "Content-Type": "application/json",
+    Origin: "https://organato.test",
+    "X-CSRF-Token": "csrf",
+  };
+  const backup = await ok(
+    mf.dispatchFetch("https://worker.test/api/export", {
+      headers: restoreHeaders,
+    }),
+  );
+  const backedUpAttachment = backup.items
+    .flatMap((item) => item.attachments)
+    .find((entry) => entry.id === notification.id);
+  assert.ok(backedUpAttachment);
+  backedUpAttachment.url = "kv://bob/private.pdf";
+  const restore = await mf.dispatchFetch(
+    "https://worker.test/api/import/apply",
+    {
+      method: "POST",
+      headers: restoreHeaders,
+      body: JSON.stringify({ backup, confirmation: "RESTORE ORGANATO" }),
+    },
+  );
+  assert.equal(restore.status, 400);
+  assert.equal(
+    (await restore.json()).error,
+    "Backup references a file outside this workspace.",
+  );
+  // Broader discovery attaches notices to manual work and empty Canvas descriptions.
+  const matchingYear = new Date(expiry).getUTCFullYear();
+  const discoveryCases = [
+    {
+      id: "manual-geography",
+      courseId: "8",
+      name: "Year 9 Geography yearly exam",
+      subject: "09 Geography",
+      source: { kind: "file", id: "801" },
+      document: `NOTIFICATION ${matchingYear} Year 9 Geography AT 4 Yearly Exam.pdf`,
+      type: "manual",
+    },
+    {
+      id: "manual-commerce",
+      courseId: "9",
+      name: "Year 9 Commerce yearly exam",
+      subject: "09 Commerce",
+      source: { kind: "file", id: "901" },
+      document: `${matchingYear} Year 9 Commerce Assessment Task 4 Yearly Exam Notification.pdf`,
+      type: "manual",
+    },
+    {
+      id: "canvas-science",
+      courseId: "10",
+      name: "09 SCI Checkpoint 4: Topic Test",
+      subject: "09 Science",
+      source: { kind: "file", id: "1001" },
+      document: `${matchingYear} Year 9 Science Checkpoint 4 Notification.pdf`,
+      type: "canvas",
+    },
+    {
+      id: "manual-computing",
+      courseId: "11",
+      name: "Year 9 Computing Technology yearly exam",
+      subject: "Stage 5 Computing Technology",
+      source: {
+        kind: "page",
+        id: "1101",
+        slug: "year-9-final-examination-notification",
+      },
+      document: "Year 9 Assessment Task 3 - Final Examination Notification",
+      type: "manual",
+    },
+  ];
+  for (const example of discoveryCases) {
+    const subjectId = `alice:discovery-${example.courseId}`;
+    await db
+      .prepare(
+        "INSERT INTO subject (id,workspace_id,canvas_course_id,display_name,colour,created_at,updated_at) VALUES (?,'alice',?,?,'#a78bfa',?,?)",
+      )
+      .bind(subjectId, `alice:${example.courseId}`, example.subject, now, now)
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO item (id,workspace_id,kind,classification,source_type,display_name,working_status,calendar_sync_state,subject_id,due_at,notes_markdown,canvas_course_id,canvas_assignment_id,canvas_base_url_hash,created_at,updated_at)
+      VALUES (?,'alice','work','both',?,?,'not_started','synced',?,?,'My own exam notes',?,?,?,?,?)`,
+      )
+      .bind(
+        example.id,
+        example.type,
+        example.name,
+        subjectId,
+        expiry,
+        example.type === "canvas" ? `alice:${example.courseId}` : null,
+        example.type === "canvas" ? "science-assignment" : null,
+        example.type === "canvas"
+          ? `alice:${hash("https://canvas.test")}`
+          : null,
+        now,
+        now,
+      )
+      .run();
+  }
+  const discoveryIds = discoveryCases.map((example) => example.id);
+  const placeholders = discoveryIds.map(() => "?").join(",");
+  const beforeDiscovery = await db
+    .prepare(`SELECT * FROM item WHERE id IN (${placeholders}) ORDER BY id`)
+    .bind(...discoveryIds)
+    .all();
+  const discoveredCourses = await ok(
+    mf.dispatchFetch(
+      "https://worker.test/api/canvas-device/notification-courses",
+      { headers: { Authorization: `Bearer ${paired.token}` } },
+    ),
+  );
+  assert.ok(
+    discoveryCases.every((example) =>
+      discoveredCourses.courseIds.includes(example.courseId),
+    ),
+  );
+  const candidates = discoveryCases.map((example) => ({
+    courseId: example.courseId,
+    source: example.source,
+    name: example.document,
+    contextTitle: "",
+    dueAt: null,
+  }));
+  assert.equal(
+    (
+      await deviceRequest("/notification-discovery", paired.token, {
+        userId: "bob",
+        candidates,
+      })
+    ).status,
+    409,
+  );
+  const discovered = await ok(
+    deviceRequest("/notification-discovery", paired.token, {
+      userId: identity.id,
+      candidates,
+    }),
+  );
+  assert.equal(discovered.matches.length, 4);
+  await ok(
+    deviceRequest("/notification-discovery", paired.token, {
+      userId: identity.id,
+      candidates,
+    }),
+  );
+  assert.deepEqual(
+    (
+      await db
+        .prepare(`SELECT * FROM item WHERE id IN (${placeholders}) ORDER BY id`)
+        .bind(...discoveryIds)
+        .all()
+    ).results,
+    beforeDiscovery.results,
+    "Matching must preserve manual names, dates, notes, source type and item versions",
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM attachment_link WHERE item_id IN (${placeholders})`,
+        )
+        .bind(...discoveryIds)
+        .first()
+    ).n,
+    4,
+    "Repeated discovery must not duplicate notices",
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM item_history WHERE item_id IN (${placeholders}) AND action='canvas_notification_matched'`,
+        )
+        .bind(...discoveryIds)
+        .first()
+    ).n,
+    4,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM attachment_link WHERE workspace_id='bob'",
+        )
+        .first()
+    ).n,
+    0,
+  );
+  for (const match of discovered.matches) {
+    const isPage = match.source.kind === "page";
+    const metadata = {
+      ...match,
+      userId: identity.id,
+      name: isPage ? "Notification.txt" : "Notification.pdf",
+      updatedAt: now,
+      mime: isPage ? "text/plain" : "application/pdf",
+    };
+    assert.equal(
+      (await ok(deviceRequest("/attachment-status", paired.token, metadata)))
+        .needed,
+      true,
+    );
+    const form = new FormData();
+    form.set("metadata", JSON.stringify(metadata));
+    form.set(
+      "file",
+      new File(
+        [
+          isPage
+            ? "Exam date: To be confirmed"
+            : "%PDF assessment notification",
+        ],
+        metadata.name,
+        { type: metadata.mime },
+      ),
+    );
+    const request = new Request(
+      "https://worker.test/api/canvas-device/attachment-upload",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${paired.token}` },
+        body: form,
+      },
+    );
+    await ok(
+      mf.dispatchFetch(request.url, {
+        method: "POST",
+        headers: Object.fromEntries(request.headers),
+        body: await request.arrayBuffer(),
+      }),
+    );
+    assert.equal(
+      (await ok(deviceRequest("/attachment-status", paired.token, metadata)))
+        .needed,
+      false,
+    );
+    const attachment = await db
+      .prepare("SELECT id,url FROM attachment_link WHERE item_id=?")
+      .bind(match.target.id)
+      .first();
+    assert.match(attachment.url, /^kv:\/\//);
+    const response = await mf.dispatchFetch(
+      `https://worker.test/api/attachments/${attachment.id}/file`,
+      { headers: { Cookie: "organato_session=alice" } },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), metadata.mime);
+    assert.equal(
+      await response.text(),
+      isPage ? "Exam date: To be confirmed" : "%PDF assessment notification",
+    );
+    assert.equal(
+      (
+        await mf.dispatchFetch(
+          `https://worker.test/api/attachments/${attachment.id}/file`,
+          { headers: { Cookie: "organato_session=bob" } },
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await ok(
+          deviceRequest("/attachment-status", paired.token, {
+            ...metadata,
+            courseId: "999",
+          }),
+        )
+      ).needed,
+      false,
+    );
+  }
+  await db
+    .prepare(`DELETE FROM item WHERE id IN (${placeholders})`)
+    .bind(...discoveryIds)
+    .run();
+  for (const example of discoveryCases)
+    await db
+      .prepare("DELETE FROM subject WHERE id=?")
+      .bind(`alice:discovery-${example.courseId}`)
+      .run();
   await db
     .prepare(
       "UPDATE item SET display_name='My own title' WHERE workspace_id='alice'",

@@ -131,11 +131,25 @@ function validatePending(value) {
   return { commandId: value.commandId, result };
 }
 
+async function writePendingResult(file, commandId, result) {
+  const pending = validatePending({ commandId, result });
+  const encoded = JSON.stringify(pending);
+  if (new TextEncoder().encode(encoded).byteLength > MAX_RESULT_BYTES) {
+    throw new ProtocolError("The pending result exceeded the safe size limit.");
+  }
+  await writeJsonAtomic(file, pending);
+  return pending;
+}
+
 export class DurableState {
   constructor(stateDir = DEFAULT_STATE_DIR) {
     this.stateDir = resolvedStateDir(stateDir);
     this.credentialFile = childPath(this.stateDir, "device-credential.json");
     this.pendingFile = childPath(this.stateDir, "pending-result.json");
+    this.notificationFile = childPath(
+      this.stateDir,
+      "pending-notifications.json",
+    );
     this.profileDir = childPath(this.stateDir, "chromium-profile");
   }
 
@@ -161,24 +175,60 @@ export class DurableState {
   }
 
   async savePending(commandId, result) {
-    const pending = validatePending({ commandId, result });
-    const encoded = JSON.stringify(pending);
-    if (new TextEncoder().encode(encoded).byteLength > MAX_RESULT_BYTES) {
-      throw new ProtocolError(
-        "The pending result exceeded the safe size limit.",
-      );
-    }
-    await writeJsonAtomic(this.pendingFile, pending);
-    return pending;
+    return writePendingResult(this.pendingFile, commandId, result);
   }
 
   async clearPending() {
     await removeOwnedPath(this.pendingFile);
   }
 
+  async loadPendingNotifications() {
+    const value = await readJson(
+      this.notificationFile,
+      "pending notifications",
+    );
+    return value === null ? null : validatePending(value);
+  }
+
+  async savePendingNotifications(commandId, result) {
+    const previous = await this.loadPendingNotifications();
+    const sameIdentity = previous?.result.identity?.id === result.identity.id;
+    const assignments = new Map();
+    const pending = sameIdentity ? previous.result.data.assignments : [];
+    for (const assignment of [...pending, ...result.data.assignments]) {
+      if (!assignment.notificationFiles?.length) continue;
+      const key = JSON.stringify([assignment.courseId, assignment.id]);
+      const files = assignments.get(key)?.notificationFiles ?? new Map();
+      for (const file of assignment.notificationFiles)
+        files.set(file.id, { id: file.id });
+      assignments.set(key, {
+        id: assignment.id,
+        courseId: assignment.courseId,
+        notificationFiles: files,
+      });
+    }
+    await writePendingResult(this.notificationFile, commandId, {
+      identity: { id: result.identity.id },
+      data: {
+        assignments: Array.from(
+          assignments.values(),
+          ({ notificationFiles, ...assignment }) => ({
+            ...assignment,
+            notificationFiles: [...notificationFiles.values()],
+          }),
+        ),
+      },
+    });
+  }
+
+  async clearPendingNotifications() {
+    await removeOwnedPath(this.notificationFile);
+  }
+
   async clearCredentialAndProfile() {
     await removeOwnedPath(this.credentialFile);
-    await removeOwnedPath(this.pendingFile);
+    await this.clearPending();
+    await this.clearPendingNotifications();
     await removeOwnedPath(this.profileDir);
   }
 }

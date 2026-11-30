@@ -174,7 +174,7 @@ async function setup() {
     expect(response.status).toBe(201);
     return (await response.json<{ item: OrganatoItem }>()).item;
   }
-  return { sqlite, request, key, create, owner };
+  return { sqlite, request, key, create, owner, env };
 }
 
 describe("API keys through the production request pipeline", () => {
@@ -648,5 +648,86 @@ describe("API keys through the production request pipeline", () => {
     expect(
       sqlite.prepare("SELECT COUNT(*) AS count FROM api_key").get()?.count,
     ).toBe(0);
+  });
+});
+
+describe("API-key notification downloads", () => {
+  it("lets a read key download its own stored notification and rejects another workspace", async () => {
+    const { sqlite, request, key, create, owner, env } = await setup();
+    const writer = await key();
+    const reader = await key("read");
+    const item = await create(writer.token);
+    sqlite
+      .prepare(
+        "INSERT INTO attachment_link (id, item_id, workspace_id, label, url, link_type, created_at) VALUES (?, ?, ?, ?, ?, 'brief', datetime('now'))",
+      )
+      .run(
+        "notification",
+        item.id,
+        owner,
+        "Notification.pdf",
+        `kv://${owner}/${item.id}/notification.pdf`,
+      );
+    sqlite
+      .prepare(
+        "INSERT INTO attachment_link (id, item_id, workspace_id, label, url, link_type, created_at) VALUES ('other-notification', 'other-item', 'other@example.com', 'Private.pdf', 'kv://other@example.com/other-item/private.pdf', 'brief', datetime('now'))",
+      )
+      .run();
+    const removedKeys: string[] = [];
+    env.ATTACHMENTS = {
+      delete: async (storageKey: string) => {
+        removedKeys.push(storageKey);
+      },
+      getWithMetadata: async () => ({
+        value: new TextEncoder().encode("%PDF notification").buffer,
+        metadata: { contentType: "application/pdf" },
+      }),
+    } as unknown as KVNamespace;
+    const downloaded = await request("/api/v1/attachments/notification/file", {
+      token: reader.token,
+    });
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.headers.get("Content-Type")).toBe("application/pdf");
+    expect(await downloaded.text()).toBe("%PDF notification");
+    expect(
+      (
+        await request("/api/v1/attachments/other-notification/file", {
+          token: reader.token,
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (await request("/api/v1/attachments/notification/file")).status,
+    ).toBe(401);
+    sqlite
+      .prepare("UPDATE attachment_link SET url = ? WHERE id = 'notification'")
+      .run("kv://other@example.com/other-item/private.pdf");
+    expect(
+      (
+        await request("/api/v1/attachments/notification/file", {
+          token: reader.token,
+        })
+      ).status,
+    ).toBe(404);
+
+    const removed = await request(
+      `/api/v1/items/${item.id}/attachments/notification`,
+      {
+        method: "DELETE",
+        token: writer.token,
+        body: {},
+      },
+    );
+    expect(removed.status).toBe(200);
+    expect(removedKeys).toEqual([]);
+    expect(
+      (
+        await request("/api/v1/items/unknown/attachments/upload", {
+          method: "POST",
+          token: writer.token,
+          body: {},
+        })
+      ).status,
+    ).toBe(404);
   });
 });

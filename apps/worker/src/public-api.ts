@@ -23,6 +23,7 @@ const publishedRoutes = new Set([
   "DELETE /items/:id/links/:linkId",
   "POST /items/:id/attachments",
   "DELETE /items/:id/attachments/:attachmentId",
+  "GET /attachments/:attachmentId/file",
   "GET /subjects",
   "POST /subjects",
   "PATCH /subjects/:id",

@@ -71,6 +71,8 @@ blank for the verified Emanuel defaults. The connector allows the Canvas
 origin plus these exact HTTPS origins:
 
 - `https://emanuelschool-login.cloudworkengine.net`
+- `https://fc63458d-dae7-4444-9cbe-912a1c3529e1.syd.login.instructure.com`
+- `https://sso.canvaslms.com`
 - `https://emanuel.files.cloudworkengine.net.au`
 - `https://theme.files.cloudworkengine.net.au`
 - `https://fonts.googleapis.com`
@@ -175,7 +177,7 @@ downloads, password saving, autofill, and browser sync.
 
 Use Disconnect in Organato before giving away or retiring the Pi. When the
 Worker returns HTTP 410, the connector stops the viewer and browser, removes
-only its credential, pending result, and Chromium profile inside the owned
+only its credential, pending results and notifications, and Chromium profile inside the owned
 state directory, and then acknowledges erasure with the old in-memory Bearer
 token. It clears that token immediately and stops; it never restores access
 after revocation. If the acknowledgement cannot reach the Worker, Organato
@@ -401,3 +403,55 @@ and the request route policy. They do not perform a school login or claim a
 Raspberry Pi hardware test. An optional public login smoke can be run on a
 device with Chromium and Xvfb using `ORGANATO_CANVAS_SMOKE=1`; it enters no
 credentials.
+
+## Assignment notification files and token rotation
+
+After the Worker and Pi connector are upgraded, a Canvas sync discovers file links
+in the instructions of upcoming published assignments. The Pi copies readable
+notification documents into Organato so they can be opened from the assignment's
+attachments or downloaded through the versioned API. It uses the existing signed-in
+Canvas browser. Expired sessions still require the school's normal login.
+
+Files marked "only available with a link" are copied when they are linked by an
+assignment and Canvas permits the download.
+
+The original Canvas link stays available when a file is locked, unsupported, over
+10 MB, or cannot be copied. Copies are retried on later syncs; unchanged copies
+are skipped. The Pi retains acknowledged file work in
+`pending-notifications.json` and retries transient failures between command
+polls. An active sign-in takes priority.
+The existing 1 GB workspace limit applies. The file-transfer requests are separate
+from the assignment result, so documents do not exceed its 3 MB JSON limit.
+
+To rotate only the paired Pi device token while retaining the Canvas profile:
+
+```sh
+sudo systemctl stop organato-canvas-connector.service
+sudo -u organato-canvas env \
+  ORGANATO_STATE_DIR=/var/lib/organato-canvas-connector \
+  /usr/local/bin/node /opt/organato-canvas-connector/bin/rotate-token.mjs
+sudo systemctl start organato-canvas-connector.service
+```
+
+For a named profile, use that profile's service and state directory instead.
+The rotation tool generates the credential on the Pi and never prints it. It
+saves a mode-0600 recovery file before submitting the new token hash, confirms
+the new token, then atomically replaces the credential. Rerun the same command
+after an interrupted rotation. The old token is rejected after rotation.
+
+If sign-in fails, select **Try sign-in again**. Failed sign-in attempts close
+their remote session so a stale session cannot block another attempt.
+
+### Broader notification discovery
+
+The connector now discovers notices for manual work and for Canvas assignments
+whose descriptions do not link the notice. It searches the item's own course,
+including published undated assignments, notification files and module pages.
+Restricted Files or Pages indexes do not prevent reading a published page linked
+from a module. The connector uses the existing student's permissions throughout.
+
+The server selects a unique compatible notice and adds an attachment. It does not
+convert a manual item into a Canvas item or edit its name, deadline or notes.
+Inline notification pages are stored as plain text with the source page link.
+Ambiguous matches are left for the user to resolve. Each normal sync repeats
+the lookup and skips document uploads whose source version has not changed.

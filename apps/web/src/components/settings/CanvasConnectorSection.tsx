@@ -1285,15 +1285,21 @@ export function CanvasConnectorSection({
                 <button
                   type="button"
                   className="canvas-connector__secondary"
-                  disabled={
-                    busy !== null ||
-                    (!status.identity && recentAuthentication !== true)
-                  }
-                  onClick={() => void (status.identity ? sync() : login())}
+                  disabled={busy !== null || recentAuthentication !== true}
+                  onClick={() => void login()}
                 >
-                  <RefreshCw size={14} />
-                  {status.identity ? "Try sync again" : "Try sign-in again"}
+                  <RefreshCw size={14} /> Try sign-in again
                 </button>
+                {status.identity && !status.loginExpiresAt ? (
+                  <button
+                    type="button"
+                    className="canvas-connector__secondary"
+                    disabled={busy !== null}
+                    onClick={() => void sync()}
+                  >
+                    <RefreshCw size={14} /> Try sync again
+                  </button>
+                ) : null}
               </div>
             </div>
           ) : null}

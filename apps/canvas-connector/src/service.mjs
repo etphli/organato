@@ -1,6 +1,8 @@
+/* global FormData, Blob, TextEncoder */
 /* global setTimeout */
 
 import { CanvasBrowserError } from "./canvas-browser.mjs";
+import { NotificationRequestError } from "./notification-files.mjs";
 import {
   DeviceApiError,
   DeviceRevokedError,
@@ -27,6 +29,20 @@ function resultForError(error) {
       ? { diagnostic: error.diagnostic }
       : {}),
   };
+}
+
+function retryableNotificationError(error) {
+  if (
+    error instanceof DeviceApiError ||
+    error instanceof NotificationRequestError
+  )
+    return [0, 409, 429].includes(error.status) || error.status >= 500;
+  if (error instanceof CanvasBrowserError)
+    return ["login_required", "network_error"].includes(error.code);
+  return (
+    error instanceof TypeError ||
+    ["AbortError", "TimeoutError"].includes(error?.name)
+  );
 }
 
 export class ConnectorService {
@@ -69,6 +85,8 @@ export class ConnectorService {
     this.revocationHandled = false;
     this.busy = false;
     this.backoffMs = pollIntervalMs;
+    this.notificationRetryAt = 0;
+    this.notificationBackoffMs = pollIntervalMs;
   }
 
   async init() {
@@ -112,6 +130,125 @@ export class ConnectorService {
     return this;
   }
 
+  async syncNotificationFiles(result) {
+    const identity = await this.browser.readIdentity();
+    if (identity.id !== result.identity.id) {
+      this.logger("notification_identity_changed");
+      return true;
+    }
+    let retry = false;
+    const jobs = result.data.assignments.flatMap((assignment) =>
+      (assignment.notificationFiles ?? []).map((file) => ({
+        target: { kind: "assignment", id: assignment.id },
+        source: { kind: "file", id: file.id },
+        courseId: assignment.courseId,
+      })),
+    );
+    try {
+      const response = await this.client.request(
+        "/api/canvas-device/notification-courses",
+      );
+      const { courseIds } = await response.json();
+      if (!Array.isArray(courseIds))
+        throw new ProtocolError("Invalid notification courses");
+      if (courseIds.length) {
+        const candidates =
+          await this.browser.discoverNotificationCandidates(courseIds);
+        const matched = await this.client.request(
+          "/api/canvas-device/notification-discovery",
+          { method: "POST", body: { userId: identity.id, candidates } },
+        );
+        const { matches } = await matched.json();
+        if (
+          !Array.isArray(matches) ||
+          matches.length > 200 ||
+          matches.some(
+            (job) =>
+              job.target?.kind !== "item" ||
+              typeof job.target.id !== "string" ||
+              !/^\d+$/.test(job.courseId) ||
+              !["file", "page"].includes(job.source?.kind) ||
+              !/^\d+$/.test(job.source.id) ||
+              (job.source.kind === "page" &&
+                (typeof job.source.slug !== "string" ||
+                  /[/?#]/.test(job.source.slug))),
+          )
+        )
+          throw new ProtocolError("Invalid notification matches");
+        jobs.push(...matches);
+      }
+    } catch (error) {
+      if (error instanceof DeviceRevokedError) throw error;
+      if (retryableNotificationError(error)) retry = true;
+      this.logger("notification_discovery_unavailable");
+    }
+    for (const job of jobs) {
+      try {
+        const file =
+          job.source.kind === "page"
+            ? await this.browser.readNotificationPage(job.source, job.courseId)
+            : await this.browser.readNotificationFile(job.source.id);
+        const metadata = {
+          target: job.target,
+          source: job.source,
+          courseId: job.courseId,
+          userId: identity.id,
+          name: file.name,
+          updatedAt: file.updatedAt,
+          mime: file.mime,
+        };
+        const response = await this.client.request(
+          "/api/canvas-device/attachment-status",
+          { method: "POST", body: metadata },
+        );
+        const status = await response.json();
+        if (!status.needed) continue;
+        const bytes =
+          job.source.kind === "page"
+            ? new TextEncoder().encode(file.text)
+            : await this.browser.downloadNotification(file);
+        const body = new FormData();
+        body.set("metadata", JSON.stringify(metadata));
+        body.set("file", new Blob([bytes], { type: file.mime }), file.name);
+        await this.client.request("/api/canvas-device/attachment-upload", {
+          method: "POST",
+          body,
+          timeoutMs: 120_000,
+        });
+        this.logger("notification_file_copied");
+      } catch (error) {
+        if (error instanceof DeviceRevokedError) throw error;
+        if (retryableNotificationError(error)) {
+          retry = true;
+          if (error instanceof DeviceApiError) break;
+        }
+        this.logger("notification_file_unavailable");
+      }
+    }
+    return !retry;
+  }
+
+  async flushPendingNotifications() {
+    if (this.now() < this.notificationRetryAt) return;
+    const pending = await this.state.loadPendingNotifications();
+    if (!pending) return;
+    try {
+      if (await this.syncNotificationFiles(pending.result)) {
+        await this.state.clearPendingNotifications();
+        this.notificationBackoffMs = this.pollIntervalMs;
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DeviceRevokedError) throw error;
+    }
+    this.logger("notification_files_deferred");
+    this.notificationRetryAt = this.now() + this.notificationBackoffMs;
+    this.notificationBackoffMs = Math.min(
+      MAX_BACKOFF_MS,
+      this.notificationBackoffMs * 2,
+    );
+  }
+
   async runOnce() {
     if (this.revocationHandled) return { kind: "revoked" };
     if (this.busy) return { kind: "busy" };
@@ -125,6 +262,8 @@ export class ConnectorService {
           throw new ProtocolError("The command Canvas origin changed.");
         }
         await this.processCommand(poll.command);
+      } else if (!poll.loginSession) {
+        await this.flushPendingNotifications();
       }
       return { kind: poll.command ? "command" : "idle" };
     } catch (error) {
