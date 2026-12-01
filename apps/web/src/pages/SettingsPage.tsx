@@ -417,7 +417,10 @@ export default function SettingsPage() {
       }
       target?.focus({ preventScroll: true });
     } else {
-      target?.focus();
+      const field = target?.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):enabled, select:enabled, textarea:enabled, button[aria-haspopup="listbox"]:enabled',
+      );
+      (field ?? target)?.focus();
     }
   }, [key, navigationType, settingsTarget]);
   const isSettingsIndex = pathname.replace(/\/$/, "") === "/settings";

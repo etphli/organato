@@ -6,13 +6,15 @@ import {
   useState,
   type Ref,
 } from "react";
-import { X } from "lucide-react";
+import { CalendarDays, Plus, X } from "lucide-react";
 import {
   aiTaskSchema,
+  hasTaskDateHint,
   type AiDestination,
   type AiTask,
 } from "@organato/domain/ai";
 import { aiDemoMode, suggestTask } from "../../lib/ai";
+import { deadlineDateTime } from "../../lib/deadlineDisplay";
 import { localDateTimeToIso } from "../../pages/calendar/model";
 import {
   useOrganatoActions,
@@ -44,7 +46,7 @@ export function AiQuickAdd({
   const { dispatch } = useOrganatoActions();
   const available = useAiAvailable();
   const id = useId();
-  const container = useRef<HTMLElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -53,6 +55,7 @@ export function AiQuickAdd({
   const [saveError, setSaveError] = useState<string | null>(null);
   const value = externalText ?? text;
   const isQuickTodo = variant === "toolbar" && destination === "todo";
+  const reviewFirst = isQuickTodo && !expanded && hasTaskDateHint(value);
   const canAddTitle = value.trim().length > 0 && value.trim().length <= 500;
   const preview = () => {
     if (!available || !value.trim() || state.kind === "loading") return;
@@ -78,32 +81,15 @@ export function AiQuickAdd({
     setExpanded(false);
   }, [externalText, clear]);
   useEffect(() => {
-    if (variant !== "toolbar" || !expanded) return;
-    const outside = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node) || !container.current) return;
-      if (container.current.contains(target)) return;
-      const insidePicker = [
-        ...container.current.querySelectorAll(
-          '[aria-controls][aria-expanded="true"]',
-        ),
-      ].some((trigger) => {
-        const popupId = trigger.getAttribute("aria-controls");
-        return popupId
-          ? document.getElementById(popupId)?.contains(target)
-          : false;
-      });
-      if (insidePicker) return;
-      clear();
-      setExpanded(false);
-    };
-    document.addEventListener("mousedown", outside);
-    return () => document.removeEventListener("mousedown", outside);
-  }, [variant, expanded, clear]);
+    if (isQuickTodo && expanded) reviewHeading.current?.focus();
+  }, [expanded, isQuickTodo]);
   if (!available && !aiDemoMode) return null;
+  const review = state.kind === "ready" ? state.value : null;
+  const submitLabel =
+    review?.itemKind === "work" ? "Save assignment" : "Save to-do";
+  const reviewFormId = `${id}-review`;
   return (
     <section
-      ref={container}
       className={`ai-creation ai-creation--${variant}`}
       aria-label={
         destination === "work"
@@ -126,9 +112,15 @@ export function AiQuickAdd({
       ) : null}
       {variant !== "palette" ? (
         <form
-          className="ai-capture"
+          className={
+            reviewFirst ? "ai-capture ai-capture--dated" : "ai-capture"
+          }
           onSubmit={(event) => {
             event.preventDefault();
+            if (isQuickTodo && expanded) {
+              reviewHeading.current?.focus();
+              return;
+            }
             preview();
           }}
         >
@@ -155,15 +147,20 @@ export function AiQuickAdd({
           {isQuickTodo ? (
             <button
               type="button"
-              disabled={!canAddTitle}
+              className="ai-no-date"
+              aria-label="Add without date"
+              title="Add without date"
+              disabled={!canAddTitle || expanded}
               onClick={() => {
-                if (!canAddTitle) return;
+                if (!canAddTitle || expanded) return;
                 dispatch({ type: "addTodo", name: value.trim(), onCreated });
                 setText("");
                 clear();
                 setExpanded(false);
+                input.current?.focus();
               }}
             >
+              <Plus size={15} aria-hidden="true" />
               Add without date
             </button>
           ) : null}
@@ -177,13 +174,26 @@ export function AiQuickAdd({
                   ? "Preview assignment"
                   : "Preview to-do"
             }
+            title={isQuickTodo ? "Date & details" : undefined}
             aria-description={
               isQuickTodo ? "Review the task before saving" : undefined
             }
             aria-expanded={expanded}
             disabled={!value.trim() || state.kind === "loading"}
           >
-            {isQuickTodo ? "Date & details" : "Preview"}
+            {isQuickTodo ? (
+              <>
+                <CalendarDays size={15} aria-hidden="true" />
+                <span className="ai-date-preview__full">
+                  Date &amp; details
+                </span>
+                <span className="ai-date-preview__compact" aria-hidden="true">
+                  Details
+                </span>
+              </>
+            ) : (
+              "Preview"
+            )}
           </button>
         </form>
       ) : value.trim() ? (
@@ -201,19 +211,49 @@ export function AiQuickAdd({
       {expanded ? (
         <div className="ai-creation-review ai-panel">
           <div className="ai-review-topline">
-            <span>
-              {state.kind === "loading"
-                ? "Understanding your task…"
-                : "Review task"}
-            </span>
-            <button
-              type="button"
-              className="ai-icon-button"
-              onClick={dismiss}
-              aria-label="Close preview"
-            >
-              <X size={14} />
-            </button>
+            <div>
+              <h2 ref={reviewHeading} tabIndex={-1}>
+                {state.kind === "loading"
+                  ? "Understanding your task…"
+                  : "Review task"}
+              </h2>
+              {isQuickTodo && review ? (
+                <small className="ai-review-deadline">
+                  {deadlineDateTime(
+                    review.date
+                      ? new Date(
+                          localDateTimeToIso(
+                            review.date,
+                            review.time ?? "12:00",
+                            settings.timezone,
+                          ),
+                        )
+                      : null,
+                    settings,
+                    Boolean(review.time),
+                  )}
+                </small>
+              ) : null}
+            </div>
+            <div className="ai-review-controls">
+              {isQuickTodo && review ? (
+                <button
+                  type="submit"
+                  form={reviewFormId}
+                  className="ai-primary-button"
+                >
+                  {submitLabel}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="ai-icon-button"
+                onClick={dismiss}
+                aria-label="Close preview"
+              >
+                <X size={14} />
+              </button>
+            </div>
           </div>
           <AiNotice
             scope="this text and your subject names"
@@ -234,6 +274,7 @@ export function AiQuickAdd({
           {state.kind === "ready" ? (
             <form
               className="ai-preview"
+              id={reviewFormId}
               onSubmit={(event) => {
                 event.preventDefault();
                 const parsed = aiTaskSchema.safeParse(state.value);
@@ -284,6 +325,7 @@ export function AiQuickAdd({
                 clear();
                 setSaveError(null);
                 setExpanded(false);
+                if (isQuickTodo) input.current?.focus();
                 onSaved?.();
               }}
             >
@@ -348,7 +390,11 @@ export function AiQuickAdd({
                     ariaLabel="Date"
                     value={state.value.date ?? ""}
                     onChange={(date) =>
-                      edit((draft) => ({ ...draft, date: date || null }))
+                      edit((draft) => ({
+                        ...draft,
+                        date: date || null,
+                        time: date ? draft.time : null,
+                      }))
                     }
                   />
                 </div>
@@ -356,6 +402,7 @@ export function AiQuickAdd({
                   Time
                   <input
                     type="time"
+                    disabled={!state.value.date}
                     value={state.value.time ?? ""}
                     onChange={(event) =>
                       edit((draft) => ({
@@ -394,12 +441,14 @@ export function AiQuickAdd({
               </p>
               {saveError ? <p role="alert">{saveError}</p> : null}
               <div className="ai-actions">
-                <button type="submit">
-                  {state.value.itemKind === "work"
-                    ? "Save assignment"
-                    : "Save to-do"}
-                </button>
-                <button type="button" onClick={dismiss}>
+                {!isQuickTodo ? (
+                  <button type="submit">{submitLabel}</button>
+                ) : null}
+                <button
+                  type="button"
+                  className="ai-review-discard"
+                  onClick={dismiss}
+                >
                   Discard
                 </button>
               </div>

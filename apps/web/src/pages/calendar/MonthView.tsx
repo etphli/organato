@@ -129,25 +129,6 @@ export function MonthView({
       aria-label={`${format(dateFromKey(anchorKey), "MMMM yyyy")} calendar`}
     >
       <div className="oc-month-overview">
-        {selectedEntries.length ? (
-          <button
-            type="button"
-            ref={dayJump}
-            className="oc-month-day-jump"
-            onClick={() => {
-              setJumpedDate(selectedDateKey);
-              const day = selectedDayRef.current;
-              day?.focus({ preventScroll: true });
-              day?.scrollIntoView({ block: "start" });
-            }}
-            aria-label={`View ${selectedEntries.length} ${selectedEntries.length === 1 ? "item" : "items"} on ${format(dateFromKey(selectedDateKey), "EEEE d MMMM")}`}
-          >
-            {format(dateFromKey(selectedDateKey), "EEE d MMM")} ·{" "}
-            {selectedEntries.length}{" "}
-            {selectedEntries.length === 1 ? "item" : "items"}
-            <ChevronDown size={15} aria-hidden="true" />
-          </button>
-        ) : null}
         <div className="oc-month__weekdays" aria-hidden="true">
           {weekdayLabels(weekStartsOn).map((label) => (
             <span key={label}>{label}</span>
@@ -259,7 +240,7 @@ export function MonthView({
                           }
                         }}
                       >
-                        {dayEntries.length} items
+                        +{dayEntries.length - previews.length}
                       </button>
                     ) : null}
                     <div className="oc-day-events">
@@ -296,21 +277,40 @@ export function MonthView({
             </div>
           ))}
         </div>
-        {hasOverdue || hasDeadlines ? (
-          <div className="oc-month-status-key">
-            {hasOverdue ? (
-              <span>
-                <i className="oc-overdue-mark" aria-hidden="true" /> Overdue
-                items
-              </span>
-            ) : null}
-            {hasDeadlines ? (
-              <span className="oc-month-assignment-key">
-                <i aria-hidden="true" /> Assignment or checkpoint
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="oc-month-footer">
+          {hasOverdue || hasDeadlines ? (
+            <div className="oc-month-status-key">
+              {hasOverdue ? (
+                <span>
+                  <i className="oc-overdue-mark" aria-hidden="true" /> Overdue
+                  items
+                </span>
+              ) : null}
+              {hasDeadlines ? (
+                <span className="oc-month-assignment-key">
+                  <i aria-hidden="true" /> Assignment or checkpoint
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          {selectedEntries.length ? (
+            <button
+              type="button"
+              ref={dayJump}
+              className="oc-month-day-jump"
+              onClick={() => {
+                setJumpedDate(selectedDateKey);
+                const day = selectedDayRef.current;
+                day?.focus({ preventScroll: true });
+                day?.scrollIntoView({ block: "start" });
+              }}
+              aria-label={`View ${selectedEntries.length} ${selectedEntries.length === 1 ? "item" : "items"} on ${format(dateFromKey(selectedDateKey), "EEEE d MMMM")}`}
+            >
+              Day details
+              <ChevronDown size={15} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
       <SelectedCalendarDay
         key={selectedDateKey}
@@ -321,7 +321,7 @@ export function MonthView({
           jumpedDate === selectedDateKey
             ? () => {
                 const control = dayJump.current;
-                control?.scrollIntoView({ block: "center" });
+                gridRef.current?.scrollIntoView({ block: "start" });
                 control?.focus({ preventScroll: true });
                 setJumpedDate(null);
               }

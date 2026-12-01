@@ -26,6 +26,15 @@
   gap: 9px;
 }
 
+.wordmark .brand-mark {
+  background: var(--focus-soft);
+  border: 1px solid color-mix(in srgb, var(--focus) 32%, var(--border));
+  border-radius: 10px;
+  box-sizing: content-box;
+  color: var(--focus);
+  padding: 6px;
+}
+
 .brand-lockup__name {
   line-height: 1;
 }
@@ -78,13 +87,22 @@
   margin-left: auto;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .wordmark.brand-lockup {
     justify-content: center;
   }
 
   .wordmark.brand-lockup::after {
     content: none;
+  }
+
+  .wordmark .brand-mark {
+    background: var(--focus-soft);
+    border: 1px solid color-mix(in srgb, var(--focus) 32%, var(--border));
+    border-radius: 10px;
+    box-sizing: content-box;
+    color: var(--focus);
+    padding: 6px;
   }
 
   .brand-lockup__name {

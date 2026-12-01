@@ -58,7 +58,7 @@
 
 .oc-period-title {
   color: var(--text);
-  font-family: ui-serif, "Iowan Old Style", Georgia, serif;
+  letter-spacing: -0.035em;
   font-size: 1.4rem;
   font-weight: 600;
   line-height: 1.15;
@@ -273,8 +273,11 @@
   color: var(--text);
 }
 
-.oc-calendar-surface {
+.oc-calendar-surface:not(:has(.oc-month)) {
   flex: 1;
+}
+
+.oc-calendar-surface {
   min-height: 0;
   position: relative;
 }
@@ -285,7 +288,7 @@
 .oc-event {
   --oc-subject: var(--muted);
   align-items: center;
-  border-radius: 3px;
+  border-radius: 6px;
   color: var(--secondary);
   display: grid;
   gap: 7px;
@@ -417,7 +420,7 @@
 }
 
 .oc-selected-day > header h2 {
-  font-family: ui-serif, "Iowan Old Style", Georgia, serif;
+  letter-spacing: -0.035em;
   font-size: 1.25rem;
   font-weight: 630;
   line-height: 1.15;
@@ -432,6 +435,21 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   white-space: nowrap;
+}
+
+.oc-day-return {
+  align-items: center;
+  border-radius: var(--radius-control);
+  color: var(--focus);
+  display: inline-flex;
+  font-size: 0.8125rem;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 6px;
+}
+
+.oc-day-return:hover {
+  background: var(--focus-soft);
 }
 
 .oc-selected-day-list {
@@ -449,7 +467,7 @@
   gap: 22px;
   justify-content: space-between;
   min-height: 54px;
-  padding: 10px 4px 0;
+  padding: 5px 4px 0;
 }
 
 .oc-legend__subjects {
@@ -470,7 +488,7 @@
   color: var(--secondary);
   display: flex;
   flex: 0 0 auto;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   gap: 7px;
 }
 
@@ -711,6 +729,8 @@
   }
 
   .oc-calendar-page .page-header {
+    margin-bottom: 8px;
+    min-height: 64px;
     min-width: 0;
   }
 
@@ -724,9 +744,9 @@
 
   .oc-toolbar {
     display: grid;
-    gap: 7px 6px;
+    gap: 3px 6px;
     grid-template-columns: minmax(0, 1fr) auto;
-    padding-bottom: 9px;
+    padding-bottom: 7px;
   }
 
   .oc-period-title {
@@ -747,18 +767,39 @@
 
   .oc-view-switcher button {
     flex: 1 1 auto;
-    min-height: 38px;
+    min-height: 44px;
     min-width: 0;
     padding-inline: 7px;
   }
 
   .oc-period-controls button {
-    min-width: 36px;
+    min-height: 44px;
+    min-width: 44px;
     padding-inline: 5px;
   }
 
   .oc-filter-menu > summary {
+    min-height: 44px;
     padding-inline: 6px;
+  }
+
+  .oc-filter-popover > header button {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .oc-quick-create > header > button {
+    border-radius: var(--radius-control);
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .oc-quick-create > header > button:hover {
+    background: var(--surface-hover);
+  }
+
+  .oc-quick-create footer button {
+    min-height: 44px;
   }
 
   .oc-google-status {
@@ -1015,6 +1056,12 @@
   padding-top: 8px;
 }
 
+.oc-day-band-label {
+  color: var(--focus);
+  font-weight: 650;
+  margin-inline-end: 8px;
+}
+
 .oc-event__overdue,
 .oc-event.is-overdue .oc-event__month-preview small,
 .oc-event--week.is-overdue .oc-event__copy > small,
@@ -1029,4 +1076,20 @@
   flex: 0 0 auto;
   height: 6px;
   width: 6px;
+}
+
+@media (max-width: 360px) {
+  .oc-calendar-page .page-header:has(.new-button) .page-actions {
+    display: flex;
+  }
+
+  .oc-calendar-page .page-context-actions .new-button {
+    justify-content: center;
+    min-width: 44px;
+    padding-inline: 0;
+  }
+
+  .oc-calendar-create-label {
+    display: none;
+  }
 }

@@ -11,6 +11,7 @@ import {
 export interface CalendarTimeJump {
   dateKey: string;
   minutes: number | null;
+  band?: string;
 }
 
 export function CalendarDayItems({
@@ -18,7 +19,6 @@ export function CalendarDayItems({
   searchable = true,
   searchReset,
   timeJump,
-  onReturnToWeek,
   scrollList = false,
   dragEnabled = false,
   onOpenEntry,
@@ -29,7 +29,6 @@ export function CalendarDayItems({
   searchable?: boolean;
   searchReset: number;
   timeJump?: CalendarTimeJump | null;
-  onReturnToWeek?: (() => void) | undefined;
   scrollList?: boolean;
   dragEnabled?: boolean;
   onOpenEntry(entry: CalendarEntry): void;
@@ -51,34 +50,15 @@ export function CalendarDayItems({
     const list = listRef.current;
     const target = focusedTime.current;
     if (!list || !target || !timeJump) return;
-    if (list.scrollHeight > list.clientHeight) {
-      list.scrollTop +=
-        target.getBoundingClientRect().top - list.getBoundingClientRect().top;
-      target.scrollIntoView?.({ block: "nearest" });
-    } else {
-      target.scrollIntoView?.({ block: "center" });
-    }
+    list.scrollTop +=
+      target.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.closest("section")?.scrollIntoView?.({ block: "start" });
     target.focus({ preventScroll: true });
   }, [timeJump]);
 
   const showGroups = entries.length >= 4 || Boolean(timeJump);
   const visible = matchingDayEntries(entries, query);
   const timeGroups = groupCalendarEntriesByTime(visible, showGroups);
-  const backInGroup = timeJump
-    ? timeGroups.some(
-        ({ label, minutes }) => label && minutes === timeJump.minutes,
-      )
-    : false;
-  const backToWeek =
-    onReturnToWeek && timeJump ? (
-      <button
-        type="button"
-        className="oc-back-to-week"
-        onClick={onReturnToWeek}
-      >
-        Back to week
-      </button>
-    ) : null;
   const groups = (
     <>
       {!visible.length ? (
@@ -94,9 +74,11 @@ export function CalendarDayItems({
                 ref={timeJump?.minutes === minutes ? focusedTime : undefined}
                 tabIndex={scrollList ? -1 : undefined}
               >
+                {timeJump?.minutes === minutes && timeJump.band ? (
+                  <span className="oc-day-band-label">{timeJump.band}</span>
+                ) : null}{" "}
                 {label}
               </h3>
-              {timeJump?.minutes === minutes ? backToWeek : null}
             </div>
           ) : null}
           {group.map((entry) => (
@@ -133,7 +115,6 @@ export function CalendarDayItems({
           }
         />
       ) : null}
-      {!backInGroup ? backToWeek : null}
       {searchable && !query.trim() ? (
         <CalendarDeadlineShortcut entries={visible} onOpenEntry={onOpenEntry} />
       ) : null}

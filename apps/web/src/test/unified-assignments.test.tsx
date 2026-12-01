@@ -127,9 +127,11 @@ describe("unified assignments", () => {
       { timeout: 15_000 },
     );
     fireEvent.click(row);
-    await screen.findByRole("dialog", {
-      name: `Details for ${pending.displayName}`,
-    });
+    await screen.findByRole(
+      "dialog",
+      { name: `Details for ${pending.displayName}` },
+      { timeout: 15_000 },
+    );
     expect(screen.queryByRole("button", { name: "Classification" })).toBeNull();
     expect(screen.queryByText("Decide later")).toBeNull();
     expect(screen.queryByText("Classification")).toBeNull();

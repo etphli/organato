@@ -102,6 +102,7 @@ export default function WorkPage() {
   );
   const viewOptionsTrigger = useRef<HTMLElement>(null);
   const filterTrigger = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const filterPanel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (showFilters) filterPanel.current?.querySelector("button")?.focus();
@@ -458,6 +459,7 @@ export default function WorkPage() {
               <div className="work-search">
                 <Search size={16} aria-hidden="true" />
                 <input
+                  ref={searchInput}
                   type="search"
                   data-dialog-list-fallback
                   aria-label="Search assignments"
@@ -468,7 +470,10 @@ export default function WorkPage() {
                 {query ? (
                   <button
                     type="button"
-                    onClick={() => setFilter("query", "")}
+                    onClick={() => {
+                      setFilter("query", "");
+                      searchInput.current?.focus();
+                    }}
                     aria-label="Clear assignment search"
                   >
                     <X size={14} aria-hidden="true" />
@@ -686,7 +691,13 @@ export default function WorkPage() {
               onChange={(value) => setFilter("priority", value)}
             />
             {filteredRowCount && hasOverrides ? (
-              <button type="button" onClick={clearFilters}>
+              <button
+                type="button"
+                onClick={() => {
+                  clearFilters();
+                  filterPanel.current?.querySelector("button")?.focus();
+                }}
+              >
                 Clear
               </button>
             ) : null}
@@ -866,6 +877,7 @@ export default function WorkPage() {
               onClick={() => {
                 if (hasOverrides) clearFilters();
                 else applySavedView("active");
+                filterTrigger.current?.focus();
               }}
             >
               {hasOverrides ? "Clear filters" : "Return to active assignments"}

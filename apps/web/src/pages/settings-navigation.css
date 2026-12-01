@@ -36,12 +36,16 @@
   .settings-index .settings-nav-group {
     display: grid;
     gap: 0;
+    padding: 0 10px 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
   }
 
   .settings-index .settings-nav-group > strong {
     color: var(--text);
     font-size: 0.875rem;
-    padding: 4px 0 8px;
+    padding: 12px 4px 5px;
   }
 
   .settings-index .settings-nav-group > a {
@@ -56,6 +60,10 @@
     padding-inline: 4px;
   }
 
+  .settings-index .settings-nav-group > a:last-child {
+    border-block-end: 0;
+  }
+
   .settings-index .settings-nav-group > a.active {
     background: transparent;
     color: inherit;
@@ -68,6 +76,10 @@
 
   .settings-content > h2 {
     margin-bottom: 16px;
+  }
+
+  .settings-content .organato-select__trigger {
+    min-height: 44px;
   }
 
   .settings-block {

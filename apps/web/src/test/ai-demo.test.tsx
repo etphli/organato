@@ -171,6 +171,52 @@ describe("AI demo review flows", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("keeps an edited quick-add review open when clicking away", async () => {
+    render(
+      <OrganatoProvider>
+        <h1>To-do</h1>
+        <AiQuickAdd variant="toolbar" />
+      </OrganatoProvider>,
+    );
+    const input = screen.getByLabelText("What needs doing?");
+    fireEvent.change(input, { target: { value: "Read a chapter tomorrow" } });
+    fireEvent.click(screen.getByRole("button", { name: "Date & details" }));
+    const title = await screen.findByLabelText("Title");
+    const addWithoutDate = screen.getByRole("button", {
+      name: "Add without date",
+    });
+    expect(addWithoutDate).toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Review task" })).toHaveFocus();
+    fireEvent.change(title, { target: { value: "Read chapter five" } });
+    fireEvent.mouseDown(screen.getByRole("heading", { name: "To-do" }));
+    expect(title).toHaveValue("Read chapter five");
+    fireEvent.click(screen.getByRole("button", { name: "Date & details" }));
+    expect(title).toHaveValue("Read chapter five");
+    fireEvent.keyDown(title, { key: "Escape" });
+    expect(input).toHaveFocus();
+    expect(addWithoutDate).toBeEnabled();
+    expect(title).not.toBeInTheDocument();
+  });
+
+  it("clears a suggested time when removing the date", async () => {
+    render(
+      <OrganatoProvider>
+        <AiQuickAdd variant="toolbar" />
+      </OrganatoProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("What needs doing?"), {
+      target: { value: "Lab notes tomorrow 4pm" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Date & details" }));
+    const time = await screen.findByLabelText("Time");
+    expect(time).toHaveValue("16:00");
+    fireEvent.click(screen.getByRole("button", { name: "Date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear date" }));
+    expect(time).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Save to-do" }));
+    expect(time).not.toBeInTheDocument();
+  });
+
   it("previews and edits a natural todo before saving with no network requests", async () => {
     render(
       <OrganatoProvider>

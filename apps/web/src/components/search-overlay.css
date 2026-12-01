@@ -6,7 +6,7 @@
 .search-dialog {
   background: color-mix(in srgb, var(--surface) 96%, var(--bg));
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
@@ -91,7 +91,8 @@
 }
 
 .search-results > .is-active {
-  border-color: var(--border-strong);
+  background: var(--focus-soft);
+  border-color: color-mix(in srgb, var(--focus) 24%, var(--border));
 }
 
 .search-results > button > span:nth-child(2) {

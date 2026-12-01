@@ -10,7 +10,8 @@
 .inspector-title h2,
 .inspector-title textarea {
   flex: 1;
-  font-family: ui-serif, Georgia, serif;
+  font-family: inherit;
+  letter-spacing: -0.032em;
   font-size: 1.5rem;
   font-weight: 620;
   line-height: 1.2;
@@ -83,7 +84,7 @@
 .inspector-plan-fields {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0 0 13px;
 }
 
@@ -227,6 +228,21 @@
 
   .inspector-header-actions .icon-button {
     min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .inspector
+    :is(
+      .inspector-status .organato-select__trigger,
+      .inspector-plan-fields .organato-select__trigger,
+      .inspector-header-actions .icon-button
+    ) {
+    min-height: 44px;
+  }
+
+  .inspector-header-actions .icon-button {
     min-width: 44px;
   }
 }

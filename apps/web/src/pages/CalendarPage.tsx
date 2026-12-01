@@ -244,7 +244,8 @@ export default function CalendarPage() {
             aria-label="Create a to-do for selected date"
             onClick={() => openCreate(preferences.selectedDateKey, null)}
           >
-            <Plus size={16} aria-hidden="true" /> Add to-do
+            <Plus size={16} aria-hidden="true" />
+            <span className="oc-calendar-create-label">Add to-do</span>
           </button>
         }
       />

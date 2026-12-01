@@ -431,6 +431,33 @@ describe("AI planning boundaries", () => {
     );
   });
 
+  it("recognises a time directly after a date without consuming numbers in the title", () => {
+    const now = new Date("2026-12-01T12:00:00Z");
+    expect(
+      demoTask("Read chapter 4 Friday 3pm", [], "Australia/Sydney", now),
+    ).toMatchObject({
+      name: "Read chapter 4",
+      date: "2026-12-04",
+      time: "15:00",
+      clarification: null,
+    });
+    expect(
+      demoTask("Read chapter 4 Friday 13pm", [], "Australia/Sydney", now),
+    ).toMatchObject({
+      name: "Read chapter 4 13pm",
+      date: "2026-12-04",
+      time: null,
+      clarification: expect.any(String),
+    });
+    expect(
+      demoTask("Read chapter 4 Friday 3", [], "Australia/Sydney", now),
+    ).toMatchObject({
+      name: "Read chapter 4 3",
+      date: "2026-12-04",
+      time: null,
+    });
+  });
+
   it("excludes finished, archived and blocked work while ordering the rest by deadline", () => {
     const blocker = item({ id: "blocker", dueAt: "2026-10-15T00:00:00Z" });
     const blocked = item({

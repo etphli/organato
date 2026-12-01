@@ -269,6 +269,23 @@ export function SettingsNavigation({
           ref={searchInput}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Escape" && query) {
+              event.preventDefault();
+              event.stopPropagation();
+              setQuery("");
+              return;
+            }
+            if (event.key !== "Enter") return;
+            const result =
+              navigationRef.current?.querySelector<HTMLAnchorElement>(
+                ".settings-search-results a",
+              );
+            if (!result) return;
+            event.preventDefault();
+            result.click();
+          }}
           placeholder="Search settings"
           aria-label="Search settings"
         />

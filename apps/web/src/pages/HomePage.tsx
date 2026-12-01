@@ -72,12 +72,10 @@ function WorkloadOverview({ today }: { today: Date }) {
   return (
     <section className="planner-workload" aria-label="Upcoming workload">
       <header>
-        <div>
-          <h2>Upcoming workload</h2>
-          <p>Estimated effort by due date. Uses defaults where needed.</p>
-        </div>
+        <h2>Upcoming workload</h2>
         <Link to="/calendar">Open calendar</Link>
       </header>
+      <p>Estimated effort by due date. Uses defaults where needed.</p>
       <ul>
         {visible.map(({ date, key, count, minutes }) => (
           <li key={key}>
@@ -558,16 +556,14 @@ export default function HomePage() {
                 featured?.item.kind === "work" ? featured.item.id : undefined
               }
             />
+            <WorkloadOverview today={today} />
           </div>
           <div className="home-support">
             <HomeTodoList today={today} attentionIds={attentionIds} />
-            <div className="home-tools">
-              <WorkloadOverview today={today} />
-              {settings.showMiniCalendar ? (
-                <HomeCalendarPreview today={today} />
-              ) : null}
-              <AiNextAction />
-            </div>
+            <AiNextAction />
+            {settings.showMiniCalendar ? (
+              <HomeCalendarPreview today={today} />
+            ) : null}
           </div>
         </div>
       )}

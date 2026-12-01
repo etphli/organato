@@ -86,6 +86,17 @@ export function detectTaskKind(text: string): AiTask["itemKind"] {
     : "todo";
 }
 
+const taskDatePhrase = String.raw`\b(?:due\s+)?(?:today|tomorrow|(?:next\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|\d{4}-\d{2}-\d{2})\b`;
+const taskDateHint = new RegExp(taskDatePhrase, "i");
+const clockAfterDate = new RegExp(
+  taskDatePhrase + String.raw`\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b`,
+  "i",
+);
+
+export function hasTaskDateHint(text: string) {
+  return taskDateHint.test(text);
+}
+
 export function nextCandidates(
   items: OrganatoItem[],
   timezone: string,
@@ -142,7 +153,11 @@ export function demoTask(
   }
   const explicit = /\b\d{4}-\d{2}-\d{2}\b/.exec(text)?.[0];
   if (explicit && aiDateSchema.safeParse(explicit).success) dateKey = explicit;
-  const clock = /\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i.exec(text);
+  const explicitClock = /\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i.exec(
+    text,
+  );
+  const adjacentClock = explicitClock ? null : clockAfterDate.exec(text);
+  const clock = explicitClock ?? adjacentClock;
   let time: string | null = null;
   if (clock && dateKey && (clock[3] || Number(clock[1]) > 12)) {
     const rawHour = Number(clock[1]);
@@ -163,11 +178,13 @@ export function demoTask(
   const priority = /\b(low|medium|high|urgent)(?:\s+priority)?\b/i
     .exec(text)?.[1]
     ?.toLowerCase();
-  const name = text
-    .replace(
-      /\b(?:due\s+)?(?:today|tomorrow|(?:next\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|\d{4}-\d{2}-\d{2})\b/gi,
-      "",
-    )
+  const titleSource =
+    adjacentClock && time
+      ? text.slice(0, adjacentClock.index) +
+        text.slice(adjacentClock.index + adjacentClock[0].length)
+      : text;
+  const name = titleSource
+    .replace(new RegExp(taskDatePhrase, "gi"), "")
     .replace(/\bat\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/gi, "")
     .replace(/\b(?:low|medium|high|urgent)(?:\s+priority)?\b/gi, "")
     .replace(/\s+/g, " ")
