@@ -39,6 +39,10 @@
   z-index: 5;
 }
 
+.oc-agenda-index .organato-select__trigger {
+  min-height: 44px;
+}
+
 .oc-agenda-index > span:first-child {
   font-weight: 600;
 }
@@ -86,7 +90,7 @@
 
 .oc-agenda-day > header strong {
   color: var(--text);
-  font-family: ui-serif, "Iowan Old Style", Georgia, serif;
+  letter-spacing: -0.035em;
   font-size: 1.12rem;
   font-weight: 650;
 }

@@ -54,13 +54,11 @@
 
 .work-table-toolbar {
   align-items: center;
-  border-bottom: 1px solid var(--border);
   display: flex;
   gap: 8px 14px;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 14px;
   min-width: 0;
-  padding-bottom: 8px;
 }
 
 .work-deadline-views {
@@ -72,8 +70,8 @@
 
 .work-deadline-views button {
   align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   color: var(--secondary);
   display: inline-flex;
@@ -85,9 +83,14 @@
 
 .work-deadline-views button:hover,
 .work-deadline-views button[aria-pressed="true"] {
-  background: var(--surface-active);
-  border-color: var(--border-strong);
+  background: var(--surface-hover);
   color: var(--text);
+}
+
+.work-deadline-views button[aria-pressed="true"] {
+  background: var(--focus-soft);
+  color: var(--focus);
+  font-weight: 630;
 }
 
 .work-deadline-views strong {
@@ -287,9 +290,13 @@
 
   .work-deadline-views button {
     font-size: 0.75rem;
-    gap: 4px;
+    gap: 3px;
     min-height: 44px;
-    padding-inline: 6px;
+    padding-inline: 3px;
+  }
+
+  .work-deadline-views .work-saved-view-picker {
+    padding-inline: 4px;
   }
 
   .work-deadline-views .work-saved-view-picker {
@@ -346,14 +353,23 @@
 }
 
 .database-table th {
+  background: var(--surface);
   border-bottom: 1px solid var(--border-strong);
   color: var(--muted);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 640;
   height: 44px;
   padding: 0 10px;
   position: relative;
   text-align: left;
+}
+
+.database-table th:first-child {
+  border-start-start-radius: var(--radius-control);
+}
+
+.database-table th:last-child {
+  border-start-end-radius: var(--radius-control);
 }
 
 .database-table th:hover {
@@ -424,10 +440,13 @@
 }
 
 .database-table.sticky-name .column-name {
-  background: var(--bg);
   left: 0;
   position: sticky;
   z-index: 2;
+}
+
+.database-table.sticky-name td.column-name {
+  background: var(--bg);
 }
 
 .column-resizer {
@@ -509,7 +528,7 @@
 .work-name .work-title {
   color: var(--text);
   font: inherit;
-  font-weight: 600;
+  font-weight: 640;
   min-width: 0;
   overflow-wrap: anywhere;
   padding: 0;
@@ -659,7 +678,6 @@
 
   .database-table:not(.is-selecting) .work-compact {
     grid-column: 1 / -1;
-    padding-left: 16px;
   }
 
   .database-table .column-actions {
@@ -691,6 +709,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 1px 9px;
+    padding-inline-start: 16px;
   }
 
   .work-compact > div:empty {
@@ -700,6 +719,11 @@
   .work-compact-deadline {
     color: var(--text);
     font-variant-numeric: tabular-nums;
+  }
+
+  .work-compact-deadline > span:not(:has(time)):not([class]) {
+    color: var(--secondary);
+    font-size: 0.75rem;
   }
 
   .work-compact-context {
@@ -717,7 +741,7 @@
   background: color-mix(in srgb, var(--surface-active) 32%, var(--bg));
 }
 
-.database-table.sticky-name tr:has(.work-due-today) .column-name {
+.database-table.sticky-name tr:has(.work-due-today) td.column-name {
   background: inherit;
 }
 
@@ -770,7 +794,6 @@
   }
 
   .database-table-wrap[data-sticky-columns] .database-table th {
-    background: var(--bg);
     position: sticky;
     top: var(--work-tools-height, 0px);
     z-index: 4;
@@ -796,5 +819,50 @@
 @media (max-width: 900px) {
   .work-name .work-kind {
     display: none;
+  }
+}
+
+/* Keep the date in charge of the column and carry urgency in a small label. */
+.work-page :is(.date-cell, .work-compact-deadline) > .danger-text {
+  align-self: flex-start;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-radius: 5px;
+  color: color-mix(in srgb, var(--danger) 73%, var(--text));
+  font-size: 0.75rem;
+  padding: 1px 6px;
+}
+
+.database-table .organato-select__trigger.status-in_progress {
+  background: var(--focus-soft);
+  color: var(--focus);
+}
+
+.database-table .organato-select__trigger:is(.priority-high, .priority-urgent) {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+}
+
+@media (min-width: 901px) {
+  .work-name {
+    flex-wrap: wrap;
+    column-gap: 7px;
+    row-gap: 1px;
+  }
+
+  .work-name .work-kind {
+    order: 1;
+    flex-basis: 100%;
+    padding-inline-start: 15px;
+  }
+}
+
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  .database-table .work-source-link {
+    opacity: 0;
+    transition: opacity var(--motion);
+  }
+
+  .database-table tr:is(:hover, :focus-within) .work-source-link {
+    opacity: 1;
   }
 }

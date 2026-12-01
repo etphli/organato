@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import { format } from "date-fns";
+import { ChevronUp } from "lucide-react";
 import { CalendarDayItems, type CalendarTimeJump } from "./CalendarDayItems";
 import { dateFromKey, type CalendarEntry } from "./model";
 
@@ -34,6 +35,9 @@ export function SelectedCalendarDay({
   onOpenEntry(entry: CalendarEntry): void;
   onClearFilters(): void;
 }) {
+  const activeTimeJump = timeJump?.dateKey === dateKey ? timeJump : null;
+  const backToCalendar =
+    onReturnToMonth ?? (activeTimeJump ? onReturnToWeek : undefined);
   const overdueCount = entries.filter(
     ({ overdueLabel }) => overdueLabel,
   ).length;
@@ -43,7 +47,7 @@ export function SelectedCalendarDay({
       : `No matching items ${rangeName}.`
     : rangeHasEntries
       ? "Nothing scheduled for this day."
-      : `Nothing scheduled ${rangeName}.`;
+      : `Nothing scheduled for this day or elsewhere ${rangeName}.`;
 
   return (
     <section
@@ -72,21 +76,21 @@ export function SelectedCalendarDay({
           Add to-do
         </button>
       </header>
-      {onReturnToMonth ? (
+      {backToCalendar ? (
         <button
           type="button"
-          className="oc-month-day-jump"
-          onClick={onReturnToMonth}
+          className="oc-day-return"
+          onClick={backToCalendar}
         >
-          Back to month
+          <ChevronUp size={15} aria-hidden="true" />
+          {onReturnToMonth ? "Back to month" : "Back to week"}
         </button>
       ) : null}
       <CalendarDayItems
         key={dateKey}
         entries={entries}
         searchReset={searchReset}
-        timeJump={timeJump?.dateKey === dateKey ? timeJump : null}
-        onReturnToWeek={onReturnToWeek}
+        timeJump={activeTimeJump}
         scrollList
         dragEnabled={dragEnabled}
         onOpenEntry={onOpenEntry}

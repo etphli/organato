@@ -168,6 +168,11 @@ describe("Assignment controls", () => {
     expect(
       screen.queryByRole("button", { name: "Filter by priority" }),
     ).toBeNull();
+    fireEvent.click(filterButton);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(
+      screen.getByRole("button", { name: "Filter by subject" }),
+    ).toHaveFocus();
   });
 
   it("opens and cancels the create form repeatedly without document navigation", () => {

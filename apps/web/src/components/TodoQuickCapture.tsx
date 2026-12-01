@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useOrganatoActions } from "../state/OrganatoProvider";
 import { AiQuickAdd } from "./ai/AiQuickAdd";
@@ -38,7 +39,13 @@ export function TodoQuickCapture({
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <button type="submit" className="text-button" disabled={!name.trim()}>
+        <button
+          type="submit"
+          aria-label="Add without date"
+          title="Add without date"
+          disabled={!name.trim()}
+        >
+          <Plus size={15} aria-hidden="true" />
           Add without date
         </button>
       </form>

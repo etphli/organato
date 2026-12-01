@@ -161,10 +161,11 @@ export function WeekView({
     dateKey: string,
     minutes: number | null,
     origin: HTMLButtonElement,
+    band?: string,
   ) => {
     weekJumpOrigin.current = origin;
     onSelectDate(dateKey);
-    setTimeJump({ dateKey, minutes });
+    setTimeJump({ dateKey, minutes, ...(band ? { band } : {}) });
   };
   const positioned = useRef<{ dateKey: string; todayJump: number } | null>(
     null,
@@ -212,6 +213,34 @@ export function WeekView({
     return visibleEntries.find((entry) => entry.item.id === itemId);
   };
 
+  const renderDay = (date: Date) => {
+    const dateKey = dateKeyFromDate(date);
+    const isToday = dateKey === todayDateKey;
+    const isSelected = dateKey === selectedDateKey;
+    const itemCount = entries.get(dateKey)?.length ?? 0;
+    return (
+      <button
+        type="button"
+        key={dateKey}
+        className={`oc-week-date${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`}
+        onClick={() => {
+          weekJumpOrigin.current = null;
+          setTimeJump(null);
+          onSelectDate(dateKey);
+        }}
+        aria-current={isToday ? "date" : undefined}
+        aria-pressed={isSelected}
+        aria-label={`${format(date, "EEEE d MMMM")}${itemCount ? `, ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""}`}
+      >
+        <span>{format(date, "EEE")}</span>
+        <strong>{date.getDate()}</strong>
+        <span className="oc-week-day-count" aria-hidden="true">
+          {itemCount || null}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <section
       className={`oc-week${visibleEntries.length ? "" : " is-empty"}`}
@@ -223,38 +252,7 @@ export function WeekView({
       >
         <div className="oc-week__header">
           <span aria-hidden="true" />
-          {dates.map((date) => {
-            const dateKey = dateKeyFromDate(date);
-            const isToday = dateKey === todayDateKey;
-            const isSelected = dateKey === selectedDateKey;
-            const itemCount = entries.get(dateKey)?.length ?? 0;
-            return (
-              <button
-                type="button"
-                key={dateKey}
-                className={`${isToday ? "is-today" : ""}${
-                  isSelected ? " is-selected" : ""
-                }`}
-                onClick={() => {
-                  weekJumpOrigin.current = null;
-                  setTimeJump(null);
-                  onSelectDate(dateKey);
-                }}
-                aria-current={isToday ? "date" : undefined}
-                aria-pressed={isSelected}
-                aria-label={`${format(date, "EEEE d MMMM")}${itemCount ? `, ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""}`}
-              >
-                <span className="oc-week-day-label">{format(date, "EEE")}</span>
-                <span className="oc-week-day-label-short" aria-hidden="true">
-                  {format(date, "EEE").slice(0, 2)}
-                </span>
-                <strong>{date.getDate()}</strong>
-                <span className="oc-week-day-count" aria-hidden="true">
-                  {itemCount || null}
-                </span>
-              </button>
-            );
-          })}
+          {dates.map(renderDay)}
         </div>
         {visibleEntries.length ? (
           <WeekTimeBands
@@ -262,6 +260,8 @@ export function WeekView({
             entries={entries}
             selectedDateKey={selectedDateKey}
             onJump={jumpToTime}
+            renderDay={renderDay}
+            timeJump={timeJump}
           />
         ) : null}
         <div className="oc-week__all-day">
@@ -520,13 +520,24 @@ export function WeekView({
         onReturnToWeek={() => {
           const grid = weekGrid.current;
           const origin = weekJumpOrigin.current;
-          const target = origin?.isConnected
-            ? origin
-            : grid?.querySelector<HTMLElement>(".oc-week__header .is-selected");
-          const fromTimeBand = origin?.closest(".oc-week-time-bands");
-          if (fromTimeBand && grid) grid.scrollIntoView({ block: "start" });
-          else target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          const selectedDates = grid?.querySelectorAll<HTMLButtonElement>(
+            '.oc-week-date[aria-pressed="true"]',
+          );
+          const target =
+            origin?.isConnected && origin.getClientRects().length
+              ? origin
+              : Array.from(selectedDates ?? []).find(
+                  (button) => button.getClientRects().length,
+                );
+          if (origin?.closest(".oc-week-time-bands")) {
+            grid
+              ?.closest(".oc-calendar-page")
+              ?.querySelector(".oc-toolbar")
+              ?.scrollIntoView({ block: "start" });
+          }
+          target?.scrollIntoView({ block: "nearest", inline: "nearest" });
           target?.focus({ preventScroll: true });
+          setTimeJump(null);
         }}
         searchReset={searchReset}
         dragEnabled={dragEnabled}

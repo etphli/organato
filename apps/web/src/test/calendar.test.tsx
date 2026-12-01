@@ -82,6 +82,33 @@ describe("Calendar", () => {
     expect(screen.getByLabelText("August 2026 agenda")).toBeInTheDocument();
   });
 
+  it("opens a time band from the corresponding day in the compact week", () => {
+    renderCalendar("/calendar?date=2026-07-25");
+    fireEvent.click(screen.getByRole("button", { name: "Week" }));
+
+    const week = within(
+      screen.getByRole("table", { name: "Items by day and time" }),
+    );
+    const friday = week.getByRole("button", { name: "Friday 24 July" });
+    fireEvent.click(friday);
+    expect(friday).toHaveAttribute("aria-pressed", "true");
+
+    const evening = week.getByRole("button", {
+      name: /Saturday 25 July, evening, 2 items/,
+    });
+    fireEvent.click(evening);
+    expect(evening).toHaveAttribute("aria-current", "true");
+    const day = within(
+      screen.getByRole("region", { name: "Selected calendar day" }),
+    );
+    expect(
+      day.getByRole("heading", { name: "Saturday 25 July" }),
+    ).toBeInTheDocument();
+    expect(
+      day.getByRole("button", { name: "Back to week" }),
+    ).toBeInTheDocument();
+  });
+
   it("persists the selected view and anchor on the device", () => {
     const first = renderCalendar();
     fireEvent.click(screen.getByRole("button", { name: "Agenda" }));

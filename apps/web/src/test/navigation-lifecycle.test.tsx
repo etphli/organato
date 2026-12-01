@@ -11,6 +11,32 @@ describe("primary navigation lifecycle", () => {
   });
   afterEach(cleanup);
 
+  it("opens the top Settings search result with Enter and focuses the setting", async () => {
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <OrganatoProvider>
+          <App />
+        </OrganatoProvider>
+      </MemoryRouter>,
+    );
+    const search = await screen.findByRole(
+      "textbox",
+      { name: "Search settings" },
+      { timeout: 15_000 },
+    );
+    fireEvent.change(search, { target: { value: "Theme" } });
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(search).toHaveValue("");
+
+    fireEvent.change(search, { target: { value: "Theme" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+
+    const theme = await screen.findByRole("button", { name: "Theme" });
+    expect(theme).toHaveFocus();
+    fireEvent.keyDown(theme, { key: "Enter" });
+    expect(theme).toHaveAttribute("aria-expanded", "true");
+  }, 20_000);
+
   it("keeps routing in-app through more than 20 consecutive clicks", async () => {
     render(
       <MemoryRouter>

@@ -102,13 +102,23 @@
 .ai-demo-banner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 13px;
-  margin-bottom: 16px;
+  justify-content: flex-end;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  min-height: 35px;
+}
+
+.ai-demo-banner > button {
+  color: var(--secondary);
+  font-size: inherit;
+  padding: 8px 0 8px 8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ai-demo-banner > button:hover {
+  color: var(--text);
 }
 @media (max-width: 600px) {
   .ai-input-row {
@@ -138,19 +148,19 @@
 .ai-capture {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 38px;
-  padding: 0 7px 0 12px;
+  gap: 5px;
+  min-height: 46px;
+  padding: 4px 5px 4px 13px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--surface) 65%, var(--bg));
   color: var(--muted);
   transition:
-    border-color 150ms,
-    background 150ms;
+    border-color var(--motion),
+    background var(--motion);
 }
 .ai-capture:focus-within {
-  border-color: var(--border-strong);
+  border-color: var(--focus);
   background: var(--surface);
 }
 .ai-capture input {
@@ -166,21 +176,24 @@
   font-size: 0.8125rem;
 }
 .ai-capture button {
+  align-items: center;
+  display: inline-flex;
+  gap: 5px;
   flex: 0 0 auto;
-  min-height: 30px;
-  padding: 0 8px;
+  min-height: 36px;
+  padding: 0 10px;
   border: 0;
   border-radius: 6px;
-  background: var(--text);
-  color: var(--bg);
+  background: var(--focus);
+  color: var(--accent-ink);
   font-size: 0.8125rem;
   font-weight: 600;
 }
 .ai-capture button.ai-date-preview {
   background: transparent;
   color: var(--secondary);
-  border: 1px solid var(--border-strong);
-  padding-inline: 7px;
+  border: 1px solid transparent;
+  padding-inline: 8px;
 }
 
 .ai-capture button.ai-date-preview:hover:enabled {
@@ -189,24 +202,43 @@
 }
 
 .ai-capture button:disabled {
-  opacity: 0.3;
+  background: var(--surface-hover);
+  color: var(--muted);
+  opacity: 1;
 }
+
+.ai-date-preview .ai-date-preview__compact {
+  display: none;
+}
+
+.ai-capture button.ai-date-preview:disabled {
+  background: transparent;
+}
+
+.ai-capture--dated button.ai-no-date:enabled {
+  background: transparent;
+  color: var(--secondary);
+}
+
+.ai-capture--dated button.ai-no-date:hover:enabled {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+.ai-capture--dated button.ai-date-preview:enabled {
+  background: var(--focus);
+  color: var(--accent-ink);
+}
+
+.ai-capture--dated button.ai-date-preview:hover:enabled {
+  filter: brightness(1.08);
+}
+
 .ai-creation-review.ai-panel {
   margin: 12px 0 0;
   padding: 16px;
   border-radius: 12px;
   background: var(--surface);
-}
-.ai-creation--toolbar .ai-creation-review {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(480px, calc(100vw - 32px));
-  max-height: min(620px, 75dvh);
-  overflow-y: auto;
-  box-shadow: 0 18px 60px #0004;
-  z-index: 65;
 }
 .ai-review-topline,
 .ai-review-heading {
@@ -216,11 +248,32 @@
   gap: 12px;
   margin-bottom: 12px;
 }
+.ai-review-topline h2 {
+  border-radius: 3px;
+  font: inherit;
+  margin: 0;
+}
+
 .ai-review-topline {
   color: var(--text);
   font-size: 13px;
   font-weight: 550;
 }
+.ai-review-controls {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.ai-review-deadline {
+  color: var(--secondary);
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  margin-top: 3px;
+}
+
 .ai-creation .ai-review-heading {
   justify-content: flex-end;
 }
@@ -228,6 +281,8 @@
   margin: 0;
 }
 .ai-panel .ai-icon-button {
+  min-height: 36px;
+  min-width: 36px;
   display: grid;
   place-items: center;
   border: 0;
@@ -333,7 +388,7 @@
 }
 .ai-panel button.ai-primary-button,
 .ai-next-result > button,
-.ai-panel .ai-actions > button:first-child {
+.ai-panel .ai-actions > button:first-child:not(.ai-review-discard) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -495,14 +550,18 @@
     justify-self: start;
     margin-top: 8px;
   }
-  .ai-creation--toolbar .ai-creation-review {
-    left: 0;
-    transform: none;
-    width: 100%;
-    max-height: 65dvh;
-  }
   .ai-creation-review.ai-panel {
     padding: 12px;
+  }
+
+  .ai-creation-review
+    :is(
+      .ai-review-controls button,
+      .ai-actions button,
+      .ai-destination select
+    ) {
+    min-height: 44px;
+    min-width: 44px;
   }
   .ai-palette-create small {
     display: none;
@@ -512,17 +571,26 @@
   }
 }
 
-.home-tools .ai-next-toolbar {
+.home-support .ai-next.ai-panel {
+  background: transparent;
+  border-inline: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 13px 0 14px;
+}
+
+.home-support .ai-next-toolbar {
   align-items: flex-start;
   flex-wrap: wrap;
 }
 
-.home-tools .ai-next-controls {
+.home-support .ai-next-controls {
   flex-wrap: wrap;
   flex-shrink: 1;
 }
 
-.home-tools .ai-panel button.ai-primary-button {
+.home-support .ai-panel button.ai-primary-button {
   background: var(--surface-hover);
   border: 1px solid var(--border-strong);
   color: var(--text);
@@ -539,18 +607,37 @@
   width: 100%;
 }
 
-@media (max-width: 420px) {
-  .ai-capture:has(.ai-date-preview) {
-    display: grid;
-    gap: 5px 8px;
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: auto;
-    padding: 5px 7px;
+@media (max-width: 600px) {
+  .ai-creation--toolbar .ai-capture {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-inline: 6px;
   }
 
-  .ai-capture:has(.ai-date-preview) > input {
-    grid-column: 1 / -1;
-    min-height: 32px;
+  .ai-creation--toolbar .ai-capture input {
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 100%;
+    min-height: 44px;
+    padding-inline: 7px;
+  }
+
+  .ai-creation--toolbar .ai-capture button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ai-capture .ai-date-preview {
+    justify-content: center;
+    min-width: 44px;
+  }
+
+  .ai-date-preview .ai-date-preview__full {
+    display: none;
+  }
+
+  .ai-date-preview .ai-date-preview__compact {
+    display: inline;
   }
 
   .ai-fields .ai-preview-date {

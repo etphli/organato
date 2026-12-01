@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { format } from "date-fns";
+import type { CalendarTimeJump } from "./CalendarDayItems";
 import { dateKeyFromDate, weekTimeBands, type CalendarEntry } from "./model";
 
 export function WeekTimeBands({
@@ -6,14 +8,19 @@ export function WeekTimeBands({
   entries,
   selectedDateKey,
   onJump,
+  renderDay,
+  timeJump,
 }: {
   dates: Date[];
   entries: Map<string, CalendarEntry[]>;
   selectedDateKey: string;
+  renderDay(date: Date): ReactNode;
+  timeJump: CalendarTimeJump | null;
   onJump(
     dateKey: string,
     minutes: number | null,
     origin: HTMLButtonElement,
+    band: string,
   ): void;
 }) {
   const days = dates.map((date) => ({ date, key: dateKeyFromDate(date) }));
@@ -25,27 +32,24 @@ export function WeekTimeBands({
     : weekTimeBands;
   return (
     <table className="oc-week-time-bands" aria-label="Items by day and time">
-      <colgroup>
-        <col />
-        {days.map(({ key }) => (
-          <col key={key} />
-        ))}
-      </colgroup>
       <thead>
         <tr>
-          <th scope="col">Time of day</th>
-          {days.map(({ date, key }) => (
-            <th key={key} scope="col">
-              {format(date, "EEE d MMM")}
+          <th scope="col">Day</th>
+          {bands.map(({ label }) => (
+            <th key={label} scope="col">
+              {label}
             </th>
           ))}
         </tr>
       </thead>
       <tbody>
-        {bands.map((band) => (
-          <tr key={band.label}>
-            <th scope="row">{band.label}</th>
-            {days.map(({ date, key }) => {
+        {days.map(({ date, key }) => (
+          <tr
+            key={key}
+            className={key === selectedDateKey ? "is-selected" : undefined}
+          >
+            <th scope="row">{renderDay(date)}</th>
+            {bands.map((band) => {
               const group =
                 entries
                   .get(key)
@@ -61,18 +65,23 @@ export function WeekTimeBands({
                 ({ overdueLabel }) => overdueLabel,
               ).length;
               return (
-                <td
-                  key={key}
-                  className={
-                    key === selectedDateKey ? "is-selected" : undefined
-                  }
-                >
+                <td key={band.label}>
                   {first ? (
                     <button
                       type="button"
+                      aria-current={
+                        (timeJump?.dateKey === key &&
+                          timeJump.band === band.label) ||
+                        undefined
+                      }
                       aria-label={`${format(date, "EEEE d MMMM")}, ${band.label.toLowerCase()}, ${group.length} ${group.length === 1 ? "item" : "items"}${overdueCount ? `, ${overdueCount} overdue` : ""}`}
                       onClick={(event) =>
-                        onJump(key, first.startMinutes, event.currentTarget)
+                        onJump(
+                          key,
+                          first.startMinutes,
+                          event.currentTarget,
+                          band.label,
+                        )
                       }
                     >
                       {group.length}
