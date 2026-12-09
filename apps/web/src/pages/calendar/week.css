@@ -63,10 +63,10 @@
 .oc-week__all-day > span {
   align-self: start;
   color: var(--muted);
-  font-size: 0.625rem;
-  padding: 10px 8px;
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  padding: 8px 9px 8px 4px;
   text-align: right;
-  text-transform: uppercase;
 }
 
 .oc-week__all-day > div {
@@ -201,7 +201,8 @@
   left: 4px;
   position: absolute;
   right: 4px;
-  top: var(--oc-event-top);
+  /* Late-night items stay inside the timeline instead of hanging below it. */
+  top: min(var(--oc-event-top), calc(100% - 52px));
   z-index: 2;
 }
 
@@ -274,7 +275,8 @@
 
 .oc-week-event-slot > .oc-event--week .oc-event__primary strong {
   display: -webkit-box;
-  line-height: 1.1;
+  font-size: 0.75rem;
+  line-height: 1.2;
   overflow: hidden;
   overflow-wrap: normal;
   -webkit-box-orient: vertical;
@@ -282,7 +284,8 @@
 }
 
 .oc-week-event-slot > .oc-event--week .oc-event__copy > small {
-  line-height: 1.1;
+  font-size: 0.6875rem;
+  line-height: 1.2;
   margin-top: 1px;
   overflow: hidden;
   text-overflow: ellipsis;

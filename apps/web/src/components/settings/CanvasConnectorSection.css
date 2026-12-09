@@ -200,10 +200,9 @@
 }
 
 .canvas-connector__eyebrow {
-  color: var(--muted);
-  font-size: 0.68rem;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  color: var(--secondary);
+  font-size: 0.75rem;
+  font-weight: 550;
 }
 
 .canvas-connector__pairing strong {
@@ -478,11 +477,9 @@
 
 .canvas-connector__activity h3 {
   color: var(--secondary);
-  font-size: 0.72rem;
-  font-weight: 560;
+  font-size: 0.8125rem;
+  font-weight: 600;
   margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .canvas-connector__activity p {

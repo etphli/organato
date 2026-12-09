@@ -832,6 +832,42 @@
   padding: 1px 6px;
 }
 
+/* Inline cell controls read as values first and controls on hover, all at
+   one compact height so rows never change size with their content. */
+.database-table
+  td
+  > :is(input[type="checkbox"], .organato-select, .organato-action-menu),
+.database-table th > input[type="checkbox"],
+.database-table .row-menu {
+  vertical-align: middle;
+}
+
+.database-table .organato-select__trigger {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+}
+
+/* Pull the control's padding into the gutter so its text lines up with the
+   column heading. */
+.database-table td > .organato-select {
+  margin-inline-start: -8px;
+}
+
+.database-table .organato-select__trigger:hover:not(:disabled),
+.database-table .organato-select__trigger[aria-expanded="true"] {
+  background: var(--surface-hover);
+  border-color: var(--border);
+}
+
+.database-table .organato-select__trigger.priority-blank {
+  color: var(--muted);
+}
+
 .database-table .organato-select__trigger.status-in_progress {
   background: var(--focus-soft);
   color: var(--focus);
@@ -840,6 +876,11 @@
 .database-table .organato-select__trigger:is(.priority-high, .priority-urgent) {
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   color: var(--warning);
+}
+
+.database-table .organato-select__trigger.priority-urgent {
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+  color: var(--danger);
 }
 
 @media (min-width: 901px) {

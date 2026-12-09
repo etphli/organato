@@ -41,6 +41,67 @@ summary:focus-visible {
   outline-offset: 2px;
 }
 
+/* Text disclosures share one chevron instead of the browser's triangle. */
+:is(
+    .inspector-checklist-tools,
+    .inspector-edit-deadline,
+    .create-todo-options,
+    .ai-next-reason,
+    .canvas-connection__manual-fallback
+  )
+  > summary {
+  align-items: center;
+  display: flex;
+  gap: 7px;
+  list-style: none;
+}
+
+:is(
+    .inspector-checklist-tools,
+    .inspector-edit-deadline,
+    .create-todo-options,
+    .ai-next-reason,
+    .canvas-connection__manual-fallback
+  )
+  > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(
+    .inspector-checklist-tools,
+    .inspector-edit-deadline,
+    .create-todo-options,
+    .ai-next-reason,
+    .canvas-connection__manual-fallback
+  )
+  > summary::before {
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  content: "";
+  flex: 0 0 auto;
+  height: 6px;
+  margin-inline: 2px 1px;
+  opacity: 0.7;
+  transform: rotate(-45deg);
+  transition: transform var(--motion);
+  width: 6px;
+}
+
+:is(
+    .inspector-checklist-tools,
+    .inspector-edit-deadline,
+    .create-todo-options,
+    .ai-next-reason,
+    .canvas-connection__manual-fallback
+  )[open]
+  > summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.inspector-edit-deadline > summary {
+  width: fit-content;
+}
+
 /* The skip link moves focus to main on activation: give it a subtle outline
    so sighted keyboard users can see where they landed. */
 .main-content:focus {
@@ -82,11 +143,9 @@ summary:focus-visible {
 
 .create-work-dialog > header span,
 .create-work-field > span {
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-weight: 550;
 }
 
 .create-work-dialog h2 {
@@ -145,11 +204,20 @@ summary:focus-visible {
   padding: 0 16px;
 }
 
+.create-work-form footer .create-work-cancel:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
 .create-work-form footer .create-work-submit {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
+  background: var(--focus);
+  border-color: var(--focus);
+  color: var(--accent-ink);
   font-weight: 650;
+}
+
+.create-work-form footer .create-work-submit:hover {
+  background: color-mix(in srgb, var(--focus) 90%, var(--accent-ink));
 }
 
 .create-todo-options {
@@ -765,10 +833,10 @@ textarea::placeholder {
   gap: 0 10px;
 }
 
-.home-deadline-heading-actions > span,
-.today-list header > a {
+.home-deadline-heading-actions > span {
   color: var(--secondary);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .home-deadlines ul {
@@ -790,11 +858,14 @@ textarea::placeholder {
   padding-inline-start: 44px;
 }
 
-.home-deadline-copy .danger-text {
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+.home-deadline-copy .danger-text,
+.home-deadline-copy .deadline-note {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   border-radius: 5px;
   font-size: 0.75rem;
-  padding: 0 5px;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 0 6px;
 }
 
 .home-deadline-row:last-child {
@@ -869,6 +940,7 @@ textarea::placeholder {
 }
 
 .home-deadline-copy small {
+  align-items: center;
   color: var(--secondary);
   display: flex;
   flex-wrap: wrap;
@@ -897,6 +969,12 @@ textarea::placeholder {
     display: inline;
     font-weight: 650;
     white-space: nowrap;
+  }
+
+  .home-deadline-copy .home-deadline-mobile-time::after {
+    color: var(--secondary);
+    content: " ·";
+    font-weight: 450;
   }
 }
 
@@ -931,15 +1009,27 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
-.home-deadline-heading-actions > a {
+.home-deadline-heading-actions > a,
+.upcoming-list > header a,
+.today-list header > a,
+.mini-calendar-selection > a {
   align-items: center;
-  color: var(--focus);
+  color: var(--secondary);
   display: inline-flex;
   font-size: 0.8125rem;
-  font-weight: 600;
-  min-height: 44px;
+  font-weight: 500;
+  min-height: 32px;
   text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 3px;
+}
+
+.home-deadline-heading-actions > a:hover,
+.upcoming-list > header a:hover,
+.today-list header > a:hover,
+.mini-calendar-selection > a:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
 }
 
 .home-deadline-heading-actions > .home-missed-today {
@@ -963,13 +1053,6 @@ textarea::placeholder {
   gap: 5px 12px;
   justify-content: space-between;
   padding: 9px 0;
-}
-
-.upcoming-list > header a,
-.today-list header > a {
-  color: var(--secondary);
-  font-size: 0.875rem;
-  text-underline-offset: 3px;
 }
 
 .upcoming-days,
@@ -1036,8 +1119,12 @@ textarea::placeholder {
   width: auto;
 }
 
-.upcoming-days .deadline-note,
+.upcoming-days .deadline-note {
+  color: var(--warning);
+}
+
 .home-deadline-copy .deadline-note {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
   color: var(--warning);
 }
 
@@ -1071,20 +1158,20 @@ textarea::placeholder {
 }
 
 .mini-calendar header button:has(.mini-today-label) {
-  color: var(--muted);
+  color: var(--secondary);
   padding: 0 6px;
   width: auto;
 }
 
 .mini-today-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .calendar-weekdays span {
   font-size: 0.6875rem;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  padding: 12px 0 7px;
+  padding: 12px 0 6px;
 }
 
 .mini-calendar-grid {
@@ -1115,27 +1202,26 @@ textarea::placeholder {
   font-weight: 680;
 }
 
-.mini-calendar-grid .today.selected .mini-event-count {
-  background: var(--surface);
-  color: var(--text);
+.mini-calendar-grid button .mini-event-dots {
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
 }
 
-.mini-calendar-grid button .mini-event-count {
-  align-items: center;
-  background: color-mix(in srgb, var(--focus) 24%, var(--surface));
-  border-radius: 999px;
-  bottom: 2px;
-  color: color-mix(in srgb, var(--focus) 68%, var(--text));
-  display: flex;
-  font-size: 0.5625rem;
-  height: 11px;
-  justify-content: center;
-  left: auto;
-  line-height: 1;
-  min-width: 11px;
-  padding: 0 2px;
-  position: absolute;
-  right: 2px;
+.mini-event-dots i {
+  background: color-mix(in srgb, var(--focus) 70%, var(--muted));
+  border-radius: 50%;
+  height: 3px;
+  width: 3px;
+}
+
+.mini-calendar-grid .today.selected .mini-event-dots i {
+  background: var(--accent-ink);
 }
 
 .mini-calendar-selection {
@@ -1176,10 +1262,9 @@ textarea::placeholder {
 }
 
 .mini-calendar-selection small,
-.mini-calendar-selection > span,
-.mini-calendar-selection > a {
+.mini-calendar-selection > span {
   color: var(--muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .mini-calendar-selection > span {
@@ -1188,13 +1273,7 @@ textarea::placeholder {
 
 .mini-calendar-selection > a {
   justify-self: start;
-  margin-top: 4px;
-  padding: 2px 1px;
-  text-decoration: none;
-}
-
-.mini-calendar-selection > a:hover {
-  color: var(--text);
+  margin-top: 2px;
 }
 
 .today-list form input {
@@ -2612,8 +2691,10 @@ textarea::placeholder {
 }
 
 .organato-date-picker__trigger > span {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2663,11 +2744,11 @@ textarea::placeholder {
 
 .organato-date-picker__weekdays {
   color: var(--muted);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
   gap: 3px;
   margin-bottom: 4px;
   text-align: center;
-  text-transform: uppercase;
 }
 
 .organato-date-picker__grid,
@@ -3015,4 +3096,9 @@ textarea::placeholder {
   font-size: 0.875rem;
   margin: 9px 0 0;
   padding: 10px 0 4px;
+}
+
+/* Keep the expand control on the same left edge as the dates above it. */
+.upcoming-list > .text-button {
+  margin-inline-start: calc(-1 * var(--ato-space-3));
 }

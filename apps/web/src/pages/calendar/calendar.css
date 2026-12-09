@@ -428,13 +428,28 @@
 }
 
 .oc-selected-day > header button {
+  border-radius: 6px;
   color: var(--focus);
   font-size: 0.8125rem;
-  min-height: 44px;
-  padding: 0 6px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 550;
+  min-height: 36px;
+  padding: 0 8px;
   white-space: nowrap;
+}
+
+.oc-selected-day > header button:hover {
+  background: var(--focus-soft);
+}
+
+/* In the narrow side panel the action drops below the title: keep it on the
+   same left edge as the heading instead of floating on its own indent. */
+.oc-selected-day > header:has(> div + button) {
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+}
+
+.oc-selected-day > header > div + button {
+  margin-inline-start: -8px;
 }
 
 .oc-day-return {
