@@ -224,7 +224,7 @@ function CreateWorkFormComponent({
                 onChange={applySubject}
               />
             </div>
-            <div className="create-work-field create-work-field--wide">
+            <div className="create-work-field">
               <span>Priority</span>
               <OrganatoSelect
                 ariaLabel="Priority"

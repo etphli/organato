@@ -243,8 +243,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               {initials}
             </span>
             <span className="account-link__label">
-              <strong>Settings</strong>
-              <small>{displayName}</small>
+              <strong>{displayName}</strong>
+              <small>Settings</small>
             </span>
             <Settings size={17} strokeWidth={1.7} aria-hidden="true" />
           </NavLink>

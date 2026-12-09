@@ -819,7 +819,6 @@ button:disabled {
   color: var(--muted);
   font-size: 0.6rem;
   padding: 13px 0 6px;
-  text-transform: uppercase;
 }
 
 .mini-calendar-grid button {
@@ -843,16 +842,6 @@ button:disabled {
 .mini-calendar-grid .today {
   box-shadow: inset 0 0 0 1px var(--focus);
   color: var(--text);
-}
-
-.mini-calendar-grid .today span {
-  background: var(--focus);
-  border-radius: 50%;
-  bottom: 3px;
-  height: 3px;
-  left: calc(50% - 1.5px);
-  position: absolute;
-  width: 3px;
 }
 
 .today-list header span {

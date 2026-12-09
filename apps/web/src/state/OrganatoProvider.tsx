@@ -33,6 +33,7 @@ import {
   seedIntegrations,
   seedItems,
   seedSettings,
+  seedRelativeTo,
   seedSubjects,
   seedViews,
 } from "../data/seed";
@@ -169,6 +170,11 @@ type Action =
 
 const storageKey = "organato-demo-state-v1";
 const demoMode = import.meta.env.VITE_DEMO_MODE === "true";
+// Tests pin the clock to the seed's own week; the live demo follows today.
+const demoItems =
+  demoMode && import.meta.env.MODE !== "test"
+    ? seedRelativeTo(seedItems)
+    : seedItems;
 const serverMutationTypes = new Set<Action["type"]>([
   "resetOverride",
   "patchSubject",
@@ -229,7 +235,7 @@ function initialState(): State {
     }
   }
   return {
-    items: demoMode ? seedItems : [],
+    items: demoMode ? demoItems : [],
     subjects: demoMode ? seedSubjects : [],
     settings: seedSettings,
     integrations: seedIntegrations,

@@ -243,7 +243,12 @@ export function HomeDeadlineList({
                             {label}
                           </span>
                         ) : null}
-                        {dateLabel ? <span>{dateLabel} ·</span> : null}
+                        {dateLabel ? (
+                          <>
+                            <span>{dateLabel}</span>
+                            <span aria-hidden="true">·</span>
+                          </>
+                        ) : null}
                         <span>
                           {subject
                             ? showType
@@ -253,7 +258,7 @@ export function HomeDeadlineList({
                         </span>
                         {(!fullList && !showExactTime) || overdue ? (
                           <>
-                            <span aria-hidden="true">·</span>
+                            {overdue ? null : <span aria-hidden="true">·</span>}
                             <span
                               className={overdue ? "danger-text" : undefined}
                             >

@@ -355,7 +355,7 @@ function UpcomingList({
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "Show fewer days" : "Show more dates"}
+          {expanded ? "Show fewer days" : "Show more days"}
         </button>
       ) : null}
     </section>

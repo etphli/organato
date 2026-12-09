@@ -85,6 +85,7 @@
 .oc-agenda-day > header button:first-child {
   display: flex;
   flex-direction: column;
+  padding-inline: 0;
   text-align: left;
 }
 
@@ -95,17 +96,25 @@
   font-weight: 650;
 }
 
-.oc-agenda-day > header span {
+.oc-agenda-day > header button:first-child span {
   color: var(--secondary);
   font-size: 0.875rem;
   margin-top: 2px;
 }
 
 .oc-agenda-day > header .oc-agenda-add {
-  color: var(--muted);
+  border-radius: 6px;
+  color: var(--focus);
   font-size: 0.8125rem;
+  font-weight: 550;
   justify-self: start;
-  min-height: 44px;
+  margin-inline-start: -8px;
+  min-height: 36px;
+  padding-inline: 8px;
+}
+
+.oc-agenda-day > header .oc-agenda-add:hover {
+  background: var(--focus-soft);
 }
 
 .oc-agenda-earlier summary {

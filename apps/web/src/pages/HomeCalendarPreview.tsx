@@ -128,7 +128,13 @@ export function HomeCalendarPreview({ today }: { today: Date }) {
               aria-selected={key === selectedKey}
             >
               {day.getDate()}
-              {count ? <span className="mini-event-count">{count}</span> : null}
+              {count ? (
+                <span className="mini-event-dots" aria-hidden="true">
+                  {Array.from({ length: Math.min(count, 3) }, (_, dot) => (
+                    <i key={dot} />
+                  ))}
+                </span>
+              ) : null}
             </button>
           );
         })}

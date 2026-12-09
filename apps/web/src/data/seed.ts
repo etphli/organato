@@ -400,3 +400,74 @@ export const seedIntegrations: IntegrationHealth[] = [
     lastError: null,
   },
 ];
+
+/** The Sydney day the seed workload was written around. */
+const seedAnchorDay = Date.UTC(2026, 6, 25);
+const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+const dayMs = 86_400_000;
+
+/** Minutes the workspace timezone is ahead of UTC at `instant`. */
+function zoneOffsetMinutes(instant: number, timeZone: string): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+    })
+      .formatToParts(instant)
+      .map((part) => [part.type, Number(part.value)]),
+  );
+  const wallClock = Date.UTC(
+    parts.year!,
+    parts.month! - 1,
+    parts.day!,
+    parts.hour!,
+    parts.minute!,
+  );
+  return Math.round(
+    (wallClock - Math.floor(instant / 60_000) * 60_000) / 60_000,
+  );
+}
+
+function shiftValue(value: unknown, days: number, timeZone: string): unknown {
+  if (typeof value === "string" && isoTimestamp.test(value)) {
+    const original = Date.parse(value);
+    const moved = original + days * dayMs;
+    // Keep the same wall-clock time across daylight-saving changes.
+    const drift =
+      (zoneOffsetMinutes(original, timeZone) -
+        zoneOffsetMinutes(moved, timeZone)) *
+      60_000;
+    return new Date(moved + drift).toISOString();
+  }
+  if (Array.isArray(value))
+    return value.map((entry) => shiftValue(entry, days, timeZone));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [
+        key,
+        shiftValue(entry, days, timeZone),
+      ]),
+    );
+  }
+  return value;
+}
+
+/**
+ * Moves every seed timestamp forward by whole days so the demo workload sits
+ * around `now` instead of the week it was authored in. Wall-clock times in
+ * the workspace timezone are kept.
+ */
+export function seedRelativeTo<T>(
+  value: T,
+  now: Date = new Date(),
+  timeZone: string = seedSettings.timezone,
+): T {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((today - seedAnchorDay) / dayMs);
+  return days === 0 ? value : (shiftValue(value, days, timeZone) as T);
+}
